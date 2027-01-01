@@ -21,7 +21,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: The data run, after 0.6's release branch, together with T-8634's and T-8642's. Map files and page views are approved; the map reading tool is asked (a-2027-01-01-26). Then attractions.json, the doc counts and the changelog item.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
 - T-7723 [P3] {L:world-tooling} {waits:the bus update, with a softer figure than planned} Driving in the hills inside a zone is too fast
-  - Context: Anita 01-01: full first strength, buses too, with the bus update after 0.6. Open: real steepness round both ends, or the map's four classes (world data's pick: high hills x1.5, mountains x2.5, no highway exception). notes/T-7723-plan.md has both; after her answer the plan is rewritten and checked again. The sim half is the trainworld orchestrator's.
+  - Context: Settled by Anita 01-01: main roads and highways take 1.5 times as long in high hills and 2.5 times in mountains, by the map's classes round both ends, buses too. Goes with the bus update after 0.6, its data as the last data pass. Plan checked: notes/T-7723-plan.md. Pipeline part world data's, sim halves the trainworld orchestrator's.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
 - T-8259 [P2] {L:world-tooling} {waits:0.6's release branch: the first data run after it} Onslow County gets its official student counts
@@ -100,10 +100,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
-- T-8679 [P2] {L:small-fixes} Before and after 0.6, measured on real players' saves
-  - Context: Anita, 01-01: what share more trains does a line need now they are slower, worst case; and 'for the maintenance changes we might wanna take a real save and show a before/after 0.6 profit map mode screenshot for communicating what changed.' Old figures (12-27, T-7581-short-of-cars.md): at most 14 percent more cars for a game.
-  - Goal: Anita has the worst case by line and by game on 0.6's final numbers, and two matching profit maps to post.
-- T-8681 [P1] {L:small-fixes} Longer trains start a new trip calculation at once
+- T-8681 [P1] {L:small-fixes} Longer trains start a new trip calculation at once (taking, 2027-01-01, agent traincars)
   - Context: T-8676, played on 8800's def061ce6, 01-01: on a Simple schedule every 20 min, changing a line's train length started no new trip calculation for over 40 s; the next headway edit brought it in. On Exact every 10 min it came at once. A player who lengthens full trains may see no gain.
   - Goal: A change of train length is counted in trips as soon as any other edit, or the cause is known and is right.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -246,9 +243,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8685 [P1] {L:map-look} The travel time map drives around water (taking, 2027-01-01, agent isowater)
+- T-8685 [P1] {L:map-look} The travel time map drives around water
   - Context: Anita, 01-01 (picture, pin at Toba, Irago across Ise Bay: '34min to the pin by car or plane'): 'seems to show cars driving over water ... in practice we actually have cars go around'. Within one city the map seems to add a straight drive (ui-demand-views.md: 'taken to be on one landmass'); trips use routed roads.
   - Goal: From Irago to Toba the map says about what the trip explorer's car takes, and no color jumps straight across a bay.
+- T-8693 [P2] {L:map-look} Travel times use the far city's detours and islands
+  - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
+  - Goal: Between two cities the travel time map agrees with the trips in both directions.
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -384,9 +384,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
   - Context: The limit on letting an express past (headway minus platform time) looks at one station, never at waits added up along the trip. On the Korea save 7 pairs of trains of one line meet, 5 before T-8652. Worst is L18: waits of 432, 92 and 166 s in a row. Cases in notes/T-8652.md.
   - Goal: No train waits so long over its trip that the next train of its own line catches it.
-- T-8683 [P1] {L:passing-tracks} Lines wait whole headways at their ends and run rarely
+- T-8683 [P1] {L:passing-tracks} Lines wait whole headways at their ends and run rarely (taking, 2027-01-01, agent endcap)
   - Context: T-8679, 01-01: opening 0.5 saves in 0.6, 35 lines in 12 of 53 games wait whole headways at their ends so faster trains can pass (T-7192's rule): round trip 22 percent longer at the median, 215 at worst. 8ng66bk6 line 126: 91 to 286 min, 2.0 to 0.6 trains an hour with 3 trains. 0.5.2.1 doesn't do it.
   - Goal: No line in the measured saves runs over 10 percent less often because it waits at its ends.
+- T-8692 [P2] {L:passing-tracks} An express is placed where it meets fewest slow trains
+  - Context: T-8676, played 01-01: local every 8 min, express every 12, one passing place. The game's placement gives the express 10.1 to 10.7 min one way, a shift of 3 min gives 8.2 (5.9 with nothing ahead), so every second express runs 4 to 8 min late. Perhaps a line keeps its place unless another is over 10 percent better (track-and-service.md:2507).
+  - Goal: The game's own placement comes within 5 percent of the best shift for such a pair.
+- T-8694 [P3] {L:passing-tracks} Trips count a changed train length from the sim
+  - Context: Root of T-8681: sim/src/track/service/build.rs about line 991 lists the lines whose service changed for trips and never compares cars; T-8681 mends it in the app's edit table. A platform edit that changes how many cars fit misses it too. Needs the Rust tests.
+  - Goal: Any edit that changes a line's cars starts a trip calculation, and the app's own mark for it is gone.
 - T-8414 [P3] {L:edit-speed} {waits:T-8438's result: its plan replaces this one; branch claude/t-8414 (60fbcd6af) stays until then} Construct all skips planned crossovers no line uses
   - Context: From T-8352's review: wasm/links.rs:399 construct_all_ops builds every planned piece. A planned crossover left unused after an undo shows until Edit stops next closes, and Construct all in that window builds and charges for it. Rare, on master too.
   - Goal: Construct all never charges for a crossover the game planned and no line uses
@@ -452,7 +458,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8686 [P3] {L:timetables} A stop nobody can use says so
   - Context: From T-8677: a last stop arriving as boarding only, a first stop leaving as disembarking only, or boarding with nowhere further on to get off runs with no message. Proposed: 'Nobody can board or disembark at {station}'. Notes/T-8677.md.
   - Goal: Setting such a stop shows one line that says what is wrong.
-- T-8688 [P1] {L:timetables} One click on a platform in the panel removes it (taking, 2027-01-01, agent platclick)
+- T-8688 [P1] {L:timetables} One click on a platform in the panel removes it
   - Context: Anita, 01-01: 'lets just have one setting the lines. and maybe on tooltip of platform we can just say click to remove platform'. Today a click goes through boarding only and disembarking only first, so removing takes three. First part, for 0.6: the click and its hovers; a marked platform's first click clears the mark. Notes/T-8677.md.
   - Goal: One click removes a platform, its hover says so, and no click sets boarding only on a platform anymore.
 - T-8689 [P2] {L:timetables} Boarding only is the line's alone, old platforms converted
@@ -461,9 +467,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8690 [P2] {L:timetables} {waits:T-8689 on master} Platforms show when all their lines only board
   - Context: Anita, 01-01, looked for the arrows on the platform after setting a stop through the line. They only ever came from the platform's own setting. Feed them what all lines at that platform share, boarding or disembarking, nothing where they differ. About half a day, notes/T-8677.md.
   - Goal: A stop set through the line shows its arrows on the map's platform.
-- T-8691 [P1] {L:timetables} A new line doesn't open in Exact
+- T-8691 [P1] {L:timetables} A new line doesn't open in Exact (taking, 2027-01-01, agent staleexact)
   - Context: Anita, 01-01 (picture, La Paz, new cable car Line 12): 'i made a new line and im confused why it assumes i want exact mode in schedule.' The window shows Exact, 122 trains each way, No departures; the panel has 0 cabins and no headway in every period. Perhaps a deleted line's timetable, or a copied line.
   - Goal: A new line is on Simple with its mode's default, and a deleted line's timetable never reaches another line.
+- T-8695 [P2] {L:timetables} Move every train of one direction at once in Exact
+  - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
+  - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -536,8 +545,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: First step and its run are on master (12-28, notes/T-7559.md). Left: Austria to Switzerland has 24,200 against 16,600; China to Hong Kong is 48% over; Donegal moves 28% when Britain is solved alone; a multiplier is the same both ways, real commuting isn't; everyday trips were never fitted; the country view mixes long trips with commutes (Anita, 12-23: a lot of work before showing it).
   - Goal: Each border's multiplier names its source, crossings within 25% of published counts, a neighbour solved alone moves them under 5%, the country view shows commutes and long trips apart.
   - Other: First step, medium priority, after the long trips change (Anita, 12-25, to the trips abroad session: "yeah lets raise europe to 10% and also add those published counts", then "just like medium priority ig. like lower than this bigger long trips change"): Europe's open land borders 0.07 to 0.10, and published worker counts on Austria - Hungary, Austria - Slovakia, Denmark - Sweden, Czechia and Poland to Germany; figures at the end of notes/T-7559.md. Runs with Europe's next recalculation (about 6 h, overnight). Also notes/T-6174.md
-- T-7722 [P3] {L:borders} Indian zones give back Nepali and Bhutanese land
-  - Context: Zones in north India were drawn before Nepal and Bhutan were planned, so they hold about 208,000 people of Nepal and the Bhutanese town of Samdrup Jongkhar. Seven Indian zones, plus one needing a fix by hand.
+- T-7722 [P3] {L:borders} Indian zones give back Nepali and Bhutanese land (taking, 2027-01-01, agent t7722)
+  - Context: Code built 01-01, lands after 0.6's release branch: two border line entries for India and Bhutan. Left, world data's, with India's run: one zone gets its missing unit, 45 more zones on the build list (31 of them would otherwise leave land in no zone), then the check. Steps: notes/T-7722-plan.md. Tibet's tnr waits.
   - Goal: Every town in Nepal and Bhutan belongs to its own country
   - Other: After T-7721; notes/T-3764-himalaya.md 'Land already inside shipped packs'
 Also T-1344's Paris and London items if those metros are rebuilt.
