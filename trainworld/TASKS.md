@@ -49,7 +49,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-4074 [P4] {L:loading} Spain blocks the game during football matches
   - Context: You, 11-23: "ok can leave as p4". From T-4071 (feedback 1795377906): Spanish ISPs block Cloudflare's shared addresses during LaLiga matches by court order. anita.garden and data.anita.garden both sit on them; the account server does not. A fallback would be a data mirror plus a page off Cloudflare, 4-6 h plus an upload at every publish.
   - Other: notes/T-4071.md group 3
-- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu
+- T-8581 [P1] {L:loading} The first visit no longer freezes before the menu (taking, 2027-01-01, agent menufirst)
   - Context: a look on a real phone, and the first start of a built game timed
   - Goal: A fresh browser reaches the menu within a few seconds, with nothing drawn wrong.
 - T-3215 [P3] {L:jobs-places} {waits:Canada's next rebuild (world data)} Canada's planned rows take census jobs
@@ -82,11 +82,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} {waits:native players' word} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
-- T-8663 [P2] {L:small-fixes} The real network picker opens on the city picked
-  - Context: Phone screen, New game, Sandbox, start city London, Berlin or Vienna, Real world network: the picker's map opens on Asia with no European city in view. Seen twice on 8800 (9e1e21a3d), 390 x 844; picture artifacts/trainworld/review/pt0101b-g3-picker-london.png. Not checked on a computer.
-  - Goal: The picker's map opens with the chosen city, or its region, in view, on a phone as on a computer.
 - T-8664 [P2] {L:small-fixes} {waits:world data's place lists with island names from OpenStreetMap, in a data run after 0.6} Ports on islands take the island's name
-  - Context: A new port on Alcatraz is named Fisherman's Wharf, 2 km away. The base map's tiles have no island label for Alcatraz or Liberty Island (Angel, Treasure and Roosevelt Island have one), so the names have to come from OpenStreetMap into our place lists, with a data run after 0.6. Ports only: stations and stops have streets. Found: notes/T-8664.md.
+  - Context: No code yet: the base map has no island label for Alcatraz or Liberty Island. The note lists three ways on.
   - Goal: A new port within 400 m of a named island takes its name, if that name is free.
 - T-8667 [P3] {L:small-fixes} The line drawing program takes less time to prepare
   - Context: Measured for T-8581 (notes/T-8581-plan.md): on a first visit the browser prepares 20 WebGL programs, and the one for lines takes about half of it, 5.2 of 9.3 s on a busy computer. Trains take 3.0. After T-8581's second step the menu no longer waits for them, but the map does, and Firefox still freezes.
@@ -392,7 +389,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
-- T-8657 [P4] {L:real-networks} {waits:T-8653 and T-8661 on master, same code and the same lines} Real lines get the train that still fits
+- T-8657 [P4] {L:real-networks} {waits:T-8653 and T-8661 on master; the newest plan is in tree t8572's notes} Real lines get the train that still fits
   - Context: Counted 01-01 (notes/T-8657.md): 227 lines in 28 cities could have more, 169 trains an hour, 0.9 percent of all; 186 lines lose theirs to rounding where lines share a place, 28 alone on their track aren't explained (Tokyo). Plan: notes/T-8657-plan.md, lines rounded one at a time, smallest loss first. About 90 minutes, in the next rebuild.
   - Goal: No line in the starting networks loses a train its track has room for
 - T-8661 [P2] {L:real-networks} No two real lines run the same stops
