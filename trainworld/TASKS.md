@@ -396,7 +396,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8657 [P4] {L:real-networks} Real lines get the train that still fits
   - Context: fit_once in real_finish.rs rounds each line on a shared track down to whole trains, even where there is room. In Rome nine lines share a track that ends 84 percent full under a 90 percent target, and FL7 drops from 4.8 to 3.7 an hour. From T-8593's plan. T-8572 may hide it: count again after it lands.
   - Goal: No line in the starting networks loses a train its track has room for
-- T-8438 [P3] {L:track-rework} {waits:T-8640, which changes the same two files} Planned crossovers disappear as soon as no line uses them
+- T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them (taking, 2027-01-01, agent t8438)
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
@@ -454,12 +454,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Part 2, after 0.6: the rest of the memory. Converting game-day-324 takes 1,116 MB, against 608 MB in 0.5.2.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
-- T-8639 [P4] {L:edit-speed} {waits:T-8640, whose plan takes it in} Undoing a stop keeps the line's own choice of trains
-  - Context: From T-8637: two stops on high-speed track make a high-speed line. Undo the second and the line is ordinary again, but newLine.type in lineTool.ts still says high-speed, so the next click takes ordinary for the player's pick and keeps it. Likely fix: noteFast(id) after an undo or redo of a stop edit. After T-8637.
-  - Goal: After an undo, the next stop on high-speed track gives high-speed trains again
-- T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait
-  - Context: Nothing left, close it and T-8639 if the orchestrator agrees: the close check asks about a line being drawn never being refused for money, which the Opus review asked for after the plan.
-  - Goal: A stop clicked right after another answers at once, no trains of the wrong type are bought, and an undo keeps the line's own choice of trains
 - T-8645 [P4] {L:edit-speed} {waits:T-8614 on master, the same lines} Dakhla's stations still hold up a big save's opening
   - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
   - Goal: No one city takes more than a few seconds of a save's opening

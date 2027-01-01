@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8639 [P4] {L:edit-speed} Undoing a stop keeps the line's own choice of trains (2027-01-01): With T-8640 on master cd27e9fc9: undoing a stop on a new line keeps its train type.
+- T-8640 [P4] {L:edit-speed} Quick clicks on a new line don't wait (2027-01-01): On master cd27e9fc9: every stop click on a new line is one edit with its train type in it. Second stop over high-speed track 27.7 to 0.73 billion instructions, third with the second still owed 28.4 to 1.43. A line being drawn is never refused for money, added after the Opus review.
+- T-8463 [P4] {L:edit-speed} A waypoint on track a running line can't reach (2027-01-01): Done: a waypoint hover where no trip can be built takes 15.4G instructions where it took 48.3G (line 193 of the big save), and 237G where it took 552G (line 15). Same answer. Close check (Neon): done.
 - T-7911 [P1] {L:track-rework} Terminals work the way players expect (2027-01-01): Anita 12-31: 'terminals look great to me :)'. Landings 1 to 6, T-8370 and T-8371 are on master, for 0.6; the design is notes/T-7911.md.
 - T-8294 [P4] {L:edit-speed} A new line's second stop shows up at once (2027-01-01): Done: a rail line whose trains are still being worked out is drawn as soon as its route is known, faded where a piece, track or station on it isn't built. Close check (Neon): done.
 - T-8308 [P2] {L:demand-ideas} Trains on loop lines show too few riders (2027-01-01): Done: four loop lines on the typical save show 99.75 to 100% of demand's riders, where they showed 66 to 96%. The other 46 lines are the same to the bit. Close check (Neon): done.
