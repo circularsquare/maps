@@ -1042,6 +1042,80 @@ fn seven_express_and_local_on_one_double_track() {
     }
 }
 
+/// T-8651: an express that leaves the local's track where the local doesn't stop, and comes back to it, is followed anew
+/// from there: each wait counts once, and a stop on track both use is no passing station. A stop right where the two come
+/// to the same track again is one, and the stretch goes on there.
+#[test]
+fn t8651_one_stretch_per_pair_over_shared_track() {
+    use super::super::overtake::tests::{set_passing, shinkansen};
+    use crate::track::tests::{headway_line, terminals_at_dead_ends};
+    use crate::track::wasm::test_util::{api_rich, ends, free, node_near, scenes::{piece_near, station_named}, tool_station};
+    use crate::track::wasm::TrackApi;
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(60_000.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    // the express's own track, no station on it, then the local's passing siding
+    for (x0, x1, y) in [(17_000.0, 17_600.0, -60.0), (28_000.0, 32_000.0, -400.0)] {
+        let on_main = |x: f64| [2.0, piece_near(&a, x, 0.0) as f64, x, 0.0, 0.0];
+        let (route, d) = (ends(on_main(x0), on_main(x1)), 0.3 * (x1 - x0));
+        assert_eq!(a.add_route(&route, &[x0 + d, y, 0.0, 0.0, x1 - d, y, 0.0, 0.0], 2, false), 0, "{}", a.issue_text());
+    }
+    // (two stations each side of the express's own track, in the reach of a passing siding)
+    let places = [(0.0, 0.0), (10_000.0, 0.0), (14_000.0, 0.0), (15_000.0, 0.0), (20_000.0, 0.0), (21_000.0, 0.0), (30_000.0, -400.0), (40_000.0, 0.0), (50_000.0, 0.0), (60_000.0, 0.0)];
+    for (x, y) in places {
+        if x == 0.0 || x == 60_000.0 {
+            let n = node_near(&a, x, y);
+            tool_station(&mut a, n, 200, &format!("S{x}"));
+        } else {
+            let e = piece_near(&a, x, y);
+            assert_eq!(a.add_station(2, e, x, y, 200, format!("S{x}")), 0, "{}", a.issue_text());
+        }
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    let stops = places.map(|(x, _)| station_named(&a, &format!("S{x}")));
+    let mut w = a.into_world();
+    terminals_at_dead_ends(&mut w);
+    let local = headway_line(&mut w, &stops, [6.0, 6.0, 0.0]);
+    let express = headway_line(&mut w, &[stops[0], stops[9]], [10.0, 6.0, 0.0]);
+    // both take the straight main line by themselves
+    let mut a = TrackApi::of_world(w);
+    a.set_cash(1e9);
+    let own = piece_near(&a, 17_300.0, -60.0);
+    for slot in 0..2 {
+        assert_eq!(a.add_line_via(express, own, slot, 0.5), 0, "{}", a.issue_text());
+    }
+    a.settle_owed();
+    let (cap, siding) = (&a.w.svc.cap, stops[6]);
+    for r in 0..2 {
+        assert!(a.w.svc.lines[express as usize].runs[r].segs.iter().any(|p| a.w.net.d_piece(p.edge()) == own), "run {r}: the express takes its own track");
+        let waits: Vec<u32> = (0..cap.res.len())
+            .filter(|&k| cap.wire_kind(k) == 13)
+            .filter(|&k| matches!(cap.users_of(k), [s, f] if (s.line, s.run as usize, f.line) == (local, r, express)))
+            .map(|k| cap.res[k].node)
+            .collect();
+        assert_eq!(waits, [siding], "run {r}: one wait, at the siding; stations {stops:?}");
+    }
+    // a stop right where the two use the same track again: the local's run is rewritten, past its stop it takes the
+    // express's track at once
+    let (mut w, n, local, express) = shinkansen();
+    set_passing(&mut w, &[n[2]], true);
+    let mut lines = w.svc.lines.clone();
+    let fast = lines[express as usize].runs[0].clone();
+    let slow = &mut lines.make_mut(local as usize).runs[0];
+    let at = |nodes: &[u32]| nodes.iter().position(|&x| x == n[2]).unwrap();
+    let (f, s) = (at(&fast.nodes), at(&slow.nodes));
+    assert_ne!(slow.segs[s - 1], fast.segs[f - 1], "they come to the stop on separate tracks");
+    let mut k = 0;
+    while slow.segs[s + k] != fast.segs[f + k] {
+        slow.segs[s + k] = fast.segs[f + k];
+        k += 1;
+    }
+    let found = &stretches(&w.net, &lines, express)[0];
+    let over: Vec<&Stretch> = found.iter().filter(|x| (x.line, x.run) == (local, 0) && x.i0 < f && f <= x.i1).collect();
+    assert_eq!(over.len(), 1, "one stretch goes on over the stop: {:?}, the stop at {f}", found.iter().map(|x| (x.i0, x.i1)).collect::<Vec<_>>());
+    let points = &over[0].plan.as_ref().expect("a passing station inside").points;
+    assert_eq!(points.iter().filter(|p| p.passing).map(|p| p.node).collect::<Vec<_>>(), [n[2]]);
+}
+
 /// T-1924: a high-speed train behind ordinary trains on high-speed track loses time too.
 #[test]
 fn high_speed_behind_ordinary_trains() {

@@ -227,6 +227,56 @@ fn passing_tracks_on_headway_lines() {
     w.apply(Op::AutoTrains { id: local, auto: Some([900, 900, 0]), trains: k }).unwrap();
     same_as_global(&w, "local every 15 minutes");
     assert_ne!(cap_waits(&w, local), o.waits.iter().sum::<f64>());
+    // T-3972: 5-station double line, local and express both every 10 min where express never catches local; adding
+    // passing tracks at the middle station should not lengthen the local's round trip
+    for (step_m, terms, fast, hws) in [
+        (4500.0, true, false, [6.0, 6.0, 6.0]),
+        (9500.0, false, false, [6.0, 6.0, 6.0]),
+        (10500.0, true, false, [6.0, 6.0, 6.0]),
+        (10500.0, true, false, [6.0, 4.0, 3.0]),
+        // 9000 m (was 9500 m): turnback stubs at plain ends add ~50 s, which pushed 9500 m to 2991.3 s (8.7 s below 5 headways)
+        (9000.0, false, false, [6.0, 4.0, 3.0]),
+    ] {
+        let mut w = world();
+        let kind = if fast { crate::track::params::TrackKind::HighSpeed } else { crate::track::params::TrackKind::Regular };
+        let n: Vec<u32> = (0..5).map(|k| node(&mut w, k as f64 * step_m, 0.0, 0)).collect();
+        for k in 0..4 {
+            let id = w.net.alloc_edge();
+            w.apply(lay_piece(&w.net, id, EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], ramps: vec![], built: true, off: false, kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
+        }
+        for &x in &n {
+            station(&mut w, x, 200);
+        }
+        if terms {
+            crate::track::tests::terminals_at_dead_ends(&mut w);
+        }
+        let local = headway_line(&mut w, &n, hws);
+        let express = headway_line(&mut w, &[n[0], n[4]], hws);
+        if fast {
+            for l in [local, express] {
+                let mut d = w.net.line_data(l).unwrap();
+                d.pick = crate::track::params::TrainType::HighSpeed;
+                w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
+            }
+        }
+        let rt0 = w.svc.lines[local as usize].round_trip[HIGH];
+        let ew0 = [0, 1].map(|r| w.svc.lines[local as usize].gaps_s(&w.net, local as usize, HIGH, r));
+        let ert0 = w.svc.lines[express as usize].round_trip[HIGH];
+        set_passing(&mut w, &[n[2]], true);
+        let rt1 = w.svc.lines[local as usize].round_trip[HIGH];
+        let ew1 = [0, 1].map(|r| w.svc.lines[local as usize].gaps_s(&w.net, local as usize, HIGH, r));
+        let vars: Vec<Vec<f64>> = (0..2).map(|r| w.svc.lines[local as usize].runs[r].vars[HIGH].iter().map(|v| v.prof.duration).collect()).collect();
+        let durs = [w.svc.lines[local as usize].runs[0].prof[HIGH].duration, w.svc.lines[local as usize].runs[1].prof[HIGH].duration];
+        let ph = (w.net.line_phase_of(local)[HIGH], w.net.line_phase_of(express)[HIGH]);
+        let sp = (w.net.line_split_of(local)[HIGH], w.net.line_split_of(express)[HIGH]);
+        let lat_l = w.svc.lattice(&w.net, local as usize).unwrap();
+        let lat_e = w.svc.lattice(&w.net, express as usize).unwrap();
+        let x0 = (lat_e.phase[HIGH] - lat_e.lead - (lat_l.phase[HIGH] - lat_l.lead)).rem_euclid(600.0);
+        let x1 = (lat_e.phase[HIGH] + lat_e.off[HIGH] - lat_e.lead - (lat_l.phase[HIGH] + lat_l.off[HIGH] - lat_l.lead)).rem_euclid(600.0);
+        let cap_waits: Vec<f64> = (0..w.svc.cap.res.len()).filter(|&r| w.svc.cap.wait_for(r).is_some()).map(|r| w.svc.cap.delay[r][HIGH]).collect();
+        let plans_slow: Vec<Vec<f64>> = (0..w.svc.cap.res.len()).flat_map(|r| w.svc.cap.plans_of(r)).map(|p| p.outcome(&w.net, HIGH).slow.clone()).collect();
+        assert!((rt1 - rt0).abs() < 30.0, "step={step_m} terms={terms} fast={fast} hws={hws:?}: local rt {rt0:.1} -> {rt1:.1} (exp {ert0:.1}), ew {ew0:?} -> {ew1:?}, durs={durs:.1?}, vars={vars:.1?}, x=({x0:.1},{x1:.1}), ph={ph:?}, sp={sp:?}, cap_waits={cap_waits:?}, slow0={:?}", plans_slow.first().map(|v| v.iter().map(|x| x.round() as i32).collect::<Vec<_>>()));
+    }
 }
 
 /// T-7589: an edit that changes nothing moves no line: the capacity rebuilt around any one piece is the whole build's,
@@ -419,60 +469,6 @@ fn passing_tracks_refused_on_joint_loop_station() {
     assert!(crate::track::loops::on_loop(&a.w.net, n[1], false), "joint station is on its loop");
     assert!(a.station_upgrade_cost(n[1], PASSING).is_nan(), "joint loop station refused passing tracks");
     assert_ne!(a.add_passing_tracks(&[n[1]]), 0, "click refused on joint loop station");
-}
-
-/// T-3972: 5-station double line, local and express both every 10 min where express never catches local;
-/// adding passing tracks at the middle station should not lengthen the local's round trip.
-#[test]
-fn passing_tracks_where_express_never_catches_local_change_nothing() {
-    for (step_m, terms, fast, hws) in [
-        (4500.0, true, false, [6.0, 6.0, 6.0]),
-        (9500.0, false, false, [6.0, 6.0, 6.0]),
-        (10500.0, true, false, [6.0, 6.0, 6.0]),
-        (10500.0, true, false, [6.0, 4.0, 3.0]),
-        // 9000 m (was 9500 m): turnback stubs at plain ends add ~50 s, which pushed 9500 m to 2991.3 s (8.7 s below 5 headways)
-        (9000.0, false, false, [6.0, 4.0, 3.0]),
-    ] {
-        let mut w = world();
-        let kind = if fast { crate::track::params::TrackKind::HighSpeed } else { crate::track::params::TrackKind::Regular };
-        let n: Vec<u32> = (0..5).map(|k| node(&mut w, k as f64 * step_m, 0.0, 0)).collect();
-        for k in 0..4 {
-            let id = w.net.alloc_edge();
-            w.apply(lay_piece(&w.net, id, EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], ramps: vec![], built: true, off: false, kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default(), shift: Default::default() })).unwrap();
-        }
-        for &x in &n {
-            station(&mut w, x, 200);
-        }
-        if terms {
-            crate::track::tests::terminals_at_dead_ends(&mut w);
-        }
-        let local = headway_line(&mut w, &n, hws);
-        let express = headway_line(&mut w, &[n[0], n[4]], hws);
-        if fast {
-            for l in [local, express] {
-                let mut d = w.net.line_data(l).unwrap();
-                d.pick = crate::track::params::TrainType::HighSpeed;
-                w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
-            }
-        }
-        let rt0 = w.svc.lines[local as usize].round_trip[HIGH];
-        let ew0 = [0, 1].map(|r| w.svc.lines[local as usize].gaps_s(&w.net, local as usize, HIGH, r));
-        let ert0 = w.svc.lines[express as usize].round_trip[HIGH];
-        set_passing(&mut w, &[n[2]], true);
-        let rt1 = w.svc.lines[local as usize].round_trip[HIGH];
-        let ew1 = [0, 1].map(|r| w.svc.lines[local as usize].gaps_s(&w.net, local as usize, HIGH, r));
-        let vars: Vec<Vec<f64>> = (0..2).map(|r| w.svc.lines[local as usize].runs[r].vars[HIGH].iter().map(|v| v.prof.duration).collect()).collect();
-        let durs = [w.svc.lines[local as usize].runs[0].prof[HIGH].duration, w.svc.lines[local as usize].runs[1].prof[HIGH].duration];
-        let ph = (w.net.line_phase_of(local)[HIGH], w.net.line_phase_of(express)[HIGH]);
-        let sp = (w.net.line_split_of(local)[HIGH], w.net.line_split_of(express)[HIGH]);
-        let lat_l = w.svc.lattice(&w.net, local as usize).unwrap();
-        let lat_e = w.svc.lattice(&w.net, express as usize).unwrap();
-        let x0 = (lat_e.phase[HIGH] - lat_e.lead - (lat_l.phase[HIGH] - lat_l.lead)).rem_euclid(600.0);
-        let x1 = (lat_e.phase[HIGH] + lat_e.off[HIGH] - lat_e.lead - (lat_l.phase[HIGH] + lat_l.off[HIGH] - lat_l.lead)).rem_euclid(600.0);
-        let cap_waits: Vec<f64> = (0..w.svc.cap.res.len()).filter(|&r| w.svc.cap.wait_for(r).is_some()).map(|r| w.svc.cap.delay[r][HIGH]).collect();
-        let plans_slow: Vec<Vec<f64>> = (0..w.svc.cap.res.len()).flat_map(|r| w.svc.cap.plans_of(r)).map(|p| p.outcome(&w.net, HIGH).slow.clone()).collect();
-        assert!((rt1 - rt0).abs() < 30.0, "step={step_m} terms={terms} fast={fast} hws={hws:?}: local rt {rt0:.1} -> {rt1:.1} (exp {ert0:.1}), ew {ew0:?} -> {ew1:?}, durs={durs:.1?}, vars={vars:.1?}, x=({x0:.1},{x1:.1}), ph={ph:?}, sp={sp:?}, cap_waits={cap_waits:?}, slow0={:?}", plans_slow.first().map(|v| v.iter().map(|x| x.round() as i32).collect::<Vec<_>>()));
-    }
 }
 
 /// T-5871: assert line `l`'s stored runs are already settled against its path and back path.

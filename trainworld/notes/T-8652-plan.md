@@ -65,6 +65,19 @@ trainworld/wiki/slower-trains.md
 ## Estimate
 3 to 4 hours for a Gemini Neon builder, mostly changed test numbers. T-8089 (45 lines added, 18 removed, same functions) took just under 4 hours from launch to landing.
 
+## From the final review (the orchestrator's yes, 2027-01-01; wins over all the text here)
+- The gap is taken over every place from the passing station to the next one (left out), or to the stretch's end (included), not only
+  over the next place: the largest of "the faster train leaves it" minus "the slower one reaches it", plus the 1 s. One function,
+  `Plan::behind_gap`, for the figures and the trains. The end holds the time the faster train really leaves it.
+- A slower train may go ahead of a faster one only while that is still to come. One that has left the station, or leaves it in the same
+  second, is ahead on the shared track, so the slower train stays behind it however long its stops take (`goes_first`, for `sweep`,
+  `train_waits` and `conflicts`). Before, one that lost more than the spacing at its stops was run through. Master had this too.
+- Waits are rounded up to 2 s over the trip so far, not at each station.
+- From the second review: the next passing station counts too, by when the faster train reaches it, so the slower one doesn't get there
+  first where it is the quicker of the two on that hop.
+- From the second review: in the figures the trains' order changes only at passing stations. Between them a faster train is held behind every
+  train that left the last one before it, and never behind one that waited for it.
+
 ## From the check (wins over the text above)
 - The gap at the next stop is measured from when the faster train **leaves** it, plus the 1 s, never from when it arrives: rounding under half a second must not let the slower one in first.
 - Old saves: a save at or over `END_GAPS_LEVEL` (122) skips the search for its end waits on load, so a line that now waits less would keep the old wait until edited. Raise that level in this change, with a test on a save from before.

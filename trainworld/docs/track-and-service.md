@@ -1153,7 +1153,9 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
     rule. On constructed track the new tracks wait in the blueprint for Construct, priced as track and platforms
     (`TrackApi::passing_cost`). Nothing is marked: overtakes read the tracks the lines take. A slower train's stop is a
     passing point only where it arrives on another track from the faster train (`capacity::stretches`, `overtake::plan`): where the runs part onto tracks of one piece, or hand-drawn separate passing sidings and two-piece quad
-    detours up to 8 segments / 5 km where the slower run stops inside and rejoins the same track. A move that
+    detours up to 8 segments / 5 km where the slower run stops inside, or right where the two first use the same track
+    again. Where it doesn't stop by then, the shared stretch ends at the parting and a new one starts where they meet, so
+    two stretches of one pair of runs never cover the same track (unless a run takes the same track twice) and each wait counts once. A move that
     lands farther across a node than the straightest one costs the router 1e-8 s, so where routes tie, trains keep the
     straight track (a save from before this routes each rail line that takes a passing stretch's side track without
     stopping there again once on load). A passing track has another track the same way beside it, parting before and meeting

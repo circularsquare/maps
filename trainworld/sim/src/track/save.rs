@@ -506,10 +506,10 @@ const _: () = assert!(LEVEL >= MET_PAIRS_LEVEL);
 /// lines that take a passing stretch's side track without stopping there again once on load (no new bytes).
 pub const THROUGH_TRACK_LEVEL: u32 = 104;
 const _: () = assert!(LEVEL >= THROUGH_TRACK_LEVEL);
-/// First level whose `LEK1` rows hold headway lines as well as count lines, each counted without the stored wait itself
-/// and on every train's own timetable, count lines at most `timing::TRAINS_PER_END_GAP`'s share; saves below it search
+/// First level whose `LEK1` rows hold headway lines as well as count lines, each counted without the stored wait itself,
+/// on every train's own timetable and with each wait behind a faster line once (`capacity::stretches`), count lines at most `timing::TRAINS_PER_END_GAP`'s share; saves below it search
 /// every line's whole-gap end stands once on load (`Network::end_k_old`, no new bytes).
-pub const END_GAPS_LEVEL: u32 = 139;
+pub const END_GAPS_LEVEL: u32 = 141;
 const _: () = assert!(LEVEL >= END_GAPS_LEVEL);
 /// Older Manual plain bus stops predate BRT station snapping.
 pub const BUS_STATIONS_LEVEL: u32 = 109;

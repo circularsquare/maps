@@ -956,7 +956,8 @@ pub(super) fn reach_at(run: &super::service::Run, s: f64) -> f64 {
 
 /// T-4858: a passing detour inside a shared stretch where the slower run parted from the faster run
 /// at node `fr.nodes[f0]` onto another track (same piece or a separate passing siding / parallel piece),
-/// stopped at least once strictly inside `s0..s1`, and rejoined at `fr.segs[f1] == sr.segs[s1]`.
+/// stopped at least once after `s0`, at the latest where they meet again (`s1`), and rejoined at
+/// `fr.segs[f1] == sr.segs[s1]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Detour {
     pub f0: usize,
@@ -1086,13 +1087,13 @@ fn stretches(net: &Network, lines: &LineSvcs, f: u32) -> [Vec<Stretch>; 2] {
                                 }
                                 if d > 0 {
                                     let jn = j + d;
+                                    stopped |= s_run.stop_at(jn).is_some_and(|(q, _)| !s_run.passes(q));
                                     if s_run.segs[jn] == run.segs[i + d] {
                                         if stopped {
                                             found = Some((i + d, jn));
                                         }
                                         break;
                                     }
-                                    stopped |= s_run.stop_at(jn).is_some_and(|(q, _)| !s_run.passes(q));
                                 }
                                 if beside(s_run.segs[j + d], run.segs[i + d]) {
                                     d += 1;
@@ -1122,14 +1123,15 @@ fn stretches(net: &Network, lines: &LineSvcs, f: u32) -> [Vec<Stretch>; 2] {
                                         if slen > DETOUR_MAX_M {
                                             break;
                                         }
+                                        stopped |= s_run.stop_at(s1).is_some_and(|(q, _)| !s_run.passes(q));
                                         if s_run.segs[s1] == run.segs[f1] {
+                                            // T-8651: never past the first piece both use again, so two stretches of one
+                                            // pair of runs cover no track twice (unless a run takes the same track twice) and each wait counts once
                                             if stopped && slen <= (flen * 2.5 + 1500.0).min(DETOUR_MAX_M) {
                                                 found = Some((f1, s1));
-                                                break 'detour;
                                             }
-                                            break;
+                                            break 'detour;
                                         }
-                                        stopped |= s_run.stop_at(s1).is_some_and(|(q, _)| !s_run.passes(q));
                                     }
                                 }
                             }
