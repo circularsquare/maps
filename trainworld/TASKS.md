@@ -380,10 +380,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8572 [P2] {L:real-networks} Real network lines stay on the track planned for them (taking, 2027-01-01, agent t8572)
   - Context: notes/realtrains-2026-12-31.md: realsave lays each line's quickest way, so side by side double tracks fill one and leave the others empty (New York B, D, F, M at half their trains). Plan notes/T-8572-plan.md: held only while realsave lays them, no waypoint left.
   - Goal: Lines planned on different double tracks side by side run on different ones, and New York and Rome keep their trains when rebuilt
-- T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows
+- T-8573 [P3] {L:real-networks} Real railways get the number of tracks the map shows (taking, 2027-01-01, agent t8573)
   - Context: Plan: notes/T-8573-plan.md, rewritten January 1. A line drawn on the up track and one on the down track count as two railways, so main lines get too many double tracks: Osaka 118 km invented, 65 after. Saint Petersburg gets one back. For real networks, proof before any rebuild.
   - Goal: A main line's double tracks don't depend on which mapped track a line was drawn on, and its trains run as well
-- T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces
+- T-8574 [P3] {L:real-networks} Trams don't crawl over tiny track pieces (taking, 2027-01-01, agent t8574)
   - Context: Plan notes/T-8574-plan.md, checked January 1: a piece too short for a junction at each end becomes one junction. Only Saint Petersburg's new plan has any; no shipped network does. Can be built now; the last proof and the rebuild come after T-8572 and T-8573.
   - Goal: No rebuilt real network has a piece of track under 3 m
 - T-8593 [P2] {L:real-networks} {waits:0.6 released, then the next rebuild of the real networks} Saint Petersburg's trams stop crawling at Korabelnaya ulitsa
@@ -439,7 +439,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8643 [P2] {L:accounts-server} Signing out clears the list of account games
   - Context: Found by reading, in T-5138-A4's check: signing out or changing account doesn't empty accountList, and a list request under way for the old account is used for the new one (account.ts:286, :748; accountGames.ts:105-109). The next person on that browser can see the last one's game names. Fix as friends.ts:28 does.
   - Goal: After signing out or changing account, no game of the last account is listed or asked for
-- T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds (taking, 2027-01-01, agent t8646)
+- T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds
   - Context: First of four landings of T-5138's taking turns, plan notes/T-5138-A5-plan.md (landing 1), checked: can be built as written. One gate in the clock worker, switched off; nothing changes for players yet.
   - Goal: With the switch on in a test, no edit, undo or automatic building changes a watched map, and the map and trains go on
 - T-7697 [P3] {L:cleanup} {waits:0.6 cut} The reference docs are a third shorter, easier to search
@@ -485,6 +485,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
+- T-8647 [P3] {L:checks} Repair standing check t7482-beta-merge.mjs
+  - Context: t7482-beta-merge.mjs failed on d834bfd34f42bb23af96f91b0b4eaa8a8f449689, last passed 00136097761636253074f2613ae18aefcd5270ce. Log artifacts/trainworld/standing/2027-01-01T07-45-33-259Z/t7482-beta-merge.mjs.retry.log at async once (C:\Users\anita\projects\maps\.tw-trees\standing\trainworld\checks\t7482-beta-merge.mjs:108:49) at async file:///C:/Users/anita/projects/maps/.tw-trees/standing/trainworld/checks/t7482-beta-merge.mjs:164:16 chrome at close: 10 processes, affinity 0xFFFC
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-8648 [P3] {L:checks} Repair standing check t3196-download-stall.mjs
+  - Context: t3196-download-stall.mjs failed on d834bfd34f42bb23af96f91b0b4eaa8a8f449689, last passed 00136097761636253074f2613ae18aefcd5270ce. Log artifacts/trainworld/standing/2027-01-01T07-45-33-259Z/t3196-download-stall.mjs.retry.log ok no page errors chrome at close: 9 processes, affinity 0xFFFC 1 failed
+  - Goal: The check passes on master or is deleted if nothing needs it.
+- T-8649 [P3] {L:checks} Repair standing check t1177-cross-everyday.mjs
+  - Context: t1177-cross-everyday.mjs failed on d834bfd34f42bb23af96f91b0b4eaa8a8f449689, last passed 00136097761636253074f2613ae18aefcd5270ce. Log artifacts/trainworld/standing/2027-01-01T07-45-33-259Z/t1177-cross-everyday.mjs.retry.log } Node.js v22.23.2
+  - Goal: The check passes on master or is deleted if nothing needs it.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
