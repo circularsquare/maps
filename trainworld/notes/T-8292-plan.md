@@ -68,3 +68,8 @@ Part 2:
 
 Safe for 0.6 by about 15:00 on January 1: part 1 yes, if the converted saves come out byte for byte equal and `edit-work` stays flat. It is the route search, so if either is off, or it isn't in review by noon, it waits.
 Part 2 no: it can change routes in old saves.
+
+## After the second check (Neon, January 1; notes/T-8292-check.md)
+
+- Part 1 stands. Every index that becomes `u32` (`prev`, the candidate side list) and `start` as `u16` goes through `try_from` with an `expect`, or a sentinel that can't be a real index; no `as`. The cap is tested when an entry is taken out, not when it is put in.
+- The side list is cleared with `(best, labels, dropped)` when a hover is called off, and filled only after `push`'s two early returns.

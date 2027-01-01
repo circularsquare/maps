@@ -246,9 +246,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8615 [P2] {L:map-look} A pinned isochrone map keeps filling the whole world
   - Context: Landing 1 is on master: the world behind a pin by car and plane, and the light contour lines. Left: landing 2, the darker contour line, in tree t8615 (notes/T-8615-plan.md).
   - Goal: With a pin, travel times spread out until the world is covered
-- T-8627 [P2] {L:map-look} Save the network diagram as SVG
-  - Context: A player asked, and Anita 12-31: could we export the schematic map as svg and/or pdf. Today Save picture makes a PNG (diagram/view.ts picture).
-  - Goal: Save picture offers PNG and SVG. The SVG opens in a browser and in Inkscape, looks like the PNG, and its lines and names stay shapes and text.
 - T-803 [P4] {L:map-look} {waits:Anita: an idea, not asked for} More station faces by time of day
   - Context: Your idea.
   - Goal: More faces by time of day.
