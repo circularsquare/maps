@@ -21,13 +21,19 @@ their checks and wait for the solve keeps downloads the solve doesn't read, and 
 download and its read when another run's sweep goes by. Today such a file is safe only if a row of it is unshipped. If one can, it takes the lock the runs already use; no second mechanism.
 `data/undo/keep-osm` holds second links to files a coming run needs: the sweep never looks there, and must not.
 
+**From the plan check** (T-6436-check.md), all taken: `sweep` and `run` hand `packs` on to `deletable` (called at world_run.py:661); `deletable` keys rows by the file stem; the three calls of `finished(..., None)` in `test_rebuild_rows.py`
+get a `packs` folder; both guard tests in `test_built_dirs.py` go with the guard, and so does the call at world_run.py:240 that only triggers it; both sentences in `docs/world-run.md` ("Clean up", "The 15 GB cap") change, and the
+new tests cite that heading. `parts_run.py` reads a kept copy in data/raw/osm without the extract's lock: it takes the lock for that read, or, if that would make it wait on a whole run, downloads its own copy when the kept one is gone.
+
 **Tests** (temp folders, network off; extend `test_osm_sweep.py`): a gated row frees its extract; a planned one, and a parked one whose inputs changed, keep it; an extract without a row goes; the same with its lock held, or with an
 unresolvable job queued, stays. Existing expectations that change because gated or held no longer keep a file are approved: list them.
-Then `osm_sweep.py --dry-run` on the live folder: expected asia_sea (3.71 GB) and asia_gcc-states (0.26 GB, two held rows), and not africa_nigeria (13 planned rows). Dry run only: world data runs the real one.
+Then `osm_sweep.py --dry-run` on the live folder: expected asia_sea (3.71 GB) and asia_gcc-states (0.26 GB, two held rows), and not africa_nigeria (13 planned rows). World data runs this dry run at the landing (the worker may not); a figure other than these goes back to the builder.
 
 **What the player will see:** nothing.
 
 ## Production files
 - `trainworld/pipeline/osm_sweep.py`
 - `trainworld/pipeline/built_dirs.py`
+- `trainworld/pipeline/world_run.py#*`
+- `trainworld/pipeline/parts_run.py`
 - `trainworld/docs/world-run.md`
