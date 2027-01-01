@@ -141,13 +141,6 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
-- T-8308 [P2] {L:demand-ideas} Trains on loop lines show too few riders
-  - Context: Plan: notes/T-8308-plan.md. Where trains carry riders on past an end, the account guesses the fewest aboard at the first stop: Yamanote's trains show 66% of their riders, Meijo's 74%, New York's Line 1 85%. Demand knows the number and isn't asked. Trips and money are right.
-  - Goal: Trains on loop lines show the riders demand has aboard, on the typical save within 3%
-  - Other: notes/someday.md
-- T-8636 [P3] {L:demand-ideas} Trip panel counts home parking where nobody lives
-  - Context: From T-8615: trip.rs charges home parking for a start nobody lives at when either end has no station in reach, and nowhere else. Up to 20 min in the densest zones. Only the Trip panel's Parking, car total and shares use it; the isochrone map's darker line already leaves it out.
-  - Goal: One rule for home parking everywhere in the Trip panel: none where nobody lives.
 - T-3077 [P2] {L:world-rebuild} {goal:D2} Inter-city trips on the world map hover
   - Context: Your 2026-11-10 note: "we should like precompute and save this so that it displays normally". The hover has no figure before a solve.
   - Goal: Each city's inter-city trips are precomputed into registry.json (interTrips) by pipeline/zones.py.
@@ -231,9 +224,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
-  - Context: Plan: notes/T-8626-plan.md. Finding each station's nearest cell loops over the whole square for every ring; Dakhla (adk) then holds a demand worker for an estimated 20 to 40 s at opening and after edits near Cairo. Visiting only the ring's edge gives the same figures.
-  - Goal: Know whether a player waits for it in the browser, and where the time goes; fix it if they do.
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -247,7 +237,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
   - Goal: Stadium events as an attraction.
   - Other: notes/T-263.md
-- T-8642 [P4] {L:attractions} Jinji Lake's point stands in the lake (taking, 2027-01-01, agent t8642)
+- T-8642 [P4] {L:attractions} Jinji Lake's point stands in the lake
   - Context: Goat Island and Belle Isle have their bridges in their own zones' packs, so nothing is left there. Jinji Lake's point and three others are out in the water: world data corrects them in the attractions list after 0.6, and leaves out wrecks far at sea. Six small sights with a probable road stay on transit.
   - Goal: Those sights stand on their shore and get drivers
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
@@ -404,7 +394,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way
   - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
   - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
-- T-8438 [P3] {L:track-rework} Planned crossovers disappear as soon as no line uses them
+- T-8438 [P3] {L:track-rework} {waits:T-8640, which changes the same two files} Planned crossovers disappear as soon as no line uses them
   - Context: Anita 12-30 on T-8414: 'ideally those disappear right when we know we no longer need them. so that it's clear what you're building.' T-8414 only leaves them out of the price and Construct all; they stay drawn until Edit stops next closes, for example after an undo. After T-8414 and T-8370.
   - Goal: A crossover the game planned is gone from the map in the same edit that leaves it unused, undo included
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
@@ -441,7 +431,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8646 [P3] {L:accounts-server} A shared map refuses edits while someone else builds
   - Context: First of four landings of T-5138's taking turns, plan notes/T-5138-A5-plan.md (landing 1), checked: can be built as written. One gate in the clock worker, switched off; nothing changes for players yet.
   - Goal: With the switch on in a test, no edit, undo or automatic building changes a watched map, and the map and trains go on
-- T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel (taking, 2027-01-01, agent t8650)
+- T-8650 [P3] {L:accounts-server} Share a saved game with friends from the saves panel
   - Context: T-5138's game side, first step, switched off. Plan notes/T-5138-A4-plan.md, final wording notes/T-5138-texts.txt. A window to pick up to 5 friends, a Shared with me list, leave and stop. Not released without the steps for taking turns (T-5138-A5).
   - Goal: With the switch on, a player shares a game and the friend sees it in their list; with it off nothing changes
 - T-7697 [P3] {L:cleanup} The reference docs are a third shorter, easier to search
@@ -462,13 +452,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Plan: notes/T-8463-plan.md, rewritten January 1 after its check: each place's price over new crossovers is kept for one click, direct trips are searched as today. By counts on the big save a waypoint's hover and the click after do 67 to 73% less work. After T-8366.
   - Goal: Each place is priced over new crossovers once a click
 - T-8292 [P4] {L:edit-speed} Old saves don't keep extra memory after opening
-  - Context: Plan: notes/T-8292-plan.md. Converting game-day-324 now leaves 1,442 MB (608 before, 165 with the old search limit). Part 1, for 0.6: smaller search entries (144 to 80 and 40 to 24 bytes), same answers, about 470 MB less at the peak. Part 2, after: bound the optional line repairs, which can change routes in old saves.
+  - Context: Part 2, after 0.6: the rest of the memory. Converting game-day-324 takes 1,116 MB, against 608 MB in 0.5.2.
   - Goal: Opening an old save leaves the clock worker about as small as before, with no line falsely stopped
   - Other: notes/T-7925.md
-- T-8294 [P4] {L:edit-speed} A new line's second stop shows up at once
-  - Context: Built in tree t8294, in review: on the big save a new line is on the map 0.4 s after its second stop (was 4.1). New line on an unused track takes 0.26 to 0.83 s, so the second landing isn't needed.
-  - Goal: The line is on the map within a second of the click, without fading or flickering
-  - Other: notes/T-6567-plan.md landing 12b
 - T-8639 [P4] {L:edit-speed} {waits:T-8640, whose plan takes it in} Undoing a stop keeps the line's own choice of trains
   - Context: From T-8637: two stops on high-speed track make a high-speed line. Undo the second and the line is ordinary again, but newLine.type in lineTool.ts still says high-speed, so the next click takes ordinary for the player's pick and keeps it. Likely fix: noteFast(id) after an undo or redo of a stop edit. After T-8637.
   - Goal: After an undo, the next stop on high-speed track gives high-speed trains again
