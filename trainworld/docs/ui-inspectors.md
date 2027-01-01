@@ -497,7 +497,9 @@ A block with no heading, only a rule above it:
   toward the line) -> disembarking only (arrow pointing out from the line) -> both. Manual-stop buses list every stop on the
   same bar like trains with the same split control; auto/spaced buses have it on their listed stops. Bus lists keep the
   control while stops are edited. The schedule panel's timetable, departures board and station timetable
-  mark each stop per direction.
+  mark each stop per direction. The rail and bus line panels name each stop with such a setting where, in that direction,
+  nobody can board and ride on to a later stop and nobody can arrive from an earlier one (`game/stopUse.ts`); a run's last
+  stop is never one to board at, and where trains carry on past the end the next run's stops count too.
 - **The track chip** (`StopChip.tsx`, `TrackApi::line_stop_picks`, 04-stops in notes/T-3444-design): asked for by the open
   panel (`lineStopPicks`), not kept in the line's row. On a stop between the ends whose two ways stop at different stations
   (a split's two legs, a one-track station and the platform beside it) or where a way could stop at another station, a small

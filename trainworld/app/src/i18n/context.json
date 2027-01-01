@@ -2801,6 +2801,8 @@
   "stopChip.way": "Row label in the list the track picture after a stop's name opens: the direction whose stopping track the row's buttons pick. {way}: east, west, north or south.",
   "stopChip.stopAt": "Hover on a button in the list the track picture after a stop's name opens: that direction's trains stop at this station's platform. {station}: a station name, e.g. Zuid.",
   "stopOnly.oneWay": "Hover on a stop's half-filled dot in the line panel's stop list or a ferry's port list:the line's vehicles stop at this station only when heading one way (the filled half's side). vehicle: train, tram, bus or boat.",
+  "stopOnly.useless": "Alert in a line view: this stop is set to boarding only or disembarking only so that no rider can use it. station: the stop's name, \"Gum\".",
+  "stopOnly.uselessWay": "The same alert when the stop can't be used in one of the line's two directions. station: the stop's name, \"Gum\". direction: the direction, \"to Birch\" or \"via Birch\".",
   "stationUpgrades.actAdd": "Last line of an upgrade button hover in a station view, for an upgrade not yet in place on a station that is only a blueprint.",
   "stationUpgrades.actBuild": "Last line of an upgrade button hover in a station view, for an upgrade not yet in place on a built station.",
   "stationUpgrades.actBuilt": "Last line of an upgrade button hover in a station view, for an upgrade that is built.",

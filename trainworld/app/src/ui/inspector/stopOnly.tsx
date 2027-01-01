@@ -1,10 +1,11 @@
 // T-4013, T-4333: per-direction boarding-only / disembarking-only stops on rail and bus lines:
 // the stop circle splits into two half-size semicircles with a gap (right half one way, left the other,
 // following the driving side); clicking a half cycles both -> arrow in (board) -> arrow out (disembark) -> both.
+import { uselessStops } from "../../game/stopUse";
 import { ALIGHT_ONLY, BOARD_ONLY, onlyFor, type LineStats, type StopOnly } from "../../game/types";
 import { vehicleOf } from "../../game/vehicle";
 import { t, type MessageKey } from "../../i18n";
-import { Icon } from "../widgets";
+import { Alert, Icon } from "../widgets";
 
 /** the stop's mark's hover, by kind */
 export const ONLY_TIP: Record<StopOnly, MessageKey> = { [BOARD_ONLY]: "lineInspector.boardOnly", [ALIGHT_ONLY]: "lineInspector.alightOnly" };
@@ -31,6 +32,20 @@ function HalfSvg({ side, kind }: { side: "left" | "right"; kind: 0 | StopOnly })
       <path class="so-halo" d={d} />
       <path class="so-arrow" d={d} />
     </svg>
+  );
+}
+
+/** T-8686: the line panel's alerts for `uselessStops`; `name` is the panel's own name for a stop. */
+export function StopUseAlert({ stops, st, name, dirLabels }: { stops: readonly string[]; st: LineStats; name: (stop: string) => string; dirLabels: [string, string] }) {
+  if (st.status === "broken") return null;
+  const useless = uselessStops(stops, st);
+  if (!useless.length) return null;
+  return (
+    <ul class="alerts">
+      {useless.map(({ station, run }) => (
+        <Alert key={station}>{run === null ? t("stopOnly.useless", { station: name(station) }) : t("stopOnly.uselessWay", { station: name(station), direction: dirLabels[run] })}</Alert>
+      ))}
+    </ul>
   );
 }
 

@@ -2829,6 +2829,8 @@
   "stopChip.way": "{way, select, east {Eastbound} west {Westbound} north {Northbound} other {Southbound}}",
   "stopChip.stopAt": "Stop at {station}",
   "stopOnly.oneWay": "{vehicle, select, tram {Trams stop here one way only.} bus {Buses stop here one way only.} boat {Boats stop here one way only.} cabin {Cabins stop here one way only.} other {Trains stop here one way only.}}",
+  "stopOnly.useless": "Nobody can board or disembark at {station}",
+  "stopOnly.uselessWay": "Nobody can board or disembark at {station} · {direction}",
   "stationUpgrades.actAdd": "Click to add it to the blueprint",
   "stationUpgrades.actBuild": "Click to build",
   "stationUpgrades.actBuilt": "Built. Click to remove it; nothing is refunded",

@@ -44,7 +44,7 @@ import { live } from "../../map/live";
 import { setListHot } from "../../map/hovered";
 import { BoardingsHeader, Alert, Chip, Icon, ModeIcons, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
 import { PurposeSplit } from "./PurposeSplit";
-import { DotHit, oneWayClass, oneWaySide, oneWayTip, runSide, SplitStopDot, stopMarkClass } from "./stopOnly";
+import { DotHit, oneWayClass, oneWaySide, oneWayTip, runSide, SplitStopDot, stopMarkClass, StopUseAlert } from "./stopOnly";
 import { RelatedStops, useTightTimes } from "./RelatedStops";
 import { RenameStops } from "./RenameStops";
 import { ROUND_MAX, TALL_MAX } from "../../game/relatedLayout";
@@ -969,6 +969,7 @@ function RailLineInspector({ id }: { id: string }) {
       {st.status !== "broken" && repeatedEdge(st) !== null && (
         <ul class="alerts"><Alert tip={tr("lineInspector.repeatTrackTip", { vehicle: vehicleOf(st) })}>{tr("lineInspector.repeatTrack")}</Alert></ul>
       )}
+      <StopUseAlert stops={l.stops} st={st} name={(s) => name.get(s) ?? ""} dirLabels={dirLabels} />
 
       <div class="line-stop-actions">
         <button class={"btn text" + (editingStops ? " on" : "")} data-guide={editingStops ? undefined : "stops"} data-tip={tipKeys(tr(editingStops ? "lineInspector.finishTip" : "lineInspector.editTip"))} onClick={() => toggleEditStops(l)}><Icon.pencil /><SwapLabel on={editingStops} off={tr("lineInspector.editStops")} onText={tr("lineInspector.stopEditing")} /></button>

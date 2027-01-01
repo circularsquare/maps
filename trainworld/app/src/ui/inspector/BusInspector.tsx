@@ -41,7 +41,7 @@ import { quoteMoney, useConstructQuote } from "../../game/quotes";
 import { demandView, complexTransfers } from "../../game/demand";
 import type { ClockBus } from "../../workers/protocol";
 import { RoundTrip, ScheduleButtons, StopToday, StopTransfers, StretchHalf, stretchLooks } from "./LineInspector";
-import { DotHit, oneWayClass, oneWaySide, oneWayTip, SplitStopDot, stopMarkClass } from "./stopOnly";
+import { DotHit, oneWayClass, oneWaySide, oneWayTip, SplitStopDot, stopMarkClass, StopUseAlert } from "./stopOnly";
 import { LineFare, LineMoney } from "./LineMoney";
 import { PurposeSplit } from "./PurposeSplit";
 import { drawnReversed } from "../../game/northUp";
@@ -520,6 +520,7 @@ export function BusInspector({ id }: { id: string }) {
         {t("busInspector.sub", { count: stopCount(bus, !!st.loop), ferry, distance: distance(bus.roadM) })}
       </LineSub>
       {st.status === "inactive" && <div class="sub muted">{inactiveText(w, l)}</div>}
+      <StopUseAlert stops={bus.stops.map((s) => String(s.id))} st={st} name={(id) => labelOf(bus.stops.findIndex((s) => String(s.id) === id))} dirLabels={dirLabels} />
 
       <div class="line-stop-actions">
         <button class={"btn text" + (drawing ? " on" : "")} data-tip={drawing ? tipKeys(t("busInspector.saveTip")) : bus.built && !ferry ? t("busInspector.changeTipBuilt") : t("busInspector.changeTip")} onClick={() => (ferry ? editFerryRoute(l) : editBusRoute(l))}><Icon.pencil />{drawing ? t("busInspector.save") : t("busInspector.edit")}</button>
