@@ -392,7 +392,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8657 [P4] {L:real-networks} {waits:T-8653 and T-8661 on master; the newest plan is in tree t8572's notes} Real lines get the train that still fits
   - Context: Counted 01-01 (notes/T-8657.md): 227 lines in 28 cities could have more, 169 trains an hour, 0.9 percent of all; 186 lines lose theirs to rounding where lines share a place, 28 alone on their track aren't explained (Tokyo). Plan: notes/T-8657-plan.md, lines rounded one at a time, smallest loss first. About 90 minutes, in the next rebuild.
   - Goal: No line in the starting networks loses a train its track has room for
-- T-8661 [P2] {L:real-networks} No two real lines run the same stops
+- T-8661 [P2] {L:real-networks} {waits:T-8573 and T-8653 on master, same file; plan and check are done} No two real lines run the same stops
   - Context: From T-8572's proof, artifacts/trainworld/scratch/t8572/proof/rom_compare.txt. Rome's plan has two FL6 with the same ten stops (the map's Cassino and Frosinone routes both end at Anagni in our data), and line 41 runs Tuscolana - Colleferro and back to Ciampino. Their track is 0.89 full; FL6 falls from 6.0 to 4.6 trains an hour. First count other cities with such pairs.
   - Goal: No two lines in a real network have the same stops, and Rome loses no trains to doubles.
 - T-8662 [P4] {L:real-networks} Cross-platform changes in the starting networks cost only the walk
