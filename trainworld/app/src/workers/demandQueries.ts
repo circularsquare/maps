@@ -489,6 +489,8 @@ export class DemandQueries {
     });
   }
 
+  marketPack(city: CityId) { return this.h.packs.marketPack(city); }
+
   travelDestination(city: CityId | undefined) { this.h.packs.travelCity = city; }
 
   clearTravel(city: CityId | undefined) {

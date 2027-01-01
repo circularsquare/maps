@@ -26,7 +26,7 @@ import { detoursAt, fetchMarketDrives } from "../game/marketRule";
 import { bordersJson } from "../game/borderTable";
 import { MARKET, sha256 } from "./demandCache";
 import { patientFetch } from "./patientFetch";
-import { FetchLine } from "./fetchLine";
+import { FetchLine, NEVER_WAITS } from "./fetchLine";
 import { OpenHold } from "./openHold";
 import { periodsOfWorker } from "./demandPack";
 import { isMarket, lastLoad, marketItem, marketZone, type Layout } from "./demandLoadModel";
@@ -1246,11 +1246,13 @@ export class DemandClientPacks {
   /** A zone's market pack and its zones' detours (T-7520: its block of market-zones.bin, inflated; empty where the
    * drives table lists none). Both or neither: a pack without its detours would be another market. */
   marketPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
+    // the isochrone map draws nothing beyond the network until it has the pin's
+    const rank = () => id === this.travelCity ? NEVER_WAITS : RANK_MARKET;
     const detours = async () => {
       const at = await detoursAt(id);
-      return at ? gunzip(new Uint8Array(await this.retried(() => RANK_MARKET, () => fetchBytes(dataUrl("market-zones.bin"), ...at)))) : new Uint8Array(0);
+      return at ? gunzip(new Uint8Array(await this.retried(rank, () => fetchBytes(dataUrl("market-zones.bin"), ...at)))) : new Uint8Array(0);
     };
-    return this.shared(marketItem(id), () => Promise.all([this.download(`${id}.market.json`), detours()]));
+    return this.shared(marketItem(id), () => Promise.all([this.download(`${id}.market.json`, rank), detours()]));
   }
 
   /** T-377: a zone's market pack, to every solving worker. */

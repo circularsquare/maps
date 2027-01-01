@@ -1,11 +1,11 @@
 // docs/ui-demand-views.md "Isochrone map": the world behind a pin. Under the times by network and on foot, every place with
 // people takes the quickest trip by car or plane, by the market's rule for longer trips (game/marketRule.ts).
 import type { Map as MlMap } from "maplibre-gl";
-import { CITIES, cityById, worldToLonLat, zoneBox, zonesTouching, type City, type CityId } from "../game/cities";
+import { CITIES, cityById, worldToCity, worldToLonLat, zoneBox, zonesTouching, type City, type CityId } from "../game/cities";
 import { EARTH_R } from "../game/frame";
 import { isActive } from "../game/inactiveCities";
 import { AIR_FROM_KM, CAR_KMH, CAR_SHARED_BY, carCost, crossingsOf, DRIVE_FIXED_MIN, driveOf, flightOf, leastDriveRatio,
-  loadMarketRows, marketRow, ROAD_DETOUR, type MarketRow } from "../game/marketRule";
+  loadMarketRows, marketRow, marketRowsReady, ROAD_DETOUR, squareAt, type MarketRow, type Square } from "../game/marketRule";
 import { timed } from "../game/stepTimes";
 import { mercLat } from "../game/terrain";
 import { BUBBLE_RES, cellWidthM } from "../workers/commutersProtocol";
@@ -83,25 +83,26 @@ type Way = { at: Vec; fixed: number; perKm: number; parks?: boolean };
 export const minutesBy = (ways: Way[], at: Vec, park = 0) =>
   ways.reduce((least, w) => Math.min(least, w.fixed + (w.parks ? park : 0) + w.perKm * km(at, w.at)), Infinity);
 
-/** The drive from city `a` to a spot in city `b`, with `then` minutes to go from there. */
-function wayOf(a: MarketRow, b: MarketRow, at: Vec, then: number): Way {
-  const crossings = crossingsOf(a, b), drive = driveOf(a.place, b.place);
+/** The drive from city `a` to a spot in city `b`, with `then` minutes to go from there. `detour`: the spot's own square's. */
+function wayOf(a: MarketRow, b: MarketRow, at: Vec, then: number, detour?: Square["detour"]): Way {
+  const crossings = crossingsOf(a, b), pair = driveOf(a.place, b.place), drive = { ...pair, rt: pair.rt * (detour?.(a.place) ?? 1) };
   const minutes = (km: number) => carCost(km, 0, crossings, drive, 0, 0).driveMin;
   return { at, fixed: then + minutes(0) + crossings.reduce((s, c) => s + c.min, 0), perKm: minutes(1) - minutes(0) };
 }
 
 /** Somewhere a drive can end: the pin itself, or the middle of a city with a flight, `then` minutes from the pin. */
-export interface Stop { row: MarketRow; at: Vec; then: number; flies: boolean }
+export interface Stop { row: MarketRow; at: Vec; then: number; flies: boolean; detour?: Square["detour"] }
 /** where a plane may land for a pin in a city without airports: this many cities, the quickest to drive from */
 const LANDINGS = 6;
 
 /** The stops for a pin in `home`, by connected land. Yields between cities. */
-export function* worldStops(pin: Vec, home: MarketRow, places: MarketRow[]): Generator<void, Map<number, Stop[]>> {
+export function* worldStops(pin: Vec, home: MarketRow, places: MarketRow[], { road: land, detour }: Square): Generator<void, Map<number, Stop[]>> {
   const airports = places.filter(p => p.air.length).map(row => ({ row, at: unit(row.lon, row.lat) }));
-  const landings = home.air.length ? [{ row: home, at: unit(home.lon, home.lat), drive: 0 }] : airports.filter(a => a.row.road === home.road)
-    .map(a => ({ ...a, drive: minutesBy([wayOf(a.row, home, pin, 0)], a.at) }))
+  const landings = home.air.length ? [{ row: home, at: unit(home.lon, home.lat), drive: 0 }] : airports.filter(a => a.row.road === land)
+    .map(a => ({ ...a, drive: minutesBy([wayOf(a.row, home, pin, 0, detour)], a.at) }))
     .sort((a, b) => a.drive - b.drive).slice(0, LANDINGS);
-  const stops = new Map<number, Stop[]>([[home.road, [{ row: home, at: pin, then: 0, flies: false }]]]);
+  const stops = new Map<number, Stop[]>();
+  if (land !== undefined) stops.set(land, [{ row: home, at: pin, then: 0, flies: false, detour }]);
   for (const { row, at } of airports) {
     yield;
     let then = Infinity;
@@ -122,17 +123,18 @@ export function* worldStops(pin: Vec, home: MarketRow, places: MarketRow[]): Gen
 }
 
 const RULE_PER_KM = ROAD_DETOUR / CAR_KMH * 60;
+const ruleMin = (km: number) => DRIVE_FIXED_MIN + RULE_PER_KM * km;
 
 /** The ways that can be quickest from anywhere within `reach` km of `mid`, in city `row`. A city with a flight of its own flies by
  * no other city's, so that its time is the trip explorer's. They hold with `park` minutes of parking or without. */
 export function waysNear(row: MarketRow, mid: Vec, reach: number, stops: Stop[], park = 0): Way[] {
-  const way = (s: Stop): Way => ({ ...wayOf(row, s.row, s.at, s.then), parks: !s.flies });
+  const way = (s: Stop): Way => ({ ...wayOf(row, s.row, s.at, s.then, s.detour), parks: !s.flies });
   const own = stops.find(s => s.flies && s.row === row);
   // the drive's fixed minutes are in the airport's
   if (own) return [...stops.filter(s => !s.flies).map(way), { at: own.at, fixed: own.then, perKm: RULE_PER_KM }];
   const far = stops.map(s => km(mid, s.at));
   // The rule's drive picks the one to beat. Looking up every pair's own drive would take most of the time.
-  const rule = (i: number, ratio: number, km: number) => stops[i].then + ratio * (DRIVE_FIXED_MIN + RULE_PER_KM * km);
+  const rule = (i: number, ratio: number, km: number) => stops[i].then + ratio * ruleMin(km);
   let best = -1;
   for (let i = 0; i < stops.length; i++) if (best < 0 || rule(i, 1, far[i]) < rule(best, 1, far[best])) best = i;
   if (best < 0) return [];
@@ -141,12 +143,34 @@ export function waysNear(row: MarketRow, mid: Vec, reach: number, stops: Stop[],
   const ways: { way: Way; from: number; to: number }[] = [];
   for (let i = 0; i < stops.length; i++) {
     const nearest = Math.max(0, far[i] - reach);
-    if (rule(i, least, nearest) > beat) continue;
+    // (the pin's own detour can beat `least`)
+    if (stops[i].flies && rule(i, least, nearest) > beat) continue;
     const w = way(stops[i]);
     ways.push({ way: w, from: w.fixed + w.perKm * nearest, to: atMost(w, i) });
   }
   const bar = Math.min(...ways.map(w => w.to)) + park;
   return ways.filter(w => w.from <= bar).map(w => w.way);
+}
+
+/** The trip explorer's drives within the pin's own city (`rows`, a `TravelAnswer`), as parts of the rule's straight drive, by
+ * resolution and cell number. Merged cells have their least part, which stands in for those of their children without one.
+ * Yields between cells. */
+export function* ownDrives(rows: Float64Array, pin: Vec): Generator<void, Map<number, number>[]> {
+  const levels = Array.from({ length: BUBBLE_RES[0] + 1 }, () => new Map<number, number>());
+  for (let i = 0; i < rows.length; i += 4) {
+    yield;
+    levels[BUBBLE_RES[0]].set(Math.floor(rows[i + 3] / 4) % 2 ** 34, rows[i + 2] / ruleMin(km(pin, unit(rows[i], rows[i + 1]))));
+  }
+  for (let r = BUBBLE_RES[0]; r > 0; r--) for (const [n, part] of levels[r]) {
+    yield;
+    const up = Math.floor(n / 8);
+    levels[r - 1].set(up, Math.min(levels[r - 1].get(up) ?? Infinity, part));
+  }
+  return levels;
+}
+export function ownDrive(levels: Map<number, number>[], n: number, res: number, at: Vec, pin: Vec) {
+  while (res > 0 && !levels[res].has(n)) n = Math.floor(n / 8), res--;
+  return (levels[res].get(n) ?? Infinity) * ruleMin(km(at, pin));
 }
 
 // ---------------------------------------------------------------- the picture
@@ -162,21 +186,27 @@ export function resolutionFor(metres: number) {
 
 /** What a pin keeps between views. */
 interface Pinned {
-  point: TravelPoint; at: Vec; ready: boolean; target: TravelPin; stops?: Map<number, Stop[]>; ways: Map<CityId, { pad: number; ways: Way[] }>;
-  drives?: { res: number; minutes: Map<number, number> };
+  point: TravelPoint; at: Vec; asking?: boolean; target: TravelPin; stops?: Map<number, Stop[]>; ways: Map<CityId, { pad: number; ways: Way[] }>;
+  square?: Square; drives?: Float64Array; own?: Map<number, number>[];
 }
 /** `parked`: `times` with parking at the pin, for the darker line */
 type Picture = { box: RasterBox; cell: number; areas: Uint32Array; times: number[]; parked: number[]; pixels: Uint8ClampedArray<ArrayBuffer> };
 
-/** The trip explorer's drives within the pin's own city, with its Parking, by travelKey. */
-async function askDrives(pin: TravelPin, res: number) {
-  const version = travelNetwork.peek()?.version, minutes = new Map<number, number>();
-  const rows = version === undefined ? null : await travelQueries()?.travel(pin.city, version,
-    { byCar: true, pin, res, west: -180, south: -90, east: 180, north: 90, road: NaN, pinRoad: NaN });
-  // no rows: the pack is closed for now, and the next picture asks again
-  if (!(rows instanceof Float64Array) || !rows.length) return undefined;
-  for (let i = 0; i < rows.length; i += 4) minutes.set(rows[i + 3], rows[i + 2]);
-  return { res, minutes };
+/** Gets what a pin's world is worked out from: the cells and the rows, its square, and the trip explorer's drives within its own
+ * city, with its Parking. True once it has all of it. */
+async function prepare(pin: Pinned) {
+  const queries = travelQueries(), { target } = pin, { city } = target;
+  const [, rows, pack] = await Promise.all([loadCells(), loadMarketRows(), pin.square ? undefined : queries?.marketPack(city)]);
+  if (pack) {
+    const { x, y } = worldToCity(target.x, target.y, city);
+    pin.square = squareAt(...pack, x, y);
+  }
+  // Asked last: without an answer (the pack is closed for now) a new picture follows, which must find nothing else still on its way.
+  const version = travelNetwork.peek()?.version;
+  const drives = version === undefined ? null : await queries?.travel(city, version,
+    { byCar: true, pin: target, res: BUBBLE_RES[0], west: -180, south: -90, east: 180, north: 90, road: NaN, pinRoad: NaN });
+  if (drives instanceof Float64Array && drives.length) pin.drives = drives;
+  return rows && !!pin.square && !!pin.drives;
 }
 
 function middle(c: City): { at: Vec; reach: number } {
@@ -189,24 +219,30 @@ function middle(c: City): { at: Vec; reach: number } {
 function* fill({ box, areas, times, parked, pixels }: Picture, res: number, pin: Pinned, inhabited: Map<CityId, Uint32Array>): Generator<void, void> {
   const home = marketRow(cityById(pin.point.city).place);
   if (!home) return;
-  pin.stops ??= yield* worldStops(pin.at, home, CITIES.flatMap(c => marketRow(c.place) ?? []));
+  const stops = pin.stops ??= yield* worldStops(pin.at, home, CITIES.flatMap(c => marketRow(c.place) ?? []), pin.square!);
+  pin.own ??= yield* ownDrives(pin.drives!, pin.at);
   const park = pin.target.park / CAR_SHARED_BY;
   const { W, H } = box, frame = boxFrame(box), colours = new Uint32Array(pixels.buffer);
   const start = Math.min(res, FILE_RES), pad = cellWidthM(start) / 1000, group = 8 ** (FILE_RES - start);
   const cities = zonesTouching(box.lonW, mercLat(box.y1), box.lonE, mercLat(box.y0), cellWidthM(start))
     .filter(c => isActive(c.id) && inhabited.has(c.id))
     .map(c => ({ c, far: km(pin.at, unit(...c.center)) })).sort((a, b) => a.far - b.far);
+  const waysOf = (c: City) => {
+    const row = marketRow(c.place), ends = row && stops.get(row.road);
+    if (!ends) return undefined;
+    let near = pin.ways.get(c.id);
+    if (!near || near.pad < pad) {
+      const mid = middle(c);
+      pin.ways.set(c.id, near = { pad, ways: waysNear(row, mid.at, mid.reach + pad, ends, park) });
+    }
+    return near.ways;
+  };
   // two cities can share a merged cell: it takes the quicker time
   const seen = new Map<number, number>();
   for (const { c } of cities) {
     yield;
-    const row = marketRow(c.place), stops = row && pin.stops.get(row.road);
-    if (!stops) continue;
-    let near = pin.ways.get(c.id);
-    if (!near || near.pad < pad) {
-      const mid = middle(c);
-      pin.ways.set(c.id, near = { pad, ways: waysNear(row, mid.at, mid.reach + pad, stops, park) });
-    }
+    const own = c.id === pin.point.city ? pin.own : undefined, ways = own ? [] : waysOf(c);
+    if (!ways) continue;
     let last = -1;
     for (const number of inhabited.get(c.id)!) {
       const first = Math.floor(number / group);
@@ -241,10 +277,11 @@ function* fill({ box, areas, times, parked, pixels }: Picture, res: number, pin:
           for (const child of children(n, r)) todo.push({ n: child, r: r + 1 });
           continue;
         }
-        const time = minutesBy(near.ways, at);
+        const drive = own && ownDrive(own, n, r, at, pin.at);
+        const time = drive === undefined ? minutesBy(ways, at) : drive - pin.target.park;
         if (time >= (seen.get(n) ?? Infinity)) continue;
         if (group > 1) seen.set(n, time);
-        parked.push(minutesBy(near.ways, at, park));
+        parked.push(drive ?? minutesBy(ways, at, park));
         const area = times.push(time) - 1, rgb = travelWorldColour(time);
         const colour = (255 << 24 | (rgb & 255) << 16 | rgb & 0xff00 | rgb >> 16) >>> 0;
         // a view wider than the world shows a cell more than once
@@ -283,17 +320,12 @@ export function startTravelWorld(map: MlMap) {
   const outline = async () => {
     const frame = travelPicture.peek(), world = whole, mine = pin;
     if (!world || !mine || !frame?.completeAt || frame.point !== mine.point || !sameBox(frame.drawn.box, world.box)) return;
-    const { geometry: { areas, parts, cities, res }, box, cell, times } = frame.drawn, { areas: under, parked } = world;
+    const { geometry: { areas }, box, cell, times } = frame.drawn, { areas: under, parked } = world;
     // without the mask the line runs along the coast too
-    const [drives, water] = await Promise.all([mine.drives?.res === res ? mine.drives : askDrives(mine.target, res), regionWater().catch(() => undefined)]);
+    const water = await regionWater().catch(() => undefined);
     const wanted = () => frame === travelPicture.peek() && world === whole && styleUp(map);
-    if (!drives || !wanted()) return;
-    mine.drives = drives;
-    const own = [NaN];
-    parts.forEach((part, i) => {
-      for (let k = 3; k < part.length; k += 4) own.push(cities[i] === mine.point.city ? drives.minutes.get(part[k]) ?? NaN : NaN);
-    });
-    const drawn = await drawTravel("edge", { box, cell, areas, times, drives: new Float64Array(own), under, parked: new Float64Array(parked), water });
+    if (!wanted()) return;
+    const drawn = await drawTravel("edge", { box, cell, areas, times, under, parked: new Float64Array(parked), water });
     if (drawn && wanted()) edge.draw(box, drawn.pixels);
   };
   const show = ({ box, areas, times, pixels }: Picture, point: TravelPoint) => {
@@ -303,7 +335,18 @@ export function startTravelWorld(map: MlMap) {
     refreshHover();
   };
   const begin = () => {
-    if (!pin?.ready || pin.point !== travelPinned.peek() || !cells || !styleUp(map)) return;
+    if (!pin || pin.point !== travelPinned.peek() || !styleUp(map)) return;
+    const mine = pin;
+    // (what didn't come, or failed, is asked for again at the next picture or pan)
+    if (!cells || !marketRowsReady.peek() || !mine.square || !mine.drives) {
+      if (mine.asking) return;
+      mine.asking = true;
+      prepare(mine).catch(error => console.error("The world behind the pin could not load", error)).then(all => {
+        mine.asking = false;
+        if (all && pin === mine) begin();
+      });
+      return;
+    }
     const box = rasterBox(map, 0.08), had = running ?? whole?.box;
     if (had && sameBox(had, box)) return;
     stop();
@@ -345,12 +388,8 @@ export function startTravelWorld(map: MlMap) {
       void outline();
       return begin();
     }
-    const mine: Pinned = pin = { point: frame.point, at: unit(...worldToLonLat(frame.point.x, frame.point.y)), ready: false,
-      target: frame.pin, ways: new Map() };
-    Promise.all([loadCells(), loadMarketRows()]).then(([, rows]) => {
-      mine.ready = rows;
-      if (pin === mine) begin();
-    }, error => console.error("The world behind the pin could not load", error));
+    pin = { point: frame.point, at: unit(...worldToLonLat(frame.point.x, frame.point.y)), target: frame.pin, ways: new Map() };
+    begin();
   });
   // The last pin's world stays up until the new one's times by network are there.
   travelPinned.subscribe(point => { if (pin && point !== pin.point) stop(); });

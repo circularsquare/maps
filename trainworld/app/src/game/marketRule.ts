@@ -231,6 +231,29 @@ export function driveOf(a: number, b: number): Drive {
   return { rt: RATIOS[bytes[at + 4 * lo + 2]], rk: RATIOS[bytes[at + 4 * lo + 3]], ferryKm, ferries: count };
 }
 
+/** A place's 6 km square. `road`: the landmass its roads are on, undefined on an island of its own. `detour`: what it makes of the
+ * drive's minutes to another place. */
+export interface Square { road?: number; detour: (place: number) => number }
+interface SquarePack { zone_m: number; road: number; zones: [number, number][]; zone_parts?: [number, number][][];
+  parts?: { people: number[]; open: number[]; landmass: number[] } }
+/** The square of a place at `x`, `y` (its own metres), from its market pack and its block of market-zones.bin, as the sim reads them
+ * (`part_lands` and `zone_lands` in intercity.rs, `Drives::zone`). */
+export function squareAt(pack: Uint8Array, block: Uint8Array, x: number, y: number): Square {
+  const { zone_m: m, road: main, zones, zone_parts, parts } = JSON.parse(new TextDecoder().decode(pack)) as SquarePack;
+  const square = zones.findIndex(([a, b]) => a === Math.floor(x / m) && b === Math.floor(y / m));
+  const part = zone_parts?.[square]?.[0]?.[0], most = parts ? parts.people.indexOf(Math.max(...parts.people)) : -1;
+  const road = !parts || part === undefined || part === most ? main
+    : parts.open[part] || parts.landmass[part] !== parts.landmass[most] ? parts.landmass[part] : undefined;
+  const found = new Map<number, number>(), u16 = (i: number) => block[i] | block[i + 1] << 8;
+  for (let at = 4; square >= 0 && at < block.length;) {
+    const other = u16(at + 2), n = u16(at + 4) & 0x7fff, dense = u16(at + 4) > 0x7fff, first = at + 6;
+    at = first + n * (dense ? 2 : 4);
+    if (dense && square < n) found.set(other, RATIOS[block[first + 2 * square]]);
+    if (!dense) for (let i = first; i < at; i += 4) if (u16(i) === square) found.set(other, RATIOS[block[i + 2]]);
+  }
+  return { road, detour: place => found.get(drives?.zoneAt[place] ?? -1) ?? 1 };
+}
+
 /** Longer trips' period shares on a weekday, and a Saturday's and a Sunday's trips per weekday's
  * with their own shares. */
 const { out: SHARES, dayRate: WEEKEND, dayOut: WEEKEND_SHARES } = PURPOSE_DAYS.longer;

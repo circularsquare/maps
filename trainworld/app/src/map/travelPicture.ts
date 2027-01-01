@@ -163,20 +163,17 @@ function drawPicture({ box, res, cell, parts, answers, areas }: PictureJob) {
   return { pixels, times, areas };
 }
 
-/** The network's picture (`areas`, `times`, and `drives` within the pin's city, all by area) and the world's under it. */
+/** The network's picture (`areas`, and `times` by area) and the world's under it. */
 interface EdgeJob {
   box: Box & { lonW: number; lonE: number }; cell: number;
-  areas: Uint32Array; times: Float64Array; drives: Float64Array;
+  areas: Uint32Array; times: Float64Array;
   under: Uint32Array; parked: Float64Array;
   water?: Parameters<typeof waterAt>[0];
 }
 
-function drawDarkerLine({ box, cell, areas, times, drives, under, parked, water }: EdgeJob) {
+function drawDarkerLine({ box, cell, areas, times, under, parked, water }: EdgeJob) {
   const { W, H, lonW, lonE, y0, y1 } = box;
-  const other = (j: number) => {
-    const drive = drives[areas[j]];
-    return !Number.isNaN(drive) ? drive : under[j] ? parked[under[j]] : Infinity;
-  };
+  const other = (j: number) => under[j] ? parked[under[j]] : Infinity;
   const land = (j: number) => !water || !waterAt(water, lonW + (lonE - lonW) * (j % W + 0.5) / W, mercLat(y0 + (y1 - y0) * (Math.floor(j / W) + 0.5) / H));
   return { pixels: drawEdge(j => times[areas[j]], other, land, W, H, cell, travelEdgeOpacity) };
 }

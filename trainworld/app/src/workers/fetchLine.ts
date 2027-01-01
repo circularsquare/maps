@@ -5,7 +5,7 @@
 /** Downloads under way at once. R2 allows about 100 streams on a connection and the clock worker's masks take up to 32. */
 export const FETCH_PLACES = 64;
 /** A download of this rank or lower never waits for a place */
-const NEVER_WAITS = 1;
+export const NEVER_WAITS = 1;
 
 /** Runs jobs `places` at a time, the lowest rank first and equal ranks in the order asked. A job must be one try at
  * one file: one that waited for another job of the line while holding its place could stop the line for good. */

@@ -82,7 +82,16 @@ its crossings, or the plane with the drives to and from the airport that the mar
 At both ends a city with a flight uses only its own airports, so between two city middles the time is the trip explorer's. A city without one
 (no airports, or under 250 km away) drives to or from the middle of a city that has one, and that city's own airport drive
 counts on top. For a pin in such a city, planes land at the 6 cities quickest to drive from. Within a city, the drive from its
-middle is added. A city is taken to be on one landmass.
+middle is added.
+
+No drive crosses water without a road. Within the pin's own city the drive is the trip explorer's (`travel_drives` in `travel_time.rs`), with
+any parking at home and without the pin's, and a place on other land is blank. Small cells without homes or jobs take after their merged cell. From another
+city the pin's 6 km square has its own detour and land, as in the long trips (`squareAt`, [Routed drives](demand-market.md#routed-drives)). The detours of
+the other city's squares and its islands are not in the map: those are taken to be on its middle's land and roads. A square is on the
+land of its largest part. From outside its city only planes to the city's own airports reach an island.
+
+The pin's market pack is downloaded ahead of the queue. The world waits for it and for the drives, and asks again at the next
+picture or pan for what didn't come.
 
 The cells are `game/world-cells.bin` (H3 resolution 5, `pipeline/world_cells.py`),
 merged or split to the finest 5 pixels or more across, at most resolution 9. Cities sharing a merged cell
@@ -91,7 +100,7 @@ the new one is whole. Edits start none of it.
 
 **The darker line** [T-8615, `drawEdge` in `map/travelContours.ts`] goes round the places the network or a walk reaches quicker than a car or plane does.
 Here the car's time counts parking and the colors' and the hover's don't: within the pin's city it is the trip explorer's drive
-and Parking (`travel_drives` in `travel_time.rs`), elsewhere the long trip's drive with half the parking at the pin, since two share the car (`CAR_SHARED_BY`), or the plane as it is. So a place just inside
+and Parking, elsewhere the long trip's drive with half the parking at the pin, since two share the car (`CAR_SHARED_BY`), or the plane as it is. So a place just inside
 the line can have a quicker drive. Land the network doesn't reach counts as the car's, which closes the line at the network's
 edge; it stops at the sea, by the world's coarse water mask. It follows ln(car or plane / network), held to 0.4 either way and softened by 1.5 cells. Stretches
 and rings shorter than 6 cells are left out, unless the picture's edge cuts them. Black at 54%, 2 pixels wide, drawn when the world is whole, and again after an edit. A pin that
