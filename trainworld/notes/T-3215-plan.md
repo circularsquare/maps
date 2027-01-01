@@ -9,7 +9,7 @@ Track rules, edit time, game controls and saves: don't apply (no app or sim code
 1. **The 2021 census can't give a downtown, in any city.** It was taken in the May 2021 lockdown. Toronto's rule puts at-home workers back by income, and every downtown still gets 54-66% of the share of its
    metro's jobs that it had in 2016. Even the best case of a put-back by industry (every at-home job goes to office industries where they still work) closes less than half of the gap.
 2. **A 2016 table exists** by dissemination area (DA, 400-700 residents) of work, for all provinces, with an open license. It was made on request, so it is not among the numbered census tables.
-3. **Australia is the precedent**: its jobs skip the lockdown census of 2021 and use 2016 (T-1876, `docs/data-register.md`).
+3. **Australia is the precedent**: its jobs are planned on the 2016 census, skipping the lockdown one of 2021 (T-1876, approved, not built yet; `docs/data-register.md`).
 4. With DAs the census reaches every zone, so nothing depends on tracts any more: one rule for all 48 planned zones, where the tract version served 35.
 
 ### Downtown's share of its metro's jobs
@@ -66,18 +66,21 @@ World data puts both in `trainworld/data/raw/ca/`, names unchanged. A worker can
 1. **Open the table before writing code** (a script in the scratch folder, `openpyxl` read-only, 5 minutes). Print the readme, sheets, columns, the count of DA rows, and their sum against the provinces' rows and
    against 13.9 million (usual place) or 15.2 million (with people at home). Print the sums for the places under "Proof". **Stop and report if**: DA rows hold under 95% of the provinces' total; over 2% of their
    jobs are in DAs the correspondence file lacks; or downtown Calgary or Edmonton is more than 15% from its published count.
-2. `da_jobs()` in `canada.py`, cached in memory: {group of 2021 areas: jobs} and {2021 area: group}, times the one number. It reads the xlsx at each build, so there is no derived file. If that takes over 20 s,
-   keep a csv beside it.
+2. `da_jobs()` in `canada.py`, cached in memory: {group of 2021 areas: jobs} and {2021 area: group}, times the one number. It reads the xlsx, or `2016_pow_da.csv` beside it when that is there.
+   **It never writes under `trainworld/data`** (the worker guard refuses it). Only if loading the xlsx takes over 20 s: the builder writes that csv (area, jobs) in its scratch folder and says so in its report, and world data
+   copies it in.
 3. `_das(city, boundary)`: the outlines and the point test, out of `plan_population`, used by it and by the hook.
 4. `plan_jobs(city, boundary, sig, weight)`, added to `plan_hooks` as `jobs`, with `jobs_url`. Join outlines with `geom.unite`. The source text must not start with "tier 0 proxy" (`job_density.proxy_source` and the
    pack gate read that); it names the 2016 census and the number.
 5. `plan_ct_sectors` returns {} when no tract with a row lies in the zone. Today it would divide 0 by 0 there and hand every cell a NaN; with {} tier 0 falls back to shops and residents.
+   Check it in `proof.py`: one call with `arcgis.features` replaced by a function returning [].
 6. `ZONE_RULES["CAN"]` gets `"module": "canada"`, so a replan keeps it.
 
 **World data, before batch 8's launch**
 - Put the two files in place. Set `"module": "canada"` on the 44 Canadian rows without one, under the `plan` lock.
 - Full builds for all 48. 18 were already in batch 8's list when I read it. Added: `edm`; 16 zones with tracts (abf gat gnp gup kgo kte ldo mef ota qeb rdd rgn sth tde wir woo); and 13 without (sre cpb ris crb lly rou
-  pkl mmc crw bfa msj grw kcf). That is 30 x 95 s = 48 core-minutes, about 12 minutes at 4 cores. **If time is short the 13 can wait**: they hold 2.3 million people and lose nothing.
+  pkl mmc crw bfa msj grw kcf). That is 30 x 95 s = 48 core-minutes, about 12 minutes at 4 cores. The 13 need no proof
+  of their own: same code, and step 5's case is checked once with an empty tract list. If one fails the gate, leave its row without the module; the 13 hold 2.3 million people and lose nothing by waiting.
 - The builds fetch outline pages, about 150-250 MB, judged from the 67 MB on disk.
 - **The module also changes those 44 zones' people** from GHSL to the census by area. That is better data, but it meets the gate there for the first time.
 
@@ -91,13 +94,16 @@ downtown from the table only.
 | Downtown Calgary | 166,500 (with the Beltline) | the table: 137,030 within 15%. In the game: that x the number, about 171,000 |
 | Downtown Edmonton | 69,800 | the table: 92,735 within 15%. In the game: about 115,500 |
 | Downtown Montreal | not read | the table: 299,245 within 15% |
-| Downtown Vancouver | 128,000 | the table: 156,530 within 15%. In the game: about 195,000 |
+| Downtown Vancouver | 128,000 | the table: 156,530 within 15%. In the game: about 195,000 (see below) |
 | UBC, tracts 9330069.02 and .03 | 7,238 (peninsula) | at least 12,500 in the game. Under that, stop and report |
 | SFU's tract 9330243.02 | 14,650 | its areas' census jobs x the number, within 1% |
 | SFU, the mountain (area 59153695) | 3,616 | the same, within 1%; printed for the report |
 | Airport (Sea Island) | 44,527 | printed, beside the 2021 rule's 40,350 |
 | Surrey Centre, Brentwood, Metrotown | 16,490; 52,598; 45,398 | printed, beside 2021's 24,737; 39,357; 17,930 |
 | All jobs in `van`, `cag`, `edm` | 1,375,000; 787,000; 741,000 | within 5% |
+
+**Why 195,000 when 156,530 is published: not a fault.** Every area is multiplied by the one number for all of Canada, about 1.25 (156,530 x 1.25), which adds workers with no fixed place and growth since 2016. It applies
+to every downtown alike, so compare the table with the published count and the game with the count x the number.
 
 **New Goal for SFU**, in place of "about 10,000 (3,400 now)": "SFU's tract, which also holds the Lake City business park, has its census jobs, and the mountain has those of its own area." The 2021 rule gives the tract
 about 12,700, and only 1,365 of its 7,485 usual-place workers were in education. SFU has about 7,000 staff over three campuses, so 10,000 on the mountain was never right.
@@ -115,6 +121,8 @@ Still a guess after this: where jobs sit inside an area, where workers live, and
 - `trainworld/pipeline/country_rules.py` (`ZONE_RULES["CAN"]`)
 - `trainworld/pipeline/world_plan.json` (44 rows; data, on master under the lock)
 - `trainworld/docs/country-data.md` ("Jobs": Canada beside England and New Zealand; "Canada": the "Plan rows" line)
+- `trainworld/docs/world-run.md` (the `canada` row of the country-module table: also people and 2016 jobs by dissemination area)
+- `trainworld/tools/opensource/files/NOTICE.md` (Statistics Canada's line: add the 2016 Census, since its open license asks for the source to be named; use the wording in the table's readme if it gives one)
 - `trainworld/docs/data-register.md` (Canada's rows: jobs of planned zones from the 2016 table, and why not 2021; people by area in all zones; the module in the coverage row)
 
 ## Readers
