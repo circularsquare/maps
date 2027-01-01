@@ -89,6 +89,7 @@ option, the checks it runs and what it refuses; `--dry-run` first when unsure, `
   that gained edits is kept and named: look before removing it.
 - After rebase, the gates require each new or renumbered numeric `*_LEVEL` in `sim/src/track/save.rs` to match the tree's save level, except for TWT7's independent `BODY_LEVEL` and `*_BODY_LEVEL`.
 - Changes to save levels, conversions or load repair run `checks/held-saves.mjs --landing` including the typical save. Release prep checks all held saves.
+  Every line that runs on opening needs an entry in the reference; `--pin` adds a missing one.
   A drop of more than 2% in peak trains an hour needs its own approval per line, even alongside a route change.
   Use `--fewer-trains "<held.save>" <id> --why "<decision and reason>"`. A refusal lists the losses,
   the lines and the verdict file, and prints the command to approve specific routes (`--pin`, `--stopped`, `--rail-loss`, each with

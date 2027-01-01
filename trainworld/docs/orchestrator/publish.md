@@ -48,7 +48,7 @@ unfinished features players don't get.
    Run `node trainworld/checks/agent-tree.mjs wasm` first if a rebuild is owed.
    Both checks block publish. File a fix task for a failure. For an approved change, use
    `node trainworld/checks/held-saves.mjs pin --wasm trainworld/app/src/wasm/track` with
-   `--lines`, `--stopped`, `--stop-count`, `--fewer-trains <save> <id>` or `--rail-loss` and `--why` as in [landing](landing.md), then rerun the full check.
+   `--lines` (also adds a running line the reference lacks; repeat it per save), `--stopped`, `--stop-count`, `--fewer-trains <save> <id>` or `--rail-loss` and `--why` as in [landing](landing.md), then rerun the full check.
    Before release, manually review `node trainworld/checks/held-saves.mjs --detours --against artifacts/trainworld/detours/<previous-commit>.json` (omit `--against` for the first baseline). This review does not block publish.
 3. Release fixes after the cut (wording, translations, changelog) land on a short-lived release branch at the tested commit, built on that
    commit's freeze, merged back to master right after the deploy, so world data's syncs to master don't move it. Build it in its own worktree

@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acceptedRoutes, approveFailures, checkPinSource, compare, compareDetours, fillPeakRates, LANDING, loadSaveLayout, parseApproval, parseHeldArgs, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
+import { acceptedRoutes, addCommand, approveFailures, checkPinSource, compare, compareDetours, fillPeakRates, LANDING, loadSaveLayout, parseApproval, parseHeldArgs, parseLines, preparePins, saveLoadReason, verdict } from './held-saves.mjs';
 
 test('detours match the same directed hop on the same line and save, preserving repeat visits', () => {
   const hop = (from, to, extraKm) => ({ from, to, extraKm });
@@ -258,6 +258,24 @@ test('a route approval keeps the other lines and cannot approve changed stops or
   });
   assert.throws(() => acceptedRoutes(before, {}, ['0']), /must run/);
   assert.throws(() => acceptedRoutes(before, { 0: { ...moved, stops: 4 } }, ['0']), /Stop count/);
+});
+
+test('a running line without an entry fails until one command or a landing approval adds it', () => {
+  const line = { name: 'A', stops: 3, length: 700, runs: [[], []], tph: 5 };
+  const saves = { 'A b.save': { lines: {} }, 'B.save': { lines: { 1: line } } };
+  const failures = [['A b.save', { 29: line, 30: line }], ['B.save', { 1: line, 2: line }]]
+    .flatMap(([save, lines]) => compare(saves[save], lines).map(f => ({ save, ...f })));
+  assert.deepEqual(failures.map(f => [f.id, ...f.reasons]),
+    ['29', '30', '2'].map(id => [id, 'runs but is not in the reference']));
+  assert.match(addCommand(saves, failures), /--lines 'A b\.save:29,30' --lines 'B\.save:2'$/);
+  const byHand = parseHeldArgs(['pin', '--wasm', 'main', '--why', 'unwatched', '--lines', 'A b.save:29,30', '--lines', 'B.save:2']);
+  assert.deepEqual(byHand.routes.map(r => [...r.saves, ...r.lines, r.why]),
+    [['A b.save', '29', '30', 'unwatched'], ['B.save', '2', 'unwatched']]);
+  assert.throws(() => parseHeldArgs(['pin', '--wasm', 'main', '--why', 'x', '--lines', 'B.save:1', '--lines', 'B.save:2']), /per save/);
+  assert.throws(() => approveFailures(structuredClone(saves), failures, [], ['t']), /--pin 'A b\.save:29,30'.*--pin 'B\.save:2'/);
+  approveFailures(saves, failures, byHand.routes);
+  assert.deepEqual(saves, { 'A b.save': { lines: { 29: line, 30: line } }, 'B.save': { lines: { 1: line, 2: line } } });
+  assert.equal(addCommand(saves, []), null);
 });
 
 test('the app frame and row layouts load in Node without a browser', async () => {
