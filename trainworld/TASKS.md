@@ -464,6 +464,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8645 [P4] {L:edit-speed} Dakhla's stations still hold up a big save's opening
   - Context: After T-8626 one remote city takes 11 and 14 s native on a busy computer (74 and 80 before), for trips to work and everyday trips. First count what is left of it and whether other remote cities in the big save are the same. notes/T-8626-plan.md.
   - Goal: No one city takes more than a few seconds of a save's opening
+- T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
+  - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
+  - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
 - T-8516 [P4] {L:code-health} {waits:v0.6 released} Old saves convert through a frozen 0.6 sim
   - Context: {after:v0.6} notes/code-health-2026-12-30-structure.md: 69 save changes in four weeks, 38 levels, 2,000 to 3,000 lines of repairs in the live code. A 2 hour trial first; stop if results differ. Bends the rule of no old model beside the new one, so ask Anita then.
   - Goal: Saves from before 0.6 open as now, and the repairs are gone from the live code
@@ -476,6 +479,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8649 [P3] {L:checks} The everyday cross check allows rounding in its totals
   - Context: t1177-cross-everyday.mjs compares a walking total bit for bit, and it differs by 2e-11 of 45,626 trips since the attractions change. Compare those figures within 1e-12 relative. notes/T-8647-diagnosis.md, point 2.
   - Goal: The check passes, and still fails on a real difference
+- T-8654 [P3] {L:checks} The riders tool gives each sight to one zone
+  - Context: demand_mem gives an attraction to every open zone within reach, the game only to the zone whose boundary it is in. With the reach now 3 km, 20 sights count twice on the typical save, and riders differ from the game's by 376 of 10.2 million. Found by the landing agent in T-8614's checks.
+  - Goal: demand_mem's riders equal the game's on both players' saves
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
