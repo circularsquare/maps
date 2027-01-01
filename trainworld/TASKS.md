@@ -20,7 +20,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: Missing: Tottori Sand Dunes, Amanohashidate (a player in Japan), Wat Pho; dunes, sandbars and gorges aren't counted. Wat Arun is in, but low. In though nobody can visit: Syonan Jinja 411,000 visits a year, Jurong Bird Park 684,000, The Istana 1.04M. OSM matches a third of the rows, so a place drops only on a positive sign.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
-- T-7723 [P3] {L:world-tooling} Driving in the hills inside a zone is too fast (taking, 2027-01-01, agent t7723-plan)
+- T-7723 [P3] {L:world-tooling} {waits:Anita: figures OK first (a-2027-01-01-11)} Driving in the hills inside a zone is too fast
   - Context: Measured 12-26. Local drives ignore slope, buses too. Peru shows slope is a real cause (flat 1.34 of published times, hills 0.68); Himalaya 0.3 to 0.4; Alps, Norway, Japan fine; China unproven. One factor by slope halves the gap and moves riders over 20% for 270M people. After the long trips switch, with a run that rewrites packs anyway.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
@@ -251,7 +251,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
-  - Context: the last round before the release: English texts that came after this landing, the Issues row's text, and the changelog in 15 languages
+  - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
 - T-8614 [P2] {L:attractions} Visits to an attraction end at the attraction itself
   - Context: Landing 2: an attraction with no home or job within 2 km, such as Alcatraz (5.8k visits a day), still draws nobody, and ferries and cable cars have to reach it. Plan: notes/T-8614-plan.md. Landing 1's figures: notes/T-8614.md.
