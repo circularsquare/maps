@@ -281,3 +281,9 @@ cl-ops1.json and cl-ops2.json what was applied, preview2.md the result). Compare
 12-31, 0.6 second pass (c349 to c359 and the whole list read once more; ops in artifacts/trainworld/scratch/cl2/ops.json): joined c352 into c321, c284 into c359, c358 into c215, c357 into c029; hid c355 (live, rare);
   c356 into the track fixes. c062 is shown again under the train changes: old games buy trains on opening. New: c360 (6 MB account saves, was 4). c014 and c042 stay folded (c029, c034), c015 shipped in 0.5.2.1.
   Still open at the publish: c120 needs `trainworldFriends` on and c360 the server deploy; c118, c029, c253 have work counts per task, no timing of 0.6 against 0.5.2.1. Next: whatever lands after c360.
+
+01-01, 0.6 third pass (c361 to c408 and the whole list read once more; ops in artifacts/trainworld/scratch/cl3/ops.json): 19 more hidden, each with its reason in its note: folded c369 and c374 into c361, c380 into c387,
+  c394 into c392, c395 into c384, c386 into c379, c385 into c381; c382, c401 and c406 only or mostly in unreleased work; c367, c368, c364, c378 small; c403, c393, c390, c389, c396 live but rare. 16 reworded, c361 to c405 only; no line from
+  c360 or earlier changed its text. c361 went under "stops and platforms", c363 under achievements, 7 fixes (c408 included) into the collapsed fix groups. New: c407 (Navigation, T-8707), c408 (lost connection, T-4074; hidden until it lands).
+  Neon found no wrong figure and no contradiction; four of its notes on new lines were taken. c161 still holds: rings are closed (T-8571), one-way rings (T-8653) wait for after 0.6 and no line claims them.
+  Still open at the publish: c120 and c360 need the server deploy; c407 and c408 need their landings; c118, c029, c253 are not timed against 0.5.2.1. Next: whatever lands after c408.
