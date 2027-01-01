@@ -120,9 +120,9 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Her 12-17: in the range where people mostly fly, use FR24 air pairs directly (Lahore-Riyadh and the like), spread over nearby zones with no airport. Tourist pull should be added visitors, never scaled by the town's people; real air arrivals would carry it. Thinking stage: a plan first, with T-6730.
   - Goal: Far trips between real places match what actually flies between them, resorts included.
   - Other: notes/T-6730.md (her 12-17 words)
-- T-7965 [P3] {L:demand-ideas} Nearby trips between islands count the sea
-  - Context: Trips between nearby islands come out about 4 times real: Honolulu to Hawaii County 45.8 thousand a day against about 12.4 by air, Honolulu to Kauai 15.5 against 3.8 (live already 33.5 and 11.4). The nearby rule doesn't know there is sea between. Only Hawaii was looked at (domestic session, 12-26).
-  - Goal: First a count of how many island pairs are this far off, then trips across water near the real counts
+- T-7965 [P3] {L:demand-ideas} {waits:Anita's yes (a-2027-01-01-16)} Nearby trips between islands count the sea
+  - Context: Counted (notes/T-7965.md): 1,492 pairs under 250 km without a road, 1.8 million trips a weekday, 2 to 4.6 times real wherever a full count exists. One worldwide factor of 0.4, by zone, brings every measured crossing to 0.7-1.8 times real. Commutes over water are too high as well: count them first.
+  - Goal: Trips across water near the real counts, with one rule for the whole world
   - Other: notes/T-7600-list.md (its end); notes/demand-checks.md (islands no road reaches) (T-2214). Not before 0.6; after the switch's rows are settled.
 - T-8075 [P3] {L:demand-ideas} {waits:set aside by Anita; plan: a survey comparison first (notes/T-8075-plan.md)} Fit walking to surveys and add bikes as a mode
   - Context: Anita 12-27, for later: more walks, fewer cars, bikes as a mostly cosmetic mode, train use about as now. On 41 real networks (no buses) trains are near or above real in most cities, but cars are far above (Paris 54% against 34%) and walks far below (22% against 40%). Bikes were T-634, closed 12-21.
