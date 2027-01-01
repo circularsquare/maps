@@ -47,8 +47,8 @@ On master since 8800's 53eb28e4a, in 8800 (9b58e0ef2): T-8596, T-8599 to T-8601,
 | T-8658 | The phone crash count says when a game died | built and reviewed, waits for Anita's yes on the privacy page |
 | T-8660 | The picked train stays bold while another is hovered | on master |
 | T-8663 | Phone: the real network picker opens on the city picked | being built |
-| T-8664 | A new port on an island takes the island's name | starts next |
-| no task yet | Track chained through a station with Shift+click starts at the wrong end | being diagnosed; in only if new since 0.5.2.1 or the mend is small |
+| T-8664 | A new port on an island takes the island's name | out: the map has no name for Alcatraz, needs our own island names (data run after 0.6) |
+| (small-fixes) | Track continued through a station starts at its far end | old fault, in 0.5.2.1 too; being planned, in if clean by the cut (sim/, needs a full round) |
 | T-8581 | The first visit stands still about 6 s before the menu | planned for the update after 0.6 (changes the start in every browser, needs a phone and Firefox first) |
 | T-8640 | Quick clicks on a new line answer in 0.2-0.3 s on a big save (was over 3) | on master, on 8800 |
 | T-8292 part 1 | Less memory on big saves | on master |

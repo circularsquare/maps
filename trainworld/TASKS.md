@@ -82,15 +82,18 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8592 [P3] {L:small-fixes} {waits:native players' word} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
   - Goal: Spanish and Portuguese players read a word that means a link between two tracks
-- T-8663 [P2] {L:small-fixes} The real network picker opens on the city picked (taking, 2027-01-01, agent pickerview)
+- T-8663 [P2] {L:small-fixes} The real network picker opens on the city picked
   - Context: Phone screen, New game, Sandbox, start city London, Berlin or Vienna, Real world network: the picker's map opens on Asia with no European city in view. Seen twice on 8800 (9e1e21a3d), 390 x 844; picture artifacts/trainworld/review/pt0101b-g3-picker-london.png. Not checked on a computer.
   - Goal: The picker's map opens with the chosen city, or its region, in view, on a phone as on a computer.
-- T-8664 [P2] {L:small-fixes} A port on an island takes the island's name (taking, 2027-01-01, agent portname)
-  - Context: On 8800 (9e1e21a3d) a new ferry port on Alcatraz is named Fisherman's Wharf: a new port takes the nearest street name within 400 m, then the nearest small neighborhood, here 2 km away. Islands are never looked at. Not for ports beside a named sight: the Ferry Building's would become Vaillancourt Fountain.
-  - Goal: A new port within 400 m of an island's label on the map is named after the island, if that name is free.
+- T-8664 [P2] {L:small-fixes} {waits:world data's place lists with island names from OpenStreetMap, in a data run after 0.6} Ports on islands take the island's name
+  - Context: A new port on Alcatraz is named Fisherman's Wharf, 2 km away. The base map's tiles have no island label for Alcatraz or Liberty Island (Angel, Treasure and Roosevelt Island have one), so the names have to come from OpenStreetMap into our place lists, with a data run after 0.6. Ports only: stations and stops have streets. Found: notes/T-8664.md.
+  - Goal: A new port within 400 m of a named island takes its name, if that name is free.
 - T-8667 [P3] {L:small-fixes} The line drawing program takes less time to prepare
   - Context: Measured for T-8581 (notes/T-8581-2-plan.md): on a first visit the browser prepares 20 WebGL programs, and the one for lines takes about half of it, 5.2 of 9.3 s on a busy computer. Trains take 3.0. After T-8581's second step the menu no longer waits for them, but the map does, and Firefox still freezes.
   - Goal: The lines program is prepared in clearly less time on a first visit, with lines drawn exactly as before.
+- T-8668 [P2] {L:small-fixes} Track continued through a station starts at its far end
+  - Context: Shift+click on a station, then on past it: the next leg starts at the near end and lies over the platforms. The station is lost in route_op_as (wasm/route.rs), which keeps only the near junction. In 0.5.2.1 too, by the code. Cause and fix: notes/diag-track-chain-2027-01-01.md. For 0.6 if it is clean by the cut.
+  - Goal: A leg that goes on from a station starts as a click on that station does, in both directions.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
