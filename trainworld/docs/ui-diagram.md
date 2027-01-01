@@ -64,11 +64,16 @@ zoom-out limit all of it stays in view; T-3825). A drawing that fits in the view
   line's outward direction first or at the clearest octilinear spot off pills, station names, ribbons and other bullets;
   unselected lines' bullets fade with the focus, clicking selects the line and hovering shows its tag. Drawn at paint time
   only (instant toggle); the saved picture follows it.
-- **Save picture**: an icon button (download) with the hover "Save picture" saves the whole diagram,
-  unselected, in the current theme, as "<game name> diagram.png" ("Network diagram.png" without a
-  name), the busy tag saying "Saving picture" meanwhile. Its pitch is the largest names level of at
-  most 10 px (9.9 px) that keeps it within 16,000 px a side and 120 million px; failing all, the lines
-  alone as large as fits.
+- **Save picture**: an icon button (download) with the hover "Save picture" opens a list of two formats, PNG and SVG,
+  under it. Either saves the whole diagram, unselected, in the current theme, as "<game name> diagram.png" or ".svg"
+  ("Network diagram" without a name), the busy tag saying "Saving picture" meanwhile. Its pitch is the largest names
+  level of at most 10 px (9.9 px); a PNG's also keeps it within 16,000 px a side and 120 million px, and failing all
+  it is the lines alone as large as fits.
+- **The SVG** comes from the same painters as the PNG, which draw through `PaintContext` (`diagram/svgContext.ts`):
+  `SvgContext` writes each call as an element, in the picture's px to 2 decimals, grouped by kind (water, borders,
+  cities, buses-ferries, lines, stations, names, bullets). A painter may use only what `PaintContext` lists, and makes
+  its paths with `toPath`. Names are text in the page's font, which is not in the file: without that font, a program
+  shows its own sans-serif.
 
 ## The drawing
 
@@ -362,9 +367,9 @@ layout worker after the borders (names and anchors), chosen, sized and placed on
   biggest, only when no city or town is left). No name is shown twice. The page fetches a zone's list only when
   such a block exists, after the first drawing, and the worker names again when it arrives; until then (or with
   no list or no place left) the block has no name.
-- The saved picture, too big for station names at any level, is the lines alone at the largest scale that fits, with
+- A saved PNG, too big for station names at any level, is the lines alone at the largest scale that fits, with
   the city names under them (the count by the picture's size, at most 40).
-- The saved picture is drawn and encoded in strips (`PICTURE_STRIP_AREA`, `encodePngRows`), outside graphics memory, so a
+- A saved PNG is drawn and encoded in strips (`PICTURE_STRIP_AREA`, `encodePngRows`), outside graphics memory, so a
   big one doesn't cost the map its graphics. One that can't be made says so and the game goes on.
 
 ## The graph

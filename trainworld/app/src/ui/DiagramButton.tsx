@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { computed } from "@preact/signals";
-import { diagramBullets, diagramBusLayout, diagramModes, lineKinds, diagramProgress, diagramReady, diagramShown, diagramStopsByCity, diagramWater, diagramWidth, saveDiagramPicture, type DiagramMode } from "../diagram/view";
+import { diagramBullets, diagramBusLayout, diagramModes, lineKinds, diagramProgress, diagramReady, diagramShown, diagramStopsByCity, diagramWater, diagramWidth, saveDiagramPicture, type DiagramMode, type PictureKind } from "../diagram/view";
 import { WIDTH_MAX, WIDTH_MIN } from "../diagram/draw";
 import { t, type MessageKey } from "../i18n";
 import { tipKeys } from "./tip";
@@ -62,12 +62,9 @@ function byRealm(cities: string[]): { realms: { id: string; name: string; cities
   return { realms, bare };
 }
 
-/** T-3409, T-3826: the cities the diagram is of: a list under its button, every city first (the whole network), then each
- * region with a box (ticked when all its cities are, half lit when some are) and its cities under it when opened */
-function CityChoice({ cities }: { cities: string[] }) {
+/** a list under its button (`box` holds both), closed by a press elsewhere or Esc */
+function useDropdown() {
   const [open, setOpen] = useState(false);
-  /** the regions opened; a list of one region opens on it */
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -78,6 +75,28 @@ function CityChoice({ cities }: { cities: string[] }) {
     document.addEventListener("keydown", esc, true);
     return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc, true); };
   }, [open]);
+  return { open, setOpen, box };
+}
+
+const PICTURES: PictureKind[] = ["png", "svg"];
+
+function SavePicture() {
+  const { open, setOpen, box } = useDropdown();
+  return <div class="diagram-drop" ref={box}>
+    <button type="button" class={"btn icon diagram-save" + (open ? " on" : "")} data-tip={t("diagramButton.savePicture")} aria-label={t("diagramButton.savePicture")} aria-expanded={open}
+      onClick={() => setOpen(!open)}><Icon.download /></button>
+    {open && <ul class="diagram-drop-list diagram-formats">
+      {PICTURES.map((kind) => <li key={kind}><button type="button" class="btn text" onClick={() => (setOpen(false), saveDiagramPicture(kind))}>{kind.toUpperCase()}</button></li>)}
+    </ul>}
+  </div>;
+}
+
+/** T-3409, T-3826: the cities the diagram is of: a list under its button, every city first (the whole network), then each
+ * region with a box (ticked when all its cities are, half lit when some are) and its cities under it when opened */
+function CityChoice({ cities }: { cities: string[] }) {
+  const { open, setOpen, box } = useDropdown();
+  /** the regions opened; a list of one region opens on it */
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const saved = diagramCities.value;
   // an empty saved choice is the whole network, shown as every city ticked; [NO_CITIES] is nothing ticked and nothing drawn
   const chosen = saved.includes(NO_CITIES) ? [] : saved.length ? saved : cities;
@@ -91,10 +110,10 @@ function CityChoice({ cities }: { cities: string[] }) {
   const city = (c: string, inRealm: boolean) => <li key={c} class={inRealm ? "in-realm" : undefined}>
     <Check checked={chosen.includes(c)} onChange={(on) => set(on ? [...chosen, c] : chosen.filter((x) => x !== c))}>{cityName(c)}</Check>
   </li>;
-  return <div class="diagram-cities" ref={box}>
+  return <div class="diagram-drop" ref={box}>
     <button type="button" class={"btn icon" + (open ? " on" : "")} data-tip={t("diagramButton.chooseCities")} aria-label={t("diagramButton.chooseCities")} aria-expanded={open}
       onClick={() => setOpen(!open)}><Icon.cities /></button>
-    {open && <ul class="diagram-cities-list">
+    {open && <ul class="diagram-drop-list">
       <li><label class="check">
         <input type="checkbox" class={allN > 0 && allN < cities.length ? "some" : undefined} checked={allN === cities.length}
           onChange={() => set(allN === cities.length ? [] : cities)} />
@@ -140,7 +159,7 @@ export function DiagramTopLeft() {
         <input type="range" min={WIDTH_MIN} max={WIDTH_MAX} step={0.01} value={diagramWidth.value} aria-label={t("diagramButton.lineWidth")}
           onInput={(e) => (diagramWidth.value = Number((e.target as HTMLInputElement).value))} />
       </label>
-      {diagramReady.value && <button type="button" class="btn icon diagram-save" data-tip={t("diagramButton.savePicture")} aria-label={t("diagramButton.savePicture")} onClick={saveDiagramPicture}><Icon.download /></button>}
+      {diagramReady.value && <SavePicture />}
       {diagramReady.value && <ShareButton />}
       {share !== null && <div class="status-tag" role="status">
         <span class="demand-busy">{t("diagramButton.calculating")}</span>

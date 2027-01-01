@@ -9,6 +9,7 @@ import type { DiagramGraph } from "./graph";
 import { FADE_ALPHA, pillSize, straightPieces, type DiagramFocus, type Drawing } from "./draw";
 import { hyp } from "./fmath";
 import { levelAt, placedBox, SegGrid, type NamePlan } from "./names";
+import { toPath, type PaintContext } from "./svgContext";
 
 /** minimum pitch in CSS px to draw terminal bullets (below this, zoomed too far out) */
 export const BULLET_MIN_PITCH_PX = 2.5;
@@ -76,7 +77,7 @@ interface MeasuredBullet {
 const pathCache = new Map<string, Path2D>();
 function diamondPath(d: string): Path2D {
   let p = pathCache.get(d);
-  if (!p) pathCache.set(d, (p = new Path2D(d)));
+  if (!p) pathCache.set(d, (p = toPath(d)));
   return p;
 }
 
@@ -322,7 +323,7 @@ export interface TerminalBulletTheme {
 
 /** Paint optional line bullets near terminal stations on the diagram canvas, and return their CSS-px hit boxes. */
 export function paintTerminalBullets(
-  ctx: CanvasRenderingContext2D,
+  ctx: PaintContext,
   graph: DiagramGraph,
   d: Drawing,
   plan: NamePlan,
@@ -388,7 +389,7 @@ export function paintTerminalBullets(
   }
 
   // visible ribbon segments for collision avoidance
-  const visSegs: [number, number, number, number][] = [];
+  const visSegs: [number, number, number, number, number][] = [];
   const lineHalf = d.stroke * 0.5;
   for (let i = 0; i < d.ribbons.length; i++) {
     if (d.off?.[i]) continue;
@@ -396,9 +397,16 @@ export function paintTerminalBullets(
     for (let j = 0; j + 3 < r.length; j += 2) {
       const x0 = r[j], y0 = r[j + 1], x1 = r[j + 2], y1 = r[j + 3];
       if (Math.max(x0, x1) + lineHalf < vx0 || Math.min(x0, x1) - lineHalf > vx1 || Math.max(y0, y1) + lineHalf < vy0 || Math.min(y0, y1) - lineHalf > vy1) continue;
-      visSegs.push([x0, y0, x1, y1]);
+      visSegs.push([x0, y0, x1, y1, lineHalf]);
     }
   }
+
+  // the pills and segments by place, each long one in pieces: filed whole, a slanted one takes every cell of its box
+  const obstacles = [...visPills, ...visSegs], cell = 4 * d.pitch, near = new SegGrid(cell);
+  obstacles.forEach(([x0, y0, x1, y1, r], i) => {
+    const n = Math.max(1, Math.ceil(hyp(x1 - x0, y1 - y0) / cell)), dx = (x1 - x0) / n, dy = (y1 - y0) / n;
+    for (let q = 0; q < n; q++) near.add(x0 + dx * q, y0 + dy * q, x0 + dx * (q + 1), y0 + dy * (q + 1), r, 0, i);
+  });
 
   const placedBullets: [number, number, number, number][] = [];
   const hits: TerminalBulletHit[] = [];
@@ -411,12 +419,20 @@ export function paintTerminalBullets(
   const scoreBox = (box: readonly [number, number, number, number], baseScore: number): number => {
     let sc = baseScore;
     for (const pb of placedBullets) if (boxesOverlap(box, pb, padBullet)) sc += 1000;
-    for (const [x0, y0, x1, y1, r] of visPills) if (segHitsBox(x0, y0, x1, y1, box, r + padObs)) sc += 500;
+    const met = new Set<number>();
+    near.some(box, padObs * (1 + 1e-6), (piece) => {
+      const i = near.owner[piece];
+      if (met.has(i)) return false;
+      met.add(i);
+      const [x0, y0, x1, y1, r] = obstacles[i];
+      if (segHitsBox(x0, y0, x1, y1, box, r + padObs)) sc += i < visPills.length ? 500 : 100;
+      return false;
+    });
     for (const nb of visNames) if (boxesOverlap(box, nb, padObs)) sc += 200;
-    for (const [x0, y0, x1, y1] of visSegs) if (segHitsBox(x0, y0, x1, y1, box, lineHalf + padObs)) sc += 100;
     return sc;
   };
 
+  ctx.group?.("bullets");
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // i18n-ignore (CSS)
   const bulletFont = `700 12px ${theme.font}`;

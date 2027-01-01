@@ -11,6 +11,7 @@ import type { Drawing } from "./draw";
 import { pillSize } from "./draw";
 import { pow } from "./fmath";
 import { levelAt, NAME_LINE, placedBox, type NamePlan } from "./names";
+import type { PaintContext } from "./svgContext";
 
 /** a zone as the page describes it: its shown name, the name's width in CSS px, its local trips a day (its size)
  * and whether it is a city zone */
@@ -216,7 +217,7 @@ const meets = (r: number[], o: number[]) => r[0] < o[2] && r[2] > o[0] && r[1] <
  * off screen but whose stations are partly in view is moved into view. Where station names are drawn (`over`, from
  * CITY_SWITCH up) a name keeps clear of them and of the pills, tried round its middle; for the first FEW_NAMES it may
  * lie over pills if no place is clear of them. */
-export function paintCityNames(ctx: CanvasRenderingContext2D, c: CityNames, pitch: number, w: number, h: number, cx: number, cy: number, scale: number, dpr: number, theme: { ink: string; font: string }, over?: Over): void {
+export function paintCityNames(ctx: PaintContext, c: CityNames, pitch: number, w: number, h: number, cx: number, cy: number, scale: number, dpr: number, theme: { ink: string; font: string }, over?: Over): void {
   const s = scale / dpr, near = pitch * s >= CITY_SWITCH * (1 - 1e-9);
   const cap = Math.min(MAX_NAMES, Math.max(MIN_NAMES, Math.round((w * h) / (dpr * dpr) / NAME_AREA_PX)));
   const clear = near && over ? drawnBoxes(over, w, h, cx, cy, scale, dpr) : null;
@@ -280,6 +281,7 @@ export function paintCityNames(ctx: CanvasRenderingContext2D, c: CityNames, pitc
       near2[i] = Math.min(near2[i], (ox - at[0]) ** 2 + (oy - at[1]) ** 2);
     }
   }
+  ctx.group?.("cities");
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = NAME_ALPHA;
   ctx.fillStyle = theme.ink;

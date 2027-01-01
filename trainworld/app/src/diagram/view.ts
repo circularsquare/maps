@@ -38,6 +38,7 @@ import { mixOklab } from "../game/palette";
 import { nameAt, paintNames, pickName, placedBox, splitName, type NamePlan } from "./names";
 import { paintCityNames } from "./cityNames";
 import { paintTerminalBullets, type TerminalBulletHit, type TerminalLineInfo } from "./terminalBullets";
+import { SvgContext, type PaintContext } from "./svgContext";
 import { bulletEpoch } from "../game/bullet";
 import { lineShapes, shapeOf } from "../game/lineShapeState";
 import { keyIsTheirs } from "../game/keys";
@@ -127,7 +128,7 @@ const START_PITCH_PX = 7;
 const PICK_SLOP_PX = 3;
 /** a press that moves less than this many CSS px is a click */
 const CLICK_PX = 4;
-/** the saved picture: a pitch of at most this many px, smaller where the picture would pass these */
+/** the saved picture: a pitch of at most this many px, smaller where a PNG would pass these */
 const PICTURE_PITCH_PX = 10, PICTURE_MAX_SIDE = 16000, PICTURE_MAX_AREA = 120e6, PICTURE_MARGIN_PX = 24;
 /** it is drawn and encoded this many px at a time (4 bytes each) */
 const PICTURE_STRIP_AREA = 4e6;
@@ -135,10 +136,11 @@ const PICTURE_STRIP_AREA = 4e6;
 /** keys that build, so go back to the map first (TOOL_KEYS, ACTION_KEYS, the route-mode keys and the trip key) */
 const BUILD_KEYS = new Set([...Object.keys(TOOL_KEYS), ...Object.keys(ACTION_KEYS), ...ROUTE_MODE_KEYS, ...Object.keys(MAP_KEYS)]);
 
-let saver: (() => void) | null = null;
-/** the whole diagram as a PNG, "<game name> diagram.png" */
-export function saveDiagramPicture(): void {
-  saver?.();
+export type PictureKind = "png" | "svg";
+let saver: ((kind: PictureKind) => void) | null = null;
+/** the whole diagram as a file, "<game name> diagram.png" or ".svg" */
+export function saveDiagramPicture(kind: PictureKind): void {
+  saver?.(kind);
 }
 
 /** T-2887: while a share waits for its layout, how far the first one has got (0 to 1, else null) */
@@ -1425,7 +1427,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   });
 
   let saving = false;
-  saver = async () => {
+  saver = async (kind) => {
     const s = shown;
     if (!s || saving) return;
     saving = true;
@@ -1434,13 +1436,11 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     const { slots, active } = saveSlotsState.peek();
     const name = (slots.find((x) => x.key === active)?.name ?? "").replace(/[\\/:*?"<>|]/g, "").trim();
     try {
-      const out = await picture(s, theme(), masked);
-      if (!out) return;
-      // for checks: the picture's size and pitch
-      (window as unknown as { twDiagramPicture: unknown }).twDiagramPicture = { w: out.w, h: out.h, pitchPx: out.pitchPx, levels: s.names.levels };
+      const blob = await (kind === "svg" ? svgOf : pngOf)(s, theme(), masked);
+      if (!blob) return;
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(out.blob);
-      a.download = t("diagramView.pictureFile", { name: name || t("diagramView.unnamed") }) + ".png";
+      a.href = URL.createObjectURL(blob);
+      a.download = t("diagramView.pictureFile", { name: name || t("diagramView.unnamed") }) + "." + kind;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     } catch (err) {
@@ -1453,10 +1453,10 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   };
 }
 
-/** The whole diagram as a PNG, unselected, at the largest names' level of at most
- * PICTURE_PITCH_PX a pitch that keeps it within PICTURE_MAX_SIDE and PICTURE_MAX_AREA. What it draws is read
- * before it first waits, so a change or another game loaded meanwhile is not in it. */
-async function picture(s: Shown, t: { bg: string; ink: string; pill: string; selected: string; text: string; place: string; font: string; edge?: string; border?: string }, mask: (d: Drawing) => Drawing): Promise<{ blob: Blob; w: number; h: number; pitchPx: number } | null> {
+/** The whole diagram framed for a file, unselected: its size in px and its painter, at the largest names' level of at
+ * most PICTURE_PITCH_PX a pitch whose size `fits`. What it draws is read here, before a file's first wait, so a change or
+ * another game loaded meanwhile is not in it. */
+function framed(s: Shown, t: ReturnType<typeof diagramTheme>, mask: (d: Drawing) => Drawing, fits: (w: number, h: number) => boolean): { W: number; H: number; draw: (ctx: PaintContext) => void } | null {
   // copies: water, thin lines or city names that arrive between two strips would show in the later ones only
   const d = { ...mask(widened(s.d, diagramWidth.peek())) }, names = { ...s.names }, levels = names.levels;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -1469,7 +1469,6 @@ async function picture(s: Shown, t: { bg: string; ink: string; pill: string; sel
   // a pill reaches a pitch past a line's end
   const pad = 2 * d.pitch;
   (x0 -= pad), (y0 -= pad), (x1 += pad), (y1 += pad);
-  const fits = (w: number, h: number) => w <= PICTURE_MAX_SIDE && h <= PICTURE_MAX_SIDE && w * h <= PICTURE_MAX_AREA;
   const size = (sc: number, box: number[]) => [Math.ceil((box[2] - box[0]) * sc + 2 * PICTURE_MARGIN_PX), Math.ceil((box[3] - box[1]) * sc + 2 * PICTURE_MARGIN_PX)];
   let sc = 0, box = [x0, y0, x1, y1];
   for (let li = levels.length - 1; li >= 0 && !sc; li--) {
@@ -1490,7 +1489,20 @@ async function picture(s: Shown, t: { bg: string; ink: string; pill: string; sel
     sc = Math.min((PICTURE_MAX_SIDE - 2 * PICTURE_MARGIN_PX) / span, Math.sqrt(PICTURE_MAX_AREA / area) * 0.95);
   }
   const [W, H] = size(sc, box);
-  const strip = document.createElement("canvas");
+  const mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2;
+  const cn = names.cities, bullets = diagramBullets.peek() ? terminalLineInfo() : null;
+  return { W, H, draw(ctx) {
+    paint(ctx, d, W, H, mx, my, sc, t, undefined, cn && ((c) => paintCityNames(c, cn, d.pitch, W, H, mx, my, sc, 1, { ink: t.place, font: t.font }, { d, plan: names })));
+    paintNames(ctx, names, d, W, H, mx, my, sc, 1, { ink: t.text, halo: t.bg, font: t.font });
+    if (bullets) paintTerminalBullets(ctx, s.graph, d, names, W, H, mx, my, sc, 1, { bg: t.bg, font: t.font }, bullets);
+  } };
+}
+
+/** the diagram as a PNG, within PICTURE_MAX_SIDE and PICTURE_MAX_AREA */
+async function pngOf(s: Shown, t: ReturnType<typeof diagramTheme>, mask: (d: Drawing) => Drawing): Promise<Blob | null> {
+  const f = framed(s, t, mask, (w, h) => w <= PICTURE_MAX_SIDE && h <= PICTURE_MAX_SIDE && w * h <= PICTURE_MAX_AREA);
+  if (!f) return null;
+  const { W, H } = f, strip = document.createElement("canvas");
   strip.width = W;
   strip.height = Math.min(H, Math.ceil(PICTURE_STRIP_AREA / W));
   // read back whole, and kept out of the graphics memory the map needs
@@ -1500,18 +1512,34 @@ async function picture(s: Shown, t: { bg: string; ink: string; pill: string; sel
   let top = 0;
   const transform = ctx.setTransform as (a: number, b: number, c: number, d: number, e: number, f: number) => void;
   ctx.setTransform = ((a: number, b: number, c: number, d: number, e: number, f: number) => transform.call(ctx, a, b, c, d, e, f - top)) as typeof ctx.setTransform;
-  const mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2;
-  const cn = names.cities, bullets = diagramBullets.peek() ? terminalLineInfo() : null;
-  const blob = await encodePngRows(W, H, async (y) => {
+  return encodePngRows(W, H, async (y) => {
     // a frame before each strip: the page goes on, and the browser can free the last strip's pixels
     await new Promise<void>(afterPaint);
     top = y;
-    paint(ctx, d, W, H, mx, my, sc, t, undefined, cn && ((c) => paintCityNames(c, cn, d.pitch, W, H, mx, my, sc, 1, { ink: t.place, font: t.font }, { d, plan: names })));
-    paintNames(ctx, names, d, W, H, mx, my, sc, 1, { ink: t.text, halo: t.bg, font: t.font });
-    if (bullets) paintTerminalBullets(ctx, s.graph, d, names, W, H, mx, my, sc, 1, { bg: t.bg, font: t.font }, bullets);
+    f.draw(ctx);
     return ctx.getImageData(0, 0, W, Math.min(strip.height, H - y)).data;
   });
-  return { blob, w: W, h: H, pitchPx: sc * d.pitch };
+}
+
+/** the diagram as an SVG, of any size */
+async function svgOf(s: Shown, t: ReturnType<typeof diagramTheme>, mask: (d: Drawing) => Drawing): Promise<Blob | null> {
+  const f = framed(s, t, mask, () => true);
+  if (!f) return null;
+  await new Promise<void>(afterPaint);
+  const svg = new SvgContext(f.W, f.H, baselineUnderMiddle(t.font));
+  f.draw(svg);
+  return new Blob(svg.file(), { type: "image/svg+xml" });
+}
+
+/** how far below a font's middle its baseline is, in ems */
+function baselineUnderMiddle(family: string): number {
+  measure ??= document.createElement("canvas").getContext("2d");
+  const px = 100, m = measure!;
+  m.font = `${px}px ${family}`;
+  const up = (b: CanvasTextBaseline) => ((m.textBaseline = b), m.measureText("H").actualBoundingBoxAscent);
+  const em = (up("alphabetic") - up("middle")) / px;
+  m.textBaseline = "alphabetic";
+  return em;
 }
 
 /** T-5139: lookup of a rail/tram line's bullet fields (letter, colour, shape, order) by its numeric id */

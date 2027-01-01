@@ -13,6 +13,7 @@ import type { DiagramLayout } from "./layout";
 import { PILL_OUTLINE, PILL_R, pillSize, type Drawing } from "./draw";
 import { hyp, pow } from "./fmath";
 import type { CityNames } from "./cityNames";
+import type { PaintContext } from "./svgContext";
 
 /** px between a pill's outline and its name */
 const GAP_PX = 3;
@@ -525,10 +526,11 @@ export function levelAt(plan: NamePlan, pitchPx: number): number {
 export interface NameTheme { ink: string; halo: string; font: string; faded?: (k: number) => boolean; fadeAlpha?: number }
 
 /** the names over a painted drawing, at `scale` device px a layout unit, (cx, cy) in the middle */
-export function paintNames(ctx: CanvasRenderingContext2D, plan: NamePlan, d: Drawing, w: number, h: number, cx: number, cy: number, scale: number, dpr: number, theme: NameTheme): void {
+export function paintNames(ctx: PaintContext, plan: NamePlan, d: Drawing, w: number, h: number, cx: number, cy: number, scale: number, dpr: number, theme: NameTheme): void {
   const s = scale / dpr, li = levelAt(plan, d.pitch * s);
   if (li < 0) return;
   const L = plan.at[li], f = plan.fontPx * dpr;
+  ctx.group?.("names");
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.font = `${f}px ${theme.font}`;
   ctx.textBaseline = "middle";

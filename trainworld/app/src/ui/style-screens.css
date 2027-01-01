@@ -570,9 +570,9 @@ svg { direction: ltr; }
 :root[dir="rtl"] .lines-box.vis-on .rows > li.in-group > .vis-check { margin-right: 0; margin-left: calc(18px * var(--depth, 1) - 2px); }
 :root[dir="rtl"] .blueprint-items > li.bp-sub { padding-left: 6px; padding-right: 50px; }
 :root[dir="rtl"] .bp-fold-gap { margin-left: 0; margin-right: -6px; }
-:root[dir="rtl"] .diagram-cities-list { left: auto; right: 0; }
-:root[dir="rtl"] .diagram-cities-list li.realm { padding-left: 8px; padding-right: 2px; }
-:root[dir="rtl"] .diagram-cities-list li.in-realm { padding-left: 8px; padding-right: 46px; }
+:root[dir="rtl"] .diagram-drop-list { left: auto; right: 0; }
+:root[dir="rtl"] .diagram-drop-list li.realm { padding-left: 8px; padding-right: 2px; }
+:root[dir="rtl"] .diagram-drop-list li.in-realm { padding-left: 8px; padding-right: 46px; }
 :root[dir="rtl"] .find-box > input { padding-right: 6px; padding-left: 24px; }
 :root[dir="rtl"] .find-clear { right: auto; left: 2px; }
 :root[dir="rtl"] .find-icon { left: auto; right: 8px; }

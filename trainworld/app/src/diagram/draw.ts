@@ -9,6 +9,7 @@ import { atan2, DIRS8, hyp } from "./fmath";
 import type { DiagramBorders } from "./borders";
 import type { DiagramWater } from "./water";
 import type { ThinDrawn } from "./thin";
+import { toPath, type PaintContext } from "./svgContext";
 import { CABLE_WIDTH, DOT_APART, DOT_SHARE, HSR_WHITE_SHARE, RUBBER_LINE, TRAM_WIDTH, WIRE_OFF, WIRE_SHARE } from "../map/strokeWidth";
 import { TRACK_GREY } from "../game/palette";
 
@@ -571,18 +572,6 @@ export function drawing(g: DiagramGraph, lay: DiagramLayout): Drawing {
   return { pitch, stroke: W, lines, lineOf, ribbons, chainAt, pills, pillOf, passages, passageOf, hooks, small: localStops(g), ...(dot ? { dot } : {}), box: [x0, y0, x1, y1] };
 }
 
-/** a line's (or the borders') commands as a Path2D: 0 move to x, y; 1 line to x, y; 2 a quadratic through cx, cy
- * to x, y */
-function toPath(c: Float64Array): Path2D {
-  const p = new Path2D();
-  for (let i = 0; i < c.length; ) {
-    const op = c[i];
-    if (op === 2) p.quadraticCurveTo(c[i + 1], c[i + 2], c[i + 3], c[i + 4]), (i += 5);
-    else (op ? p.lineTo(c[i + 1], c[i + 2]) : p.moveTo(c[i + 1], c[i + 2])), (i += 3);
-  }
-  return p;
-}
-
 /** whether any ribbon crosses the segment from (x0, y0) to (x1, y1) */
 function crossesAny(ribs: { r: Ribbon }[], x0: number, y0: number, x1: number, y1: number): boolean {
   if ((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) < 1e-18) return false;
@@ -735,7 +724,7 @@ const THIN_ALPHA = 0.25;
 export const FADE_ALPHA = 0.35;
 
 /** the drawing on `ctx` at `scale` px per layout unit, (cx, cy) in the canvas's middle */
-export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: number, cx: number, cy: number, scale: number, theme: DiagramTheme, focus?: DiagramFocus, under?: (ctx: CanvasRenderingContext2D) => void): void {
+export function paint(ctx: PaintContext, d: Drawing, w: number, h: number, cx: number, cy: number, scale: number, theme: DiagramTheme, focus?: DiagramFocus, under?: (ctx: PaintContext) => void): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.fillStyle = theme.bg;
@@ -746,6 +735,7 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
   // the water under everything (T-2169): the sea filled, the rivers as bands, at least a device px wide
   const wa = d.water;
   if (wa && theme.water) {
+    ctx.group?.("water");
     ctx.fillStyle = ctx.strokeStyle = theme.water;
     if (wa.sea?.length) ctx.fill((wa.seaPath ??= toPath(wa.sea)), "evenodd");
     // square-cut where a band's width steps, round at its ends (T-2528)
@@ -765,6 +755,7 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
   // the zones' borders under everything else; the lines' casings cut them
   const bd = d.borders;
   if (bd && theme.border && bd.cmds.length) {
+    ctx.group?.("borders");
     ctx.strokeStyle = theme.border;
     const px = BORDER_W * d.pitch * scale;
     ctx.lineWidth = px < 1 ? 1 / scale : BORDER_W * d.pitch;
@@ -901,6 +892,7 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
       ctx.globalAlpha = 1;
     } else for (let i = 0; i < d.lines.length; i++) if (isThinLine(d.lines[i]) === thinGroup && i !== focus?.hot && !off?.[i]) ribbon(i, false);
   };
+  ctx.group?.("lines");
   paintGroup(true);
   paintGroup(false);
   if (focus?.lines) {
@@ -910,6 +902,7 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
   if (focus && focus.hot >= 0 && d.lines[focus.hot] && !off?.[focus.hot]) ribbon(focus.hot, true);
   // far out a pill is a speck on its lines: none
   if (d.pitch * scale < PILL_MIN_PX) return;
+  ctx.group?.("stations");
   const faded = (k: number) => !!focus?.stations && !focus.stations.has(k) && !focus.selected.has(k);
   const outline = (k: number) => (focus?.selected.has(k) ? theme.selected : theme.ink);
   const bar = (x0: number, y0: number, x1: number, y1: number, width: number, colour: string, alpha = 1) => {
@@ -956,8 +949,9 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
 const thinMuted = (i: number, focus?: DiagramFocus) => !!focus?.lines && !focus.thin?.has(i);
 
 /** T-3360: the bus and ferry lines, a ferry's dashed; muted with the rail lines when something else is picked */
-function paintThin(ctx: CanvasRenderingContext2D, d: Drawing, scale: number, theme: DiagramTheme, focus?: DiagramFocus): void {
+function paintThin(ctx: PaintContext, d: Drawing, scale: number, theme: DiagramTheme, focus?: DiagramFocus): void {
   const T = d.thin!, w = d.stroke * THIN.w;
+  ctx.group?.("buses-ferries");
   T.forEach((l, i) => {
     if (d.offThin?.[i]) return;
     ctx.strokeStyle = l.colour;
@@ -973,7 +967,7 @@ function paintThin(ctx: CanvasRenderingContext2D, d: Drawing, scale: number, the
 }
 
 /** T-3360: the thin lines' stops off any station: small white dots with the ink outline, as the local stops */
-function paintThinStops(ctx: CanvasRenderingContext2D, d: Drawing, theme: DiagramTheme, focus?: DiagramFocus): void {
+function paintThinStops(ctx: PaintContext, d: Drawing, theme: DiagramTheme, focus?: DiagramFocus): void {
   if (THIN.stop === "none") return;
   const r = THIN.stopR * d.stroke, o = THIN.stopOutline * d.stroke;
   // "ring": the ink round the background's white; "dot": the line's colour
