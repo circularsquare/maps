@@ -1571,12 +1571,17 @@ pub(crate) fn only_clicked_changed(net: &Network, before: &LineData, after: &Lin
 
     // (a stop the router places has its platform once the line runs)
     // (an end that trains turned at has its platform for the way its track runs once a stop is put in past it)
-    let same = |a: &RunStop, b: &RunStop| {
-        a.node == b.node && (a.one_platform_with(b) || !a.is_pinned() || !b.is_pinned() || net.turned_round(a).is_some_and(|t| t.same_plat(b)))
+    // (and one with a list, its own platform's track running against its trains, keeps another of it where the stop was put in at
+    // its own station, `put_in`)
+    let same = |a: &RunStop, b: &RunStop, put_in: Option<u32>| {
+        a.node == b.node && (a.one_platform_with(b) || !a.is_pinned() || !b.is_pinned() || net.turned_round(a).is_some_and(|t| t.same_plat(b))
+            || put_in == Some(a.node) && a.side == b.side && b.place.is_some_and(|p| a.lights(p))
+                && a.place.is_some_and(|own| net.against_places(a.node, a.side).contains(&own)))
     };
-    let round = |a: &[RunStop], b: &[RunStop]| {
-        a.len() == b.len() && (a.is_empty() || (0..a.len()).any(|k| (0..a.len()).all(|i| same(&a[i], &b[(i + k) % b.len()]))))
+    let round_but = |a: &[RunStop], b: &[RunStop], put_in: Option<u32>| {
+        a.len() == b.len() && (a.is_empty() || (0..a.len()).any(|k| (0..a.len()).all(|i| same(&a[i], &b[(i + k) % b.len()], put_in))))
     };
+    let round = |a: &[RunStop], b: &[RunStop]| round_but(a, b, None);
     // two stops at one platform left next to each other are one
     let without = |a: &[RunStop], i: usize| {
         let mut left = a.to_vec();
@@ -1589,7 +1594,7 @@ pub(crate) fn only_clicked_changed(net: &Network, before: &LineData, after: &Lin
     };
     let one_apart = |a: &[RunStop], b: &[RunStop]| {
         (0..a.len()).any(|i| round(&without(a, i), b))
-            || (0..b.len()).any(|i| round(a, &without(b, i)))
+            || (0..b.len()).any(|i| round_but(a, &without(b, i), Some(b[i].node)))
             || (0..a.len()).any(|i| (0..b.len()).any(|j| round(&without(a, i), &without(b, j))))
     };
     let (old, new) = (laps(before), laps(after));
@@ -1848,6 +1853,24 @@ fn a_waypoint_past_the_end_takes_its_sign_off() {
                 assert!(c.load(&a.save()));
                 assert!(passes_to_waypoint(&c, l, b, &what).same_plat(&stop), "{what}: saved and opened");
                 assert_eq!(placed.circuit.all_vias().count(), 1);
+
+                if signs == Some(false) && k == 0 {
+                    // Once the waypoint is off B's stop is still its arrow. The other platform and then the arrow off: the signs are back.
+                    let lit = |a: &TrackApi| a.line_platforms(l).chunks_exact(7).filter(|p| p[0] as u32 == b && p[3] == 1.0).map(|p| (p[1] as u8, p[4] as u8)).collect::<Vec<_>>();
+                    let arrow = (stop.side, stop.place.unwrap());
+                    assert_eq!(lit(&a), [arrow], "{what}");
+                    assert_eq!(a.take_place(l, via_at(&a, l, 0)), 0, "{what}: {}", a.issues());
+                    a.settle_owed();
+                    assert!(!a.line_broken(l) && lit(&a) == [arrow], "{what}, the waypoint off: {:?}", a.w.net.line_runs(l));
+                    assert!(a.w.net.line_runs(l).iter().flatten().filter(|s| s.node == b).all(|s| s.same_plat(&stop)), "{what}: {:?}", a.w.net.line_runs(l));
+                    let other = a.w.net.station_places(b).into_iter().find(|&p| p != arrow.1).unwrap();
+                    for (side, place) in [(end.side, other), arrow] {
+                        assert_eq!(a.platform_stop(l, b, side as u32, place as u32), 0, "{what}: {}", a.issues());
+                        a.settle_owed();
+                    }
+                    assert!(!a.line_broken(l) && lit(&a) == [(end.side, other)], "{what}: {:?}", a.w.net.line_runs(l));
+                    assert_eq!(a.line_turn_signs(l).chunks_exact(5).filter(|s| s[0] as u32 == b).count(), 2, "{what}: the signs are back");
+                }
             }
         }
     }

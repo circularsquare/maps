@@ -25,7 +25,7 @@ pub(crate) const PLAT_VISIT_STRIDE: usize = 5;
 /// the click's own reason: taken (a crossover offer or unrouted commit counts), no route, one-way track the wrong way
 /// (`OneWayReach`/`NoWayBack`), only tram track joins it (`TramTrack`), or no room for the crossovers it needs between two
 /// stations, one station twice where trains would turn back there (`NoRoomForCrossovers`).
-/// Each `platform_reach_at` row appends `moves` (1 when unlit and `move_target` moves an existing stop, else 0).
+/// Each `platform_reach_at` row appends `moves` (1 when unlit and the click moves an existing stop, else 0).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum PlatReach {
     Ok,
@@ -132,13 +132,13 @@ enum EndClick {
 }
 
 /// A line's end at a station whose trains arrive by one side and turn back there, or could.
-struct TurnEnd {
+pub(super) struct TurnEnd {
     /// The run's last stop, in each run that ends there.
-    visits: Vec<(usize, usize)>,
+    pub(super) visits: Vec<(usize, usize)>,
     /// `visits`, each with the copy of it that a run starts at.
     copies: Vec<(usize, usize)>,
     /// The side its trains come in by.
-    side: u8,
+    pub(super) side: u8,
     /// Trains go on past the station and stop on the way back, by the other side: at a Terminal, a click turns them here.
     past: bool,
     click: EndClick,
@@ -151,7 +151,7 @@ impl TurnEnd {
         d.exact || self.click == EndClick::Adds
     }
 
-    fn at(net: &Network, d: &LineData, s: u32, side: u8) -> Option<TurnEnd> {
+    pub(super) fn at(net: &Network, d: &LineData, s: u32, side: u8) -> Option<TurnEnd> {
         if side >= 2 || !net.by_track(s) {
             return None;
         }
@@ -679,8 +679,14 @@ impl TrackApi {
             let (r, i) = d.stop_at_turns(&self.w.net, (r, hop));
             let ring = d.ring().unwrap();
             let Some(&gap) = ring.places[r].get(i) else { return self.refuse(Issue::LinePath { line: id }) };
-            if [gap, (gap + 1) % ring.stops.len()].into_iter().any(|k| lights(&self.w.net, &d, ring.at[k], station, side_u8, place, None, None)) {
+            let next = (gap + 1) % ring.stops.len();
+            let beside = [ring.at[gap], ring.at[next]];
+            if beside.iter().any(|&at| lights(&self.w.net, &d, at, station, side_u8, place, None, None)) {
                 return self.refuse(Issue::StopTwice { line: id, node: station });
+            }
+            // (past the end or before it, trains stop there on the way back: a click on the platform itself)
+            if beside.iter().any(|&at| super::passed_end::sent_past(&self.w.net, &d, at, &stop).is_some()) {
+                return self.platform_stop_in(id, station, side, place);
             }
             let cands: Vec<LineData> = ring.insertions(stop, [gap]).iter().map(|e| d.recut(&self.w.net, &ring, e, Some(slot))).collect();
             if cands.is_empty() {
@@ -1277,7 +1283,10 @@ impl TrackApi {
         let moves = !on && match end.map(|e| e.click) {
             Some(EndClick::Adds) => false,
             Some(EndClick::Moves) => true,
-            _ => move_target(&self.w.net, line, d, station, side, place).is_some(),
+            _ => click_visit(&self.w.net, line, d, station, side, place).is_some_and(|at| {
+                let new = RunStop::pinned(station, side, (place < NO_PLACE as u32).then_some(place as u8));
+                movable(d, at) || super::passed_end::send_past(&self.w.net, &mut d.clone(), at, &new)
+            }),
         };
         let head: [f64; REACH_STRIDE] = [row[1], row[4], why, from, to, moves as u8 as f64];
         let mut out = head.to_vec();
@@ -1663,7 +1672,6 @@ impl TrackApi {
     pub(super) fn plan_click(&mut self, id: u32, station: u32, side: u8, place: u32, left_out: &[Runs]) -> Result<(LineData, EditKind, Found), PlatReach> {
         let Some(mut d) = self.w.net.line_data(id) else { return Err(PlatReach::NoRoute) };
         d.end_at_turns(&self.w.net);
-        let d = d;
         if d.bus.is_some() || d.ferry.is_some() {
             return Err(PlatReach::NoRoute);
         }
@@ -1694,11 +1702,10 @@ impl TrackApi {
         }
 
         // 1. Off: the stops at `(station, side, place)` come off, an end whole.
-        let ring = d.ring();
         let mut lit: Vec<(usize, usize)> = (0..2).flat_map(|r| (0..d.circuit.runs()[r].len()).map(move |i| (r, i)))
             .filter(|&at| lights(&self.w.net, &d, at, station, side, place, first_place, end.as_ref()))
             .collect();
-        if let Some(ring) = &ring {
+        if let Some(ring) = d.ring() {
             // Stopped at twice, the platform loses its later stop, so no other stop's number changes.
             lit = lit.into_iter().max_by_key(|&(r, i)| ring.places[r][i]).into_iter().collect();
         }
@@ -1730,28 +1737,32 @@ impl TrackApi {
 
         let cx = ComplexesOnce::new();
         let visit = click_visit(&self.w.net, id, &d, station, side, place);
-        if let Some(at) = visit.filter(|&at| movable(&d, at)) {
+        let new_stop = RunStop::pinned(station, side, place_opt);
+        if let Some(at) = visit {
             // (from a Terminal's signs to its arrow, or from one arrow to another)
             let from = TurnEnd::of_stop(&self.w.net, &d, station, d.circuit.arriving(at.0, at.1).side).filter(|end| end.visits.contains(&d.circuit.arrival(at.0, at.1)));
             let kind = from.map_or(EditKind::Move, |end| end.kind(&d));
-            let mut moved = d;
-            move_visit(&mut moved, at, station, side, place_opt);
-            return Ok((moved, kind, Found::Only));
+            let moved = movable(&d, at);
+            if moved {
+                move_visit(&mut d, at, station, side, place_opt);
+            }
+            if moved || super::passed_end::send_past(&self.w.net, &mut d, at, &new_stop) {
+                return Ok((d, kind, Found::Only));
+            }
         }
         let was_closed = exact_closed(&d.circuit.runs()[0]);
 
         // 0-stop line: clicking the first platform sets the first stop directly (valid non-running state).
         if d.circuit.runs()[0].is_empty() && d.circuit.runs()[1].is_empty() {
-            return Ok((with_runs(&self.w.net, &d, [vec![RunStop::pinned(station, side, place_opt)], vec![]]), EditKind::Add, Found::Only));
+            return Ok((with_runs(&self.w.net, &d, [vec![new_stop], vec![]]), EditKind::Add, Found::Only));
         }
 
-        let new_stop = RunStop::pinned(station, side, place_opt);
         // (places are left out only after one had a route)
         let Some(cut_off) = (if left_out.is_empty() { self.w.net.cut_off_step(&d, &new_stop) } else { Some(false) }) else { return Err(PlatReach::NoRoute) };
         let quickest = |a: &Self, cands: &[LineData]| {
             a.best_or_nearest(id, &d, cands, cut_off, false, left_out, &new_stop).map(|(line, found)| (line, EditKind::Add, found)).ok_or(PlatReach::NoRoute)
         };
-        if let Some(ring) = &ring {
+        if let Some(ring) = &d.ring() {
             // Another platform of a station the line stops at goes in right before or after that stop.
             let n = ring.stops.len();
             let beside = visit.map(|(r, i)| ring.places[r][i]);

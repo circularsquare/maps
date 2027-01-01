@@ -2018,8 +2018,11 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   stop there on the way back, with those waypoints last in the hop before it. So it is one line whichever hop the click asked for. A waypoint is past the stop
   where the shortest track to it leaves the station by the other side than trains come in by, found within twice the straight line plus 2 km;
   with none found the stop stays as it is. An end that trains go past to a waypoint shows no turn back signs (`TurnEnd::at`). Taken off after another edit, the waypoint
-  leaves a picked stop its one platform: trains turn there again where they stopped on the way out, and where they stopped on the way back they still go
-  past and stop on the way back. An automatic stop is a new end then ("Free platforms for a new end").
+  leaves a picked stop its one platform: trains turn there again where they stopped on the way out. Where they stopped on the way back they still go
+  past and stop on the way back, as that stop is the arrow. An automatic stop is a new end then ("Free platforms for a new end").
+  A click on a platform of an exact line's picked last stop for trains coming back from past it does the same to that stop (`send_past`, in
+  `plan_click`): where the stop then is the one clicked it is the only one, else the new stop goes in beside it. Adding that stop
+  by a row, a stop's or a waypoint's, into the gap before or after the end is the same click (`put_stop_by`).
   **The ends are where trains turn around** (R110): each time a route is stored,
   `LineData::cut_at_turns` puts them at the stops nearest the middle of its turns, whatever order the stops were clicked
   in. No stop, order or way changes. A line saved with a route that holds keeps its ends on opening, until its next edit.

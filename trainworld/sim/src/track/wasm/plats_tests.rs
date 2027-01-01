@@ -1,6 +1,6 @@
 use super::*;
 use crate::track::net::{PlatformAt, StationData};
-use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, free, node_near, ones_at, plat_of, set_end, tool_station, place_of};
+use crate::track::wasm::test_util::{api_rich as api, at_node, auto_off, ends, free, node_near, ones_at, plat_of, set_end, tool_station, place_of, via_at};
 use crate::track::wasm::test_util::scenes;
 
 #[test]
@@ -1201,7 +1201,8 @@ fn an_arrow_without_room_to_turn_is_refused() {
     refused(&mut t.a, l, t.first);
 }
 
-/// A lit arrow at a Terminal takes the stop off, as at any station. With Exact stops an unlit one adds a stop past the end.
+/// A lit arrow at a Terminal takes the stop off, as at any station. With Exact stops an unlit one sends trains on past the end: a
+/// stop on the track that runs back becomes the arrow, and beside one on the other track it is added.
 fn an_arrow_at_a_terminal_is_a_stop_like_any() {
     let (mut a, l, east, signs, arrow) = terminal_with_track_past();
     assert_eq!(a.platform_stop(l, east, arrow.0, arrow.1), 0, "{}", a.issues());
@@ -1209,33 +1210,104 @@ fn an_arrow_at_a_terminal_is_a_stop_like_any() {
     assert!(!a.w.net.line_stops(l).contains(&east) && !a.line_broken(l), "the lit arrow takes the stop off");
     assert_eq!((a.undo(), a.undo()), (0, 0));
 
-    // With one sign lit, then with both.
-    for lit in [&signs[..1], &signs[..]] {
+    let trip = |a: &TrackApi, l: u32| a.w.svc.lines[l as usize].round_trip[0];
+    // The stop added by a row beside East is the same click: after East or before it, after Mid, or after a waypoint between the two.
+    for (off, waypoint) in [None, Some(0), Some(1)].into_iter().flat_map(|off| [(off, false), (off, true)]) {
+        let clicked = |click: &dyn Fn(&mut TrackApi, u32, u32, (u32, u32)) -> u32| {
+            let (mut a, l, east, signs, arrow) = terminal_with_track_past();
+            if let Some(k) = off {
+                assert_eq!(a.platform_stop(l, east, signs[k].0, signs[k].1), 0, "{}", a.issues());
+            }
+            assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+            a.w.settle_owed();
+            let mid = a.w.net.line_runs(l)[0][1].node;
+            if waypoint {
+                add_via_on(&mut a, l, 0, 2000.0);
+                a.w.settle_owed();
+                assert_eq!(a.w.net.line_vias(l).iter().map(|v| v.hop).collect::<Vec<_>>(), [(mid, east)], "premise: between Mid and East");
+            }
+            let was = a.w.net.line_data(l);
+            assert_eq!(click(&mut a, l, east, arrow), 0, "{}", a.issues());
+            a.w.settle_owed();
+            let now = (a.w.net.line_data(l), trip(&a, l));
+            let stops = now.0.as_ref().unwrap().ring().unwrap().stops;
+            let times = |n: u32| stops.iter().filter(|s| s.node == n).count();
+            assert_eq!((times(mid), times(east)), (2, if off == Some(1) { 1 } else { 2 }), "{off:?} off: {stops:?}");
+            assert_eq!(a.undo(), 0);
+            a.w.settle_owed();
+            assert_eq!(a.w.net.line_data(l), was, "undone");
+            now
+        };
+        let want = clicked(&|a, l, east, arrow| a.platform_stop(l, east, arrow.0, arrow.1));
+        // (stops back from East, and whether before it)
+        let rows = if waypoint { vec![None] } else { vec![Some((1, false)), Some((1, true)), Some((2, false))] };
+        for row in rows {
+            let got = clicked(&|a, l, east, arrow| {
+                let (by, before) = match row {
+                    Some((back, before)) => (place_of(a, l, 0, a.w.net.line_runs(l)[0].len() as u32 - back), before),
+                    None => (via_at(a, l, 0), false),
+                };
+                a.put_stop_by(l, by, before, east, arrow.0, arrow.1)
+            });
+            assert_eq!(got, want, "sign {off:?} taken off, waypoint {waypoint}, row {row:?}");
+        }
+    }
+    the_arrow_at_the_first_station();
+    the_arrow_beside_another_way_back();
+
+    let arrow_alone = {
+        let (mut a, l, east, _, arrow) = terminal_with_track_past();
+        assert_eq!(a.platform_stop(l, east, arrow.0, arrow.1), 0, "{}", a.issues());
+        a.w.settle_owed();
+        trip(&a, l)
+    };
+    let mut with_both = None;
+    // With the sign lit on the track that runs back, with both as the game lit them, and with both and that one the stop's own.
+    for clicks in [1, 0, 2] {
         let (mut a, l, east, signs, arrow) = terminal_with_track_past();
-        if lit.len() == 1 {
+        let lit = if clicks == 1 { &signs[..1] } else { &signs[..] };
+        for _ in 0..clicks {
             assert_eq!(a.platform_stop(l, east, signs[1].0, signs[1].1), 0, "{}", a.issues());
         }
+        let own = a.w.net.line_runs(l)[0].last().unwrap().place.unwrap() as u32;
+        assert_eq!(own, signs[usize::from(clicks == 0)].1, "premise: the stop's own platform");
         assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
         stands_at_east(&mut a, (l, east), true, lit, "Exact stops on");
+        let was = a.w.net.line_data(l);
+        let hover = a.platform_reach_at(l, east, arrow.0 as u8, arrow.1, false);
+        assert_eq!((hover[2], hover[5]), (1.0, f64::from(clicks == 1)), "the arrow moves the stop only where it is that stop");
         assert_eq!(a.platform_stop(l, east, arrow.0, arrow.1), 0, "{}", a.issues());
         a.w.settle_owed();
         let on = lit_at(&a, l, east);
-        assert!(runs(&a, l) && on.contains(&arrow) && on.len() == 2, "{} lit, a stop past the end: {:?}", lit.len(), a.w.net.line_runs(l));
+        let want = if clicks == 1 { vec![arrow] } else { vec![signs[1], arrow] };
+        assert!(runs(&a, l) && on == want, "{clicks} clicks, {on:?}: {:?}", a.w.net.line_runs(l));
+        assert_eq!(a.w.net.line_data(l).unwrap().ring().unwrap().stops.iter().filter(|s| s.node == east).count(), want.len());
+        let quick = if clicks == 1 { arrow_alone } else { *with_both.get_or_insert(trip(&a, l)) };
+        assert!((trip(&a, l) - quick).abs() < 1e-3, "{clicks} clicks: {} s, not {quick}", trip(&a, l));
+        assert_eq!(a.undo(), 0);
+        a.w.settle_owed();
+        assert_eq!(a.w.net.line_data(l), was, "undone");
+        assert_eq!(a.redo(), 0);
+        a.w.settle_owed();
         // Exact stops off with the arrow still lit: the line runs the way it did, and gets no signs where it turns past East.
         let way = a.stored_paths(l).map(|p| p.to_vec());
         assert_eq!(a.set_line_exact(l, false), 0, "{}", a.issues());
         a.w.settle_owed();
         assert!(runs(&a, l) && a.stored_paths(l).map(|p| p.to_vec()) == way, "{}", a.issues());
-        if lit.len() == 2 {
-            assert_eq!(lit_at(&a, l, east), on);
-        }
+        assert_eq!(lit_at(&a, l, east), on);
         assert_eq!(a.undo(), 0);
         a.w.settle_owed();
         assert!(a.line_exact(l) && lit_at(&a, l, east) == on);
         assert_eq!(a.platform_stop(l, east, arrow.0, arrow.1), 0, "{}", a.issues());
         a.w.settle_owed();
-        assert!(runs(&a, l) && !lit_at(&a, l, east).contains(&arrow));
-        assert_eq!(signs_at(&a, l, east).len(), 2, "taken off, the signs are back");
+        if clicks == 1 {
+            assert!(runs(&a, l) && !a.w.net.line_stops(l).contains(&east), "the lit arrow takes the stop off");
+            assert_eq!((a.undo(), a.undo()), (0, 0));
+            a.w.settle_owed();
+        } else {
+            assert!(runs(&a, l) && !lit_at(&a, l, east).contains(&arrow));
+            assert_eq!(signs_at(&a, l, east).len(), 2, "taken off, the signs are back");
+        }
 
         // Exact stops off lights both signs again where the arrow took the end's list, and leaves a chosen one alone.
         let look = |a: &TrackApi| {
@@ -1262,6 +1334,68 @@ fn an_arrow_at_a_terminal_is_a_stop_like_any() {
         stands_at_east(&mut a, (l, east), turns, &[button], "chosen");
         assert_eq!((a.set_line_exact(l, true), a.set_line_exact(l, false)), (0, 0), "{}", a.issues());
         stands_at_east(&mut a, (l, east), turns, &[button], "chosen, Exact stops on and off");
+    }
+}
+
+/// Line `l`, its trains turning back at Terminal `s` on platform `place` alone, with Exact stops: the side they come in by.
+fn one_sign_lit(a: &mut TrackApi, l: u32, s: u32, place: impl Fn(&TrackApi, u8) -> u8) -> (u8, u8) {
+    let end = |a: &TrackApi| *a.w.net.line_runs(l).iter().filter_map(|run| run.last()).find(|x| x.node == s).unwrap();
+    let side = end(a).side;
+    let p = place(a, side);
+    let on = lit_at(a, l, s);
+    let clicks = (!on.contains(&(side as u32, p as u32))).then_some(p as u32).into_iter().chain(on.iter().map(|x| x.1).filter(|&q| q != p as u32));
+    for q in clicks.collect::<Vec<_>>() {
+        assert_eq!(a.platform_stop(l, s, side as u32, q), 0, "{}", a.issues());
+    }
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert!(runs(a, l) && lit_at(a, l, s) == [(side as u32, p as u32)], "premise: one sign, {:?}", a.w.net.line_runs(l));
+    (side, p)
+}
+
+/// The arrow at the line's first station, a Terminal with the sign lit on the track that runs away from it.
+fn the_arrow_at_the_first_station() {
+    let scenes::Straight { mut a, stations } = scenes::straight(2, 6000.0, &[(2000.0, "A"), (3500.0, "B"), (5700.0, "C")]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (l, s) = (line(&mut a, &stations), stations[0]);
+    assert_eq!(a.set_station_upgrade(&[s], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    a.w.settle_owed();
+    let (side, p) = one_sign_lit(&mut a, l, s, |a, side| a.w.net.against_places(s, side)[0]);
+    let was = a.w.net.line_data(l);
+    assert_eq!(a.platform_stop(l, s, 1 - side as u32, p as u32), 0, "{}", a.issues());
+    a.w.settle_owed();
+    assert!(runs(&a, l) && lit_at(&a, l, s) == [(1 - side as u32, p as u32)], "{:?}", a.w.net.line_runs(l));
+    let driven = a.stored_paths(l).concat();
+    assert!((1..driven.len()).all(|i| !driven[..i].contains(&driven[i])), "track driven twice the same way: {driven:?}");
+    assert_eq!(a.undo(), 0);
+    a.w.settle_owed();
+    assert_eq!(a.w.net.line_data(l), was, "undone");
+}
+
+/// On four tracks, the sign lit on one of the two that run back and the arrow clicked at the other: both platforms stay picked.
+fn the_arrow_beside_another_way_back() {
+    let scenes::Straight { mut a, stations } = scenes::straight(4, 7000.0, &[(1000.0, "A"), (3000.0, "B"), (5000.0, "C")]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (l, s) = (line(&mut a, &stations), stations[2]);
+    assert_eq!(a.set_station_upgrade(&[s], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    a.w.settle_owed();
+    for k in 0..2 {
+        let (side, p) = one_sign_lit(&mut a, l, s, |a, side| a.w.net.against_places(s, side)[k]);
+        let was = a.w.net.line_data(l);
+        let back = 1 - side as u32;
+        let other = a.w.net.against_places(s, side)[1 - k];
+        assert_eq!(a.platform_stop(l, s, back, other as u32), 0, "{}", a.issues());
+        a.w.settle_owed();
+        let mut want = [(back, p as u32), (back, other as u32)];
+        want.sort_unstable();
+        let on = lit_at(&a, l, s);
+        assert!(runs(&a, l) && on == want, "{on:?}, want {want:?}: {:?}", a.w.net.line_runs(l));
+        assert!(a.w.svc.lines[l as usize].round_trip[0] < 1400.0, "the line runs once: {} s", a.w.svc.lines[l as usize].round_trip[0]);
+        assert_eq!(a.undo(), 0);
+        a.w.settle_owed();
+        assert_eq!(a.w.net.line_data(l), was, "undone");
+        assert_eq!(a.set_line_exact(l, false), 0, "{}", a.issues());
+        a.w.settle_owed();
     }
 }
 

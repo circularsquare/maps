@@ -1437,7 +1437,8 @@ with a grey ring, with the blueprint tint as above. The other side's platforms h
   it away from them. They stay one stop, with one number and one row. A click on the only lit one removes the stop (R93).
 - **The arrow at a Terminal** is of trains coming back from past the station. On a normal line a click on it moves the stop there:
   trains go on past, turn farther out and stop on the way back. The signs stay, unlit, and a click on one turns trains at the station
-  on that platform again. With Exact stops the arrow adds a stop past the end.
+  on that platform again. With Exact stops the arrow adds a stop past the end, or takes
+  the last stop's place where its only platform's track runs back.
 - **With Exact stops and no Terminal** a click moves the stop (R67), and the hover adds that more than one platform needs a terminal. It
   never buys one. A click on a platform past the last stop makes it the new end, whichever way its arrow points. An end the player picked stays, and a click on another platform adds a stop: the lit
   platform has the sign and the others keep their arrows.
