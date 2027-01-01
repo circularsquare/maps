@@ -34,6 +34,10 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: Built 01-01 in tree t8722, 771 pipeline tests pass; in review, lands in the gap of India's run. Then the list is made once, with T-7201's, T-8634's and T-8642's data step, when Anita has downloaded the page view file.
   - Goal: Places that stand and can be visited are listed, and the biggest sights have their published counts
   - Other: notes/T-7201.md, notes/T-8634.md
+- T-8749 [P2] {L:world-tooling} Zone builds ask QLever for Wikidata's figures
+  - Context: 01-01: query.wikidata.org refuses our scripts (403), so zones with a university not asked about before fail. QLever's public copy, which attractions_json.py already asks, gave the same student counts for 399 of 400 universities. Plan: notes/T-8749-plan.md.
+  - Goal: A zone build gets student and airport figures without asking Wikidata's own server, before batch 6
+  - Other: tier0.py, enrich_airports.py, netget.py
 - T-3764 [P3] {L:new-countries} {goal:D1} {waits:the population tile server, down until January 4} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
@@ -393,7 +397,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8652 [P3] {L:passing-tracks} {waits:one plan with T-8704 and T-8699 by the track lead: as built, many lines run fewer trips} Busy slow lines show longer waits than their trains make
   - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
   - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
-- T-8665 [P3] {L:passing-tracks} The slowest of three speeds leaves before the middle one (taking, 2027-01-01, agent fastfirst)
+- T-8665 [P3] {L:passing-tracks} The slowest of three speeds leaves before the middle one
   - Context: Opus review of T-8651, finding 4 (artifacts/trainworld/review/t8651-T-8651-final-20270101073826579866-opus.md). passing_waits in timing.rs times every line before installing any waits, so the slowest line sees the middle one on its average waits and can leave ahead of it. Time the lines fastest first, installing each before the next. After T-8652.
   - Goal: Where three speeds share a track, no train leaves a passing station ahead of a faster one it then holds up.
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
@@ -443,8 +447,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-8653: the planner still counts the trains of a ring that runs one way per line on both tracks. Berlin's S41 runs 14.7 trains an hour and S42 16.0, the map asks 18.25.
   - Goal: Berlin's ring lines get within one train an hour of the map's figure, before the networks are rebuilt.
 - T-8744 [P2] {L:real-networks} {waits:T-8653, T-8715 and T-8661 on master first, same file} Real networks miss stations outside the city's region
-  - Context: Diagnosed 01-01 (notes/T-8744-plan.md): realnet.py keeps only stations within 1 km of the region, in 47 of 61 networks. Lines that leave and come back pass about 35 missing stations. Replacement buses in Toronto's timetable became trams (College and Spadina). Chicago's extra track belongs to T-8638, to be widened to metro and trams after counts.
-  - Goal: A line keeps every station it passes, and runs to its real end if Anita says yes
+  - Context: Diagnosed 01-01 (notes/T-8744-plan.md, check passed): stations past 1 km of the region were left out by design, in 47 of 61 networks. Anita 01-01 said yes to lines running on. Also: lines that leave and come back miss about 35 stations, and Toronto's replacement buses became trams. Chicago's extra track belongs to T-8638.
+  - Goal: A real line with half its stations inside runs to its real end, with every station it passes
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
   - Context: Found in tests, no player has met it. By hand it works today: with a crossover drawn past the end, both clicks turn trains there. The plan (notes/T-8598-plan.md) fails its check: its steps could also add crossovers to ordinary lines and change R53 and R95. A next try must leave every plain line as it is.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
@@ -470,7 +474,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8728 [P4] {L:track-rework} {waits:T-8713 and T-8203 on master, same file runs.rs} Opening a loop keeps each lap's stops
   - Context: From T-8165 (its notes, Opening, left out): opening an exact ring with one-way stops repeats one and loses the other; on an automatic line a one-way stop can change to the other way. Stops vanish or the route gets longer.
   - Goal: Opening a loop gives each way the stops its lap made, as both laps are cut at a place on the path
-- T-8729 [P3] {L:track-rework} People change stations along passages, inside the station
+- T-8729 [P3] {L:track-rework} People change stations along passages, inside the station (taking, 2027-01-01, agent walkways)
   - Context: Anita 01-01: in a station complex, people changing stations move as a grey bubble in a straight line. She wants them to go along the passageways and platforms and never leave the white station area.
   - Goal: Every change inside a complex is drawn along passages and platforms, with no frame rate loss on the big save
 - T-8731 [P2] {L:track-rework} Copying track a planned branch starts from no longer crashes (taking, 2027-01-01, agent copycrash)
@@ -491,6 +495,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
+- T-8748 [P3] {L:timetables} {after:T-8665} Lines without weekend times of their own get timed trains
+  - Context: From T-8665, save 54wwcscq: weekend rates a hair off the weekdays' (9.0630 against 9.0613 trains an hour) seem to count as own weekends, and timing skips such lines. Line 33 gets stuck behind lines 63 and 64 418 times a weekday. First confirm the flag.
+  - Goal: Those lines get timed trains, and the 418 fall
+- T-8750 [P3] {L:timetables} {after:T-8665} Slower trains count their own later waits when giving way
+  - Context: From T-8665 (notes/T-8665.md): train_waits uses the run time without the train's own later waits, so it thinks it can stay ahead. Explains about 83 of the 886 times a faster train still gets stuck in the test saves (Korea 55, 2zx44bbq 17).
+  - Goal: The local lets the middle train by in the 15/15/10 test, and trips stay within 1%
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -621,7 +631,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
-- T-315 [P3] {L:jobs-places} Official student counts per institution in France and Germany
+- T-315 [P3] {L:jobs-places} {waits:built and reviewed; goes in after world data's batch 8} Official student counts per institution in France and Germany
   - Context: The US is done: 227 zones use official counts since 12-29. Now France, by notes/T-315-plan.md: 3,059,745 students from the ministry's file, downloaded 01-01; Paris has 111,000 today and 405,000 officially. Germany is T-8734. Needs a run over 129 zones afterwards.
   - Goal: Students in French zones are on the right campuses, by official counts
   - Other: notes/T-315.md; sources found 01-01: artifacts/trainworld/scratch/studentsrc/sources.md
