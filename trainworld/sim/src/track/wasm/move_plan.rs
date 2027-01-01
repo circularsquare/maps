@@ -784,7 +784,8 @@ impl TrackApi {
 }
 
 fn held_box(net: &Network, n: u32, root: u32, off: bool) -> Vec<f64> {
-    let faces = TrackApi::station_faces_as(net, n, !net.station_off(n));
+    // (no marks: the page keeps a plan through line edits, and adds them from the station's own row)
+    let faces = TrackApi::station_faces_as(net, n, !net.station_off(n), &vec![]);
     let anchor = net.anchor_of(n);
     let mut out = vec![anchor.is_some() as u8 as f64, faces.len() as f64];
     out.extend(faces.into_iter().map(f64::from));

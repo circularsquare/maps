@@ -11,6 +11,13 @@ export function heldFrame(box: HeldBox) {
   return { slotOffs: box.slotOffs, faces: box.faces, beside: box.beside, ...way };
 }
 
+/** A box's faces with the edge marks (`ClockNode.faces`) of the station's own row `n`. A box has none: they come from
+ * lines, which change while the plan stands. */
+function withMarks(faces: number[], n: ClockNode): number[] {
+  const own = facesBySlot(n.slotOffs?.length ?? 0, n.faces ?? []);
+  return faces.map((f, i) => (i % 2 ? f | (own[faces[i - 1]] & ~3) : f));
+}
+
 const placed = new WeakMap<ClockNode, { box: HeldBox; row: ClockNode }>();
 export function nodeAsPlanned(n: ClockNode, box: HeldBox | undefined, lngLat: (x: number, y: number) => [number, number]): ClockNode {
   if (!box || (n.platform > 0 ? n.stationBuilt && !n.plannedFrame : n.builtPorts > 0)) return n;
@@ -20,7 +27,7 @@ export function nodeAsPlanned(n: ClockNode, box: HeldBox | undefined, lngLat: (x
     const position = { x, y, lng, lat, heading };
     const row = n.stationBuilt
       ? { ...n, plannedFrame: { ...heldFrame(box), at: position } }
-      : { ...n, ...position, level, ...(n.platform > 0 ? { line: undefined, lineOffs: undefined, ...heldFrame(box) } : {}), ...("mid" in box ? { anchorM: box.mid } : {}) };
+      : { ...n, ...position, level, ...(n.platform > 0 ? { line: undefined, lineOffs: undefined, ...heldFrame(box), faces: withMarks(box.faces, n) } : {}), ...("mid" in box ? { anchorM: box.mid } : {}) };
     placed.set(n, at = { box, row });
   }
   return at.row;
@@ -43,7 +50,7 @@ export function boxChanges(n: Pick<ClockNode, "x" | "y" | "lat" | "slots" | "slo
   const slots = n.slots ?? [], offs = n.slotOffs ?? [];
   const laid = facesBySlot(offs.length, n.faces ?? []), planned = facesBySlot(future.slotOffs.length, future.faces);
   for (const s of slots) {
-    if (laid[s] !== planned[s] || moved(offs[s], future.slotOffs[s])) return true;
+    if ((laid[s] & 3) !== planned[s] || moved(offs[s], future.slotOffs[s])) return true;
     if (n.lineOffs || future.lineOffs) for (let i = 0; i < PLATFORM_POINTS; i++) {
       const a = n.lineOffs ? offAlong(n.lineOffs, i, offs[s]) : offs[s];
       const b = future.lineOffs ? offAlong(future.lineOffs, i, future.slotOffs[s]) : future.slotOffs[s];

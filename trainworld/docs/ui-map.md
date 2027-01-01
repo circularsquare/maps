@@ -664,7 +664,7 @@ number) and shows n as its symbol.
   grey tapered island surface between the inner tracks, and polygon picking across the interior.
 - **Inside the white** [T-236], over the crowd fill: the track and line strokes run through the
   box (drawn where a stencil marks the white, without casing, each track capped at 30% of the white (at least 1 CSS px) before adding the spacing). With places, Line view's lines run through as wide as outside, casing included, so from zoom 14 to about 15.5 they can cover the crowd fill (`lineCapPx`).
-  Zoomed in (from zoom 14.5), faint grey platform strips show each station's side or island layout [T-5092], with chevrons along any edge set to boarding only (pointing toward its track) or disembarking only (pointing away) [T-4998].
+  Zoomed in (from zoom 14.5), faint grey platform strips show each station's side or island layout [T-5092], with chevrons along a platform's edges where every line and direction stopping there is boarding only (pointing toward its track) or every one is disembarking only (pointing away) [T-4998, T-8690]. Where they differ there are none, so neither at a last stop where trains arrive and leave at one platform.
   Where strips from one or more stations overlap, the map paints the grey once so it stays the same shade [T-6775]. Where track spacing changes along an anchored platform, its strips follow the tracks and the white box covers the widest span.
 - **A platform each side, close in** [T-658c]: at a double-track station (flag 16 in the
   station buffer), each direction's riders stand on their own platform, from the outer edge of its track (2 m off

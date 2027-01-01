@@ -246,9 +246,11 @@ impl TrackApi {
     /// T-5092, T-4998: each track of home-piece station `node`'s piece that has a platform of `node`, as `(slot, faces)`
     /// pairs sorted by slot from the left looking a to b: `faces` has `FACE_LEFT` (1) for a laid platform edge left of
     /// that track and `FACE_RIGHT` (2) right of it (0 on legacy single track before faces, so the map uses its drawn
-    /// side). Empty for stations without a home piece, ports, BRT stations and single-track passing loops.
+    /// side), plus bits 2-3 (left edge) and 4-5 (right edge) where every line and direction stopping there is boarding only (1)
+    /// or disembarking only (2), as of the last `take_touched`; on both where no side is laid.
+    /// Empty for stations without a home piece, ports, BRT stations and single-track passing loops.
     pub fn station_faces(&self, node: u32) -> Vec<u8> {
-        Self::station_faces_as(&self.w.net, node, false)
+        Self::station_faces_as(&self.w.net, node, false, &self.marks)
     }
 
     /// T-5226: whether `node` is a legacy unfaced anchor station whose platforms can be upgraded to take up space.
@@ -1829,7 +1831,7 @@ impl TrackApi {
 }
 
 impl TrackApi {
-    pub(super) fn station_faces_as(net: &Network, node: u32, planned: bool) -> Vec<u8> {
+    pub(super) fn station_faces_as(net: &Network, node: u32, planned: bool, marks: &super::platpic::PlatformMarks) -> Vec<u8> {
         use crate::track::net::{FACE_LEFT, FACE_RIGHT, FACE_SIDES};
         if !net.node_ok(node) || net.platform_len(node) == 0 || net.station_berth(node).is_some() || net.station_road(node).is_some() {
             return vec![];
@@ -1839,7 +1841,7 @@ impl TrackApi {
         let n = recs.n() as usize;
         let mut by_slot: Vec<(u8, u8)> = vec![];
         let mut on_single = 0usize;
-        for (_, p) in net.node_platforms(node) {
+        for (id, p) in net.node_platforms(node) {
             let Some(PlatformAt::On { piece, key, face: pf, .. }) = p.at() else { continue };
             if piece != e || (!planned && crate::track::net::face_blueprint(pf)) {
                 continue;
@@ -1848,7 +1850,10 @@ impl TrackApi {
             let Some(slot) = recs.slot_of(key) else { continue };
             let pf = if !planned && net.station_built(node) { pf } else { crate::track::net::face_planned(pf) };
             let drawn = if n < 2 { 0 } else if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT };
-            let f = if pf & FACE_SIDES != 0 { pf & FACE_SIDES } else { drawn } as u8;
+            let sides = if pf & FACE_SIDES != 0 { pf & FACE_SIDES } else { drawn };
+            let mark = marks.binary_search_by_key(&(node, id.0), |m| (m.0, m.1)).map_or(0, |i| marks[i].2);
+            let on = |side: u16| if sides == 0 || sides & side != 0 { mark } else { 0 };
+            let f = sides as u8 | on(FACE_LEFT) << 2 | on(FACE_RIGHT) << 4;
             if let Some(x) = by_slot.iter_mut().find(|x| x.0 == slot) {
                 x.1 |= f;
             } else {

@@ -281,7 +281,8 @@ export interface ClockNode {
   plannedFrame?: { at?: Pick<ClockNode, "x" | "y" | "lng" | "lat" | "heading">; slotOffs: number[]; faces: number[]; line?: Float32Array; lineOffs?: Float32Array; beside?: [number | null, number | null] };
   /** T-5092, T-4998: a home-piece station's platforms' laid faces, `(slot, faces)` pairs (`TrackApi.station_faces`), bit
    * 0 left and bit 1 right looking a to b (0 on legacy single track), for drawing platform strips and
-   * one-platform boxes; bits 2-3 (left edge) and 4-5 (right edge), the map's edge marks (1 board, 2 alight), are 0 */
+   * one-platform boxes; bits 2-3 (left edge) and 4-5 (right edge) are the map's edge marks, where every line and
+   * direction stopping there is boarding only (1) or disembarking only (2) */
   faces?: number[];
   /** T-5226: legacy unfaced anchor station whose platforms can be upgraded to take up space */
   legacy?: true;

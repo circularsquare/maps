@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
+use crate::track::service::LineSvc;
 use crate::track::net::{face_blueprint, face_plan, face_planned, with_face_plan, LoopKind, PlatformAt, PlatformId, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 
 pub(crate) const PICTURE_ROW: usize = 11;
@@ -310,7 +311,69 @@ impl TrackApi {
     }
 }
 
+/// What every line and direction stopping at a platform is kept to, as (stop node, platform id, `BOARD_ONLY` or
+/// `ALIGHT_ONLY`), ascending; a platform where they differ, or one allows both, isn't in it.
+pub(super) type PlatformMarks = Vec<(u32, u32, u8)>;
+
+/// Where a line's trains stand for a stop: run, stop row, index into the run's nodes, and that node.
+fn stands_of(ls: &LineSvc) -> impl Iterator<Item = (usize, usize, usize, u32)> + '_ {
+    ls.runs.iter().enumerate().take(ls.live_runs()).filter(|(_, run)| !run.segs.is_empty())
+        .flat_map(|(r, run)| run.stands().filter_map(move |(k, i)| Some((r, k, i, *run.nodes.get(i)?))))
+}
+
 impl TrackApi {
+    /// The lines the station panel lists beside the platforms they stop at.
+    fn listed_lines(&self) -> impl Iterator<Item = (u32, &LineSvc)> + '_ {
+        self.w.svc.lines.iter().enumerate().map(|(l, ls)| (l as u32, ls)).filter(|&(l, ls)| self.svc_live(l, ls) && self.w.net.line_ok(l))
+    }
+
+    /// The `PlatformMarks` of the services as they are. Only stations where some line has a setting are looked at twice.
+    fn platform_marks(&self) -> PlatformMarks {
+        let net = &self.w.net;
+        let nodes: BTreeSet<u32> = self.listed_lines()
+            .filter(|(_, ls)| ls.only.iter().any(|kinds| !kinds.is_empty()))
+            .flat_map(|(_, ls)| stands_of(ls).filter(|&(r, k, ..)| ls.stop_only_at(r, k) != 0).map(|x| x.3))
+            .collect();
+        if nodes.is_empty() {
+            return vec![];
+        }
+        let mut marks: BTreeMap<(u32, u32), u8> = BTreeMap::new();
+        let mut add = |n: u32, p: Option<PlatformId>, kind: u8| {
+            if let Some(p) = p {
+                marks.entry((n, p.0)).and_modify(|m| *m &= kind).or_insert(kind);
+            }
+        };
+        for (l, ls) in self.listed_lines() {
+            for (r, k, i, n) in stands_of(ls).filter(|x| nodes.contains(&x.3)) {
+                add(n, ls.stop_platform(net, r, i, ls.running), ls.stop_only_at(r, k));
+            }
+            if ls.ends.iter().any(|e| !e.alts.is_empty() && e.station.is_some_and(|n| nodes.contains(&n))) {
+                for alt in self.terminal_alt_ends(l).into_iter().filter(|x| nodes.contains(&x.station)) {
+                    let (r, p) = (alt.run as usize, net.platform_on(alt.station, alt.alt_track));
+                    // (the train arrives there on one run and leaves on the next)
+                    add(alt.station, p, ls.stop_only_at(r, ls.run_stop_count(r).saturating_sub(1)));
+                    add(alt.station, p, ls.stop_only_at(ls.after(r), 0));
+                }
+            }
+        }
+        marks.into_iter().filter(|x| x.1 != 0).map(|((n, p), kind)| (n, p, kind)).collect()
+    }
+
+    /// Bring the kept marks up to the services, and name the stations whose marks moved for the rows to read again. While
+    /// answered edits owe services the marks stay: a line still owed would count as not stopping.
+    pub(super) fn sync_marks(&mut self) {
+        if self.w.owes() {
+            return;
+        }
+        let now = self.platform_marks();
+        let was = std::mem::replace(&mut self.marks, now);
+        if was != self.marks {
+            let moved = |a: &PlatformMarks, b: &PlatformMarks| a.iter().filter(|x| b.binary_search(x).is_err()).map(|x| x.0).collect::<Vec<_>>();
+            self.touched.note_nodes(&moved(&was, &self.marks));
+            self.touched.note_nodes(&moved(&self.marks, &was));
+        }
+    }
+
     /// Whether stop node `n` has a platform picture: a station, not a port or a BRT station.
     fn pictured(net: &Network, n: u32) -> bool {
         net.node_ok(n) && net.platform_len(n) > 0 && net.station_berth(n).is_none() && net.station_road(n).is_none()
@@ -441,42 +504,29 @@ impl TrackApi {
         }
         // the lines stopping here, each beside the platforms its trains stand at (`LineSvc::stop_platform`); in a
         // passing loop, on the loop track its way takes
-        for (l, ls) in self.w.svc.lines.iter().enumerate() {
-            if !self.svc_live(l as u32, ls) || !net.line_ok(l as u32) {
-                continue;
-            }
+        for (l, ls) in self.listed_lines() {
             let circle = ls.kind == LoopKind::Circle;
-            for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
-                for (_, i) in run.stands() {
-                    if run.nodes.get(i) != Some(&n) || run.segs.is_empty() {
-                        continue;
-                    }
-                    let row = if looped {
-                        let x = if i > 0 { run.segs[i - 1] } else if circle { *run.segs.last().unwrap() } else { run.segs[0] };
-                        let (_, _, th) = geom::pos_at(net.edge_pieces(e), s);
-                        let travel = th + if x.dir() == 1 { PI } else { 0.0 };
-                        let way = if (travel - right).cos() > 0.0 { 1 } else { 2 };
-                        rows.iter_mut().find(|r| r.way == way)
-                    } else {
-                        let plat = ls.stop_platform(net, r, i, ls.running);
-                        plat.and_then(|p| rows.iter_mut().find(|row| row.platform == p.0 as f64))
-                    };
-                    if let Some(row) = row {
-                        if !row.lines.contains(&(l as u32)) {
-                            row.lines.push(l as u32);
-                        }
-                    }
+            for (r, _, i, _) in stands_of(ls).filter(|x| x.3 == n) {
+                let row = if looped {
+                    let segs = &ls.runs[r].segs;
+                    let x = if i > 0 { segs[i - 1] } else if circle { *segs.last().unwrap() } else { segs[0] };
+                    let (_, _, th) = geom::pos_at(net.edge_pieces(e), s);
+                    let travel = th + if x.dir() == 1 { PI } else { 0.0 };
+                    let way = if (travel - right).cos() > 0.0 { 1 } else { 2 };
+                    rows.iter_mut().find(|r| r.way == way)
+                } else {
+                    let plat = ls.stop_platform(net, r, i, ls.running);
+                    plat.and_then(|p| rows.iter_mut().find(|row| row.platform == p.0 as f64))
+                };
+                if let Some(row) = row.filter(|row| !row.lines.contains(&l)) {
+                    row.lines.push(l);
                 }
             }
             // T-5350, T-7000: the other platforms an end uses, from `LineSvc::ends` (`terminal_alt_ends`).
             if !looped {
-                for alt in self.terminal_alt_ends(l as u32) {
-                    if alt.station == n {
-                        if let Some(r) = rows.iter_mut().find(|r| r.t == alt.alt_track) {
-                            if !r.lines.contains(&(l as u32)) {
-                                r.lines.push(l as u32);
-                            }
-                        }
+                for alt in self.terminal_alt_ends(l).into_iter().filter(|x| x.station == n) {
+                    if let Some(row) = rows.iter_mut().find(|r| r.t == alt.alt_track).filter(|row| !row.lines.contains(&l)) {
+                        row.lines.push(l);
                     }
                 }
             }

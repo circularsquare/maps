@@ -50,6 +50,8 @@ pub struct TrackApi {
     last: Option<EditResult>,
     /// T-4113: what the edits since `take_touched` touched
     touched: touched::Touched,
+    /// What the map's arrows say of each platform, as `take_touched` last found it
+    marks: platpic::PlatformMarks,
     /// T-4299: the money a state reads, kept per record (`wasm/kept.rs`)
     kept: kept::Kept,
     /// T-4249: an edit since `take_service_moved` rebuilt, rescheduled or re-timed some line's service
@@ -398,6 +400,7 @@ impl TrackApi {
             w: TrackWorld::new(Network::new(origin_lon, origin_lat, right_hand)),
             last: None,
             touched: Default::default(),
+            marks: vec![],
             kept: Default::default(),
             service_moved: true,
             trip_memo: Default::default(),

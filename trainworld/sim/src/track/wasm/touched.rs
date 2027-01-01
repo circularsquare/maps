@@ -287,12 +287,14 @@ impl TrackApi {
     }
 
     /// T-4113: the edges and nodes the edits applied since the last call added, removed or changed, plus anchors near
-    /// touched pieces so stations whose platform runs across a joint onto a changed piece are re-read (T-5770), as
+    /// touched pieces so stations whose platform runs across a joint onto a changed piece are re-read (T-5770), and the
+    /// stations where what all of a platform's lines are kept to changed (`sync_marks`), as
     /// `[edge count, edges..., nodes...]` ascending within each part, or `[u32::MAX]` for everything (a new or
     /// loaded world). What changes on a record without an edit touching it (a line's run moving its one-way arrows)
     /// is the caller's to find.
     pub fn take_touched(&mut self) -> Vec<u32> {
         self.drain_priced();
+        self.sync_marks();
         let t = std::mem::replace(&mut self.touched, Touched { edges: vec![], nodes: vec![], all: false });
         self.touched_list(t.edges, t.nodes, t.all)
     }

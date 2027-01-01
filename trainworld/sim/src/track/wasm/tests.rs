@@ -237,10 +237,13 @@ mod vias_tests;
 
 /// T-8160: boarding only or disembarking only set on one line at a stop changes only that line in that direction,
 /// leaving other lines there and the other direction alone; each edit undoes in one step.
+/// T-8690: a platform's edges carry a mark on the map when every line and direction stopping there is boarding only, or
+/// every one is disembarking only, and a change names that station for the rows to read again.
 #[test]
 fn t8160_boarding_only_changes_one_line() {
-    use crate::track::net::{pack_only, ALIGHT_ONLY, BOARD_ONLY};
+    use crate::track::net::{pack_only, PlatformAt, ALIGHT_ONLY, BOARD_ONLY};
     use crate::track::tests::{edge, headway_line, node, station, world};
+    use crate::track::wasm::test_util::scenes::{double_line, DoubleLine};
     let mut w = world();
     let (a, b, c) = (node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 6000.0, 0.0, 0));
     edge(&mut w, a, b, &[], 0).unwrap();
@@ -269,4 +272,58 @@ fn t8160_boarding_only_changes_one_line() {
     assert_eq!(api.w.net.stop_only(east, b), pack_only(BOARD_ONLY, 0));
     assert_eq!(api.undo(), 0);
     assert!(api.w.net.line_only(east).is_empty() && api.w.net.line_only(west).is_empty(), "one undo each");
+
+    let DoubleLine { mut a, west, mid, east, line, .. } = double_line();
+    /// Per slot, the (left, right) marks of the sides laid there.
+    fn marks(a: &TrackApi, n: u32) -> Vec<Vec<u8>> {
+        a.station_faces(n).chunks(2).map(|x| [(1, 2), (2, 4)].into_iter().filter(|s| x[1] & s.0 != 0).map(|s| x[1] >> s.1 & 3).collect()).collect()
+    }
+    fn named(a: &mut TrackApi) -> Vec<u32> {
+        let t = a.take_touched();
+        t[1 + t[0] as usize..].to_vec()
+    }
+    a.take_touched();
+    assert_eq!(marks(&a, mid), [[0], [0]], "no setting, no marks");
+    let ls = &a.w.svc.lines[line as usize];
+    let out = ls.stop_platform(&a.w.net, 0, ls.runs[0].stop_idx[1] as usize, ls.running).unwrap();
+    let Some(PlatformAt::On { piece, key, .. }) = a.w.net.platform(out).unwrap().at() else { panic!("Mid's platforms name their tracks") };
+    let slot = a.w.net.edge_recs[piece as usize].slot_of(key).unwrap() as usize;
+    // what the platform of run 0 shows, the other none
+    let shows = |kind: u8| { let mut v = vec![vec![0], vec![0]]; v[slot] = vec![kind]; v };
+
+    assert_eq!(a.set_stop_only(line, mid, 0, BOARD_ONLY), 0, "{}", a.issues());
+    assert!(named(&mut a).contains(&mid));
+    assert_eq!(marks(&a, mid), shows(BOARD_ONLY), "one line");
+    assert_eq!(a.undo(), 0);
+    assert!(named(&mut a).contains(&mid));
+    assert_eq!(marks(&a, mid), shows(0), "undone");
+    assert_eq!(a.redo(), 0);
+    a.take_touched();
+    assert_eq!(marks(&a, mid), shows(BOARD_ONLY));
+
+    let other = a.new_line_id();
+    let run = |a: &mut TrackApi, stops: &[u32]| assert_eq!(a.set_line_with_trains(other, stops, 3, 2, 1, 0, 0, "M".into()), 0, "{}", a.issues());
+    run(&mut a, &[west, mid, east]);
+    assert!(named(&mut a).contains(&mid));
+    assert_eq!(marks(&a, mid), shows(0), "a second line without the setting");
+    assert_eq!(a.set_stop_only(other, mid, 0, ALIGHT_ONLY), 0, "{}", a.issues());
+    a.take_touched();
+    assert_eq!(marks(&a, mid), shows(0), "two that differ");
+    assert_eq!(a.set_stop_only(other, mid, 0, BOARD_ONLY), 0, "{}", a.issues());
+    a.take_touched();
+    assert_eq!(marks(&a, mid), shows(BOARD_ONLY), "two alike");
+    assert_eq!(a.set_stop_only(line, mid, 0, 0), 0, "{}", a.issues());
+    a.take_touched();
+    assert_eq!(marks(&a, mid), shows(0), "one cleared");
+    run(&mut a, &[west, east]);
+    a.take_touched();
+    assert_eq!(a.set_stop_only(line, mid, 0, ALIGHT_ONLY), 0, "{}", a.issues());
+    a.take_touched();
+    assert_eq!(marks(&a, mid), shows(ALIGHT_ONLY), "the other line no longer stops there");
+
+    // East is the last stop: trains arrive and leave at the same platforms
+    assert_eq!(a.set_stop_only(line, east, 0, ALIGHT_ONLY), 0, "{}", a.issues());
+    assert_eq!(a.set_stop_only(line, east, 1, BOARD_ONLY), 0, "{}", a.issues());
+    a.take_touched();
+    assert!(marks(&a, east).iter().flatten().all(|&m| m == 0), "{:?}", marks(&a, east));
 }
