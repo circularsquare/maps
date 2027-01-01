@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves (2027-01-01): Closed without code. Editing a line already lays every crossover that saves over 20 s, and a track edit moves a line onto a shorter way it opens. Counted January 1 on 43 saves: 3 of 2,240 running lines keep a detour one crossover would cure (New York TX and AX, Sao Paulo Yellow); setting their stops again does it. Doing it alone would charge 40M to 64M on opening a save. Reopen if a player reports it. notes/T-7850-plan.md.
 - T-8288 [P4] {L:passing-tracks} New York's A uses the passing track at Fulton St (2027-01-01): Closed without code: T-7193 (a834b352d, December 30) fixed it. On New York days 489 and 506 the A loads on the outer tracks both ways and the C on the inner ones; the same code runs after every edit. notes/T-8288-plan.md.
 - T-8632 [P3] {L:workflow} Three tooling tests fail on master (2027-01-01): A snapshot and a frozen pipeline sim are rebuilt when any file the sim includes changes, and the three stale tooling tests pass. Close check (Neon): done.
 - T-8561 [P2] {L:community} Shared maps, server part one, who may open a map (2027-01-01): Built and switched off in shonei-server (branch tw-shared-maps, 204ff3c and 80048bd, not pushed or deployed): who may list and open a shared map. Independent review PASS, its small findings fixed. Taking turns is T-5138's next part, notes/T-5138-A2-plan.md.

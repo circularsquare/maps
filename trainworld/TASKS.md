@@ -17,17 +17,17 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: The files moved 12-11 and nothing is left in data/work. The temporary guard and the move script go with T-6436. Left: Russia's 183 plan rows have no solve region, so its zones are solved as one block of about 2 hours. An edit of the plan file under its lock, before the data run that takes Russia.
   - Goal: Russia's zones are solved by region, as China's and India's are.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
-- T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places (taking, 2027-01-01, agent t7201)
+- T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: Missing: Tottori Sand Dunes, Amanohashidate (a player in Japan), Wat Pho; dunes, sandbars and gorges aren't counted. Wat Arun is in, but low. In though nobody can visit: Syonan Jinja 411,000 visits a year, Jurong Bird Park 684,000, The Istana 1.04M. OSM matches a third of the rows, so a place drops only on a positive sign.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
-- T-7723 [P3] {L:world-tooling} Driving in the hills inside a zone is too fast
+- T-7723 [P3] {L:world-tooling} Driving in the hills inside a zone is too fast (taking, 2027-01-01, agent t7723-plan)
   - Context: Measured 12-26. Local drives ignore slope, buses too. Peru shows slope is a real cause (flat 1.34 of published times, hills 0.68); Himalaya 0.3 to 0.4; Alps, Norway, Japan fine; China unproven. One factor by slope halves the gap and moves riders over 20% for 270M people. After the long trips switch, with a run that rewrites packs anyway.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
 - T-8259 [P2] {L:world-tooling} {waits:0.6's release branch: the first data run after it} Onslow County gets its official student counts
   - Context: Done 12-29 and 12-30 and checked on disk: 227 of 228 US zones, all 114 in China and North Korea, and the five airports. Left: Onslow County in North Carolina, whose two small colleges stopped the step before T-8259's own rule let it through. One zone, a few minutes, with the first data run after 0.6.
   - Goal: Onslow County's students come from the official counts, as in the other 227 zones.
-- T-8332 [P3] {L:world-tooling} Queued data jobs take their place in line (taking, 2027-01-01, agent t8332)
+- T-8332 [P3] {L:world-tooling} Queued data jobs take their place in line
   - Context: rebuildq.py why_not starts a job only when no core claim waits, so on a busy day it never starts: on 12-29 the US run gave way for 45 minutes and more to every newer check. Its courtesy is right for big runs at night, wrong for a one-hour job.
   - Goal: A ready job files a waiting claim like everyone else and starts in its turn; jobs marked for the night still give way; a unit test covers both.
 - T-8631 [P3] {L:world-tooling} Map downloads stop naming the game to other sites
@@ -147,7 +147,7 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: Was T-7967, closed 12-29 as a big fix for a small gain. City pair panels run 7-12% under what riders on lines make. The smaller plan stores four new sums; pairs could then exceed city totals.
   - Goal: A panel's trips between two places match what riders make, with its rail share still right
   - Other: notes/T-7967-plan-2.md, T-7600-pairs.md
-- T-8308 [P2] {L:demand-ideas} Trains on loop lines show too few riders
+- T-8308 [P2] {L:demand-ideas} Trains on loop lines show too few riders (taking, 2027-01-01, agent t8308)
   - Context: Plan: notes/T-8308-plan.md. Where trains carry riders on past an end, the account guesses the fewest aboard at the first stop: Yamanote's trains show 66% of their riders, Meijo's 74%, New York's Line 1 85%. Demand knows the number and isn't asked. Trips and money are right.
   - Goal: Trains on loop lines show the riders demand has aboard, on the typical save within 3%
   - Other: notes/someday.md
@@ -244,7 +244,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-8625 [P4] {L:map-look} {waits:0.6's release} Draw the isochrone picture in slices
+- T-8625 [P4] {L:map-look} Draw the isochrone picture in slices
   - Context: Plan: notes/T-8625-plan.md. draw in app/src/map/travelTime.ts takes up to 160 ms in one piece after a pin or a pan, 500 ms at phone speed, and the darker line 91 to 120 ms. One helper slices all of it. After 0.6.
   - Goal: No task of the isochrone picture over 50 ms on this PC, and the same picture
 - T-8626 [P4] {L:map-look} Big saves wait for Dakhla's stations at opening
@@ -253,11 +253,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8563 [P3] {L:help-tutorial} {waits:0.6 released} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8590 [P1] {L:translations} 0.6's new texts in 15 languages (taking, 2027-01-01, agent t8590)
+- T-8590 [P1] {L:translations} 0.6's new texts in 15 languages
   - Context: the last round before the release: English texts that came after this landing, the Issues row's text, and the changelog in 15 languages
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
 - T-8614 [P2] {L:attractions} Visits to an attraction end at the attraction itself
-  - Context: Anita 12-31: 'could we make them distinct? this will also help for like when we add POI placement'. Today visits go to the nearest spot with homes or jobs, at most 2 km away; Alcatraz has no bubble. Also serves T-8096.
+  - Context: Landing 2: an attraction with no home or job within 2 km, such as Alcatraz (5.8k visits a day), still draws nobody, and ferries and cable cars have to reach it. Plan: notes/T-8614-plan.md. Landing 1's figures: notes/T-8614.md.
   - Goal: An attraction has its own spot and bubble, and a stop beside it gets its visitors
 - T-263 [P4] {L:attractions} {waits:an event system} Stadium events
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
@@ -283,7 +283,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
-- T-3377 [P3] {L:open-source} Mod support beyond forks
+- T-3377 [P3] {L:open-source} {waits:0.6's release, and Anita's answers on leaderboards, internet and where mods are found} Mod support beyond forks
   - Context: Level 1 (data open to any site) and level 2 (mods as a settings file) are on master. Levels 3 and 4 are open: a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
@@ -417,10 +417,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8607 [P2] {L:track-rework} {waits:the split is after 0.6, about two days; the hover is its own task} Some tracks of a bundle can become any type
   - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
   - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
-- T-7850 [P4] {L:track-rework} Lines find a shorter way by themselves
-  - Context: Anita 12-25: 'find a shorter route button is a bit clunky and ideally we would jut automatically do it at some pt'. The button is dropped. Counted 12-26: 4 of the 10 held-save lines with a detour lose it once the game may lay its own crossover, and nothing says so until the line is edited. Existing track is T-7960.
-  - Goal: A line with a long detour gets a shorter way without a click, where one exists
-  - Other: notes/T-7681-plan.md, notes/T-7847.md
 - T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform
   - Context: Was T-7669, folded into T-8065 and taken out again 12-28, since it changes where trains stop. No player report. Section 5 of notes/T-8065-plan.md has what was tried, notes/T-7661-check.md point 6 the gaps. First put the lap right in edited_stops_in, where a loop against a one-sided platform comes out several laps long. Needs a plan by the track lead
   - Goal: One rule says where each lap of a loop stops, and no loop comes out longer than drawn
@@ -477,6 +473,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8637 [P2] {L:edit-speed} A new line on high-speed track gets high-speed trains (taking, 2027-01-01, agent t8637)
   - Context: Live since 12-14, found by reading: the type is read from the route before the click, so it comes one click late and a two-stop line on high-speed track stays an ordinary train line. Plan: notes/T-8637-plan.md. A failing test first.
   - Goal: The line's type follows the route the click just made, from the first two stops.
+- T-8639 [P4] {L:edit-speed} Undoing a stop keeps the line's own choice of trains
+  - Context: From T-8637: two stops on high-speed track make a high-speed line. Undo the second and the line is ordinary again, but newLine.type in lineTool.ts still says high-speed, so the next click takes ordinary for the player's pick and keeps it. Likely fix: noteFast(id) after an undo or redo of a stop edit. After T-8637.
+  - Goal: After an undo, the next stop on high-speed track gives high-speed trains again
 - T-8620 [P4] {L:timetables} Train and station panels pick trains by the schedule shown
   - Context: Opus review of T-8599, note 2: ui TrainInspector.tsx:51 and StationTimetable.tsx:369 pick a train by the time it ran, before a schedule change
   - Goal: A train picked in those panels is the same one the schedule window shows after a change
