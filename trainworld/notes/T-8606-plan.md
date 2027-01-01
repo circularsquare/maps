@@ -1,5 +1,10 @@
 # T-8606 plan: running cost follows the speed trains really reach
 
+**Changed 2026-12-31 21:04, Anita: "running cost: no we should stick to iriginal, like 10% cost saving at -30% speed".** The saving stays 10% at 70% of the
+speed and never more; it is measured against the type's top speed (her 20:35), with or without a limit. Every 20% and "half" below is superseded:
+`share = 10% x clamp((1 - reached / top) / 0.3, 0, 1)`. Metro peaking at 70: $9.50M to $8.55M a day, and a lower limit saves no more. The saving ends at metro 70, Train 98,
+intercity 112, high speed 224, monorail and rubber-tired 56, tram 52, maglev 420, so the stepper's stops are the tens plus that one speed. No line gets dearer still holds.
+
 **What changes for a player.** A line whose trains never reach their top speed is cheaper to run by itself. A lower speed limit makes it
 cheaper still, down to half the trains' top speed. The line panel shows the saving in green, now without a limit too. No line gets dearer.
 
