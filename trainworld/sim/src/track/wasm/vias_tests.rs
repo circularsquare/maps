@@ -391,6 +391,7 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
     }
 
     built_track_is_tried_first_unless_a_waypoint_is_off_it();
+    a_refused_waypoint_prices_each_place_once();
 }
 
 /// The direct piece's track back is planned, so the quickest trip back waits and the built one goes round by X2 and X1.
@@ -2730,4 +2731,31 @@ fn a_waypoint_stays_put_when_its_track_is_reshaped() {
         assert_eq!(refused, !reshape, "{what}: {}", a.issues());
         assert!(refused || a.line_broken(l), "{what}: premise: no way back");
     }
+}
+
+/// T-8463: a waypoint on a track only new crossovers reach, every place for it refused: each place is priced over them
+/// once in the click, and a kept price is the one a fresh search gives (`Bound::Check`).
+fn a_refused_waypoint_prices_each_place_once() {
+    use crate::track::net::{with_bound, Bound, Network};
+    use test_util::{click_via, scenes};
+    let [on, check] = [Bound::On, Bound::Check].map(|bound| {
+        let scenes::Straight { mut a, stations } = scenes::straight(4, 7000.0, &[(1000.0, "West"), (3000.0, "Mid"), (5000.0, "East")]);
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        a.set_auto_crossovers(true);
+        assert_eq!(a.set_line_with_trains(0, &stations, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        Network::take_search_counts();
+        stop_places::REFUSE_PLACES.set(usize::MAX);
+        let code = with_bound(bound, || click_via(&mut a, 0, 2, 3500.0, None));
+        stop_places::REFUSE_PLACES.set(0);
+        let proposals = Network::take_search_counts().2;
+        assert_eq!(code, 0, "{}", a.issues());
+        assert!(a.line_broken(0));
+        // Two hops and two runs make four places.
+        if bound == Bound::On {
+            assert!((1..=4).contains(&proposals), "{proposals} crossover searches for 4 places");
+        }
+        a.w.net.line_data(0).unwrap()
+    });
+    assert_eq!(on, check);
 }
