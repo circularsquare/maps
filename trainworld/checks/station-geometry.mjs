@@ -14,7 +14,8 @@ const mod=await loadApp(`
  export { syncGroups } from '@app/src/map/rendererDraw.ts';
  export { buildLayers, widthFor } from '@app/src/map/demandLayers.ts';
  export { stationScale } from '@app/src/map/stationCircles.ts';
- export { topSeg } from '@app/src/map/pick.ts';`);
+ export { topSeg } from '@app/src/map/pick.ts';
+ export { movePlanStationAt } from '@app/src/map/movePlan.ts';`);
 const {stationDistance,boxHalfPxAtBoxZoom,platformShape,waysThrough,stationShape,stationCoords,insideStation,stationPath,stationRadii,stationHaloRadius,STATION_BOX_ZOOM,BOX_WIDTH_ZOOM,STATIONS_ZOOM,plainBoxHalfPx,networkFromState,NetworkRenderer,buildLayers,stationScale}=mod;
 const F=a=>new Float32Array(a),near=(a,b,msg,eps=1e-4)=>assert.ok(Math.abs(a-b)<eps,`${msg??''} ${a} != ${b}`);
 
@@ -42,7 +43,7 @@ assert.deepEqual([fwd[0],fwd[1],fwd[fwd.length-3]],[30,0,100]);assert.deepEqual(
 const U=40075016.686/(512*2**BOX_WIDTH_ZOOM); // local units per CSS px at BOX_WIDTH_ZOOM
 const zoomed=(k)=>(x,y)=>[k*x/U+10,k*y/U+20]; // the map k times as large as at BOX_WIDTH_ZOOM
 const project=zoomed(1);
-const style={boxes:true,radius:stationRadii(15),fades:mod.dotFades(15,stationRadii(15),1.5),linePx:4,ringPx:1.5,boxLinePx:6.6,boxRingPx:2};
+const style={boxes:true,radius:stationRadii(15),dot:mod.dotFadeAt(15,1),linePx:4,ringPx:1.5,boxLinePx:6.6,boxRingPx:2};
 const straight={mx:0,my:0,ax:200,ay:0,phi:0};
 const HL=200/U; // half the platform on screen at BOX_WIDTH_ZOOM, px
 let s=stationShape(0,0,straight,1,project,style,false);
@@ -135,7 +136,7 @@ near(end.stationShape[0],half,'dead end: middle along the track',1e-2);
 
 // --- picking on the drawn shape
 const renderer=new NetworkRenderer();renderer.net=net;
-renderer.stationStyle={boxes:true,radius:stationRadii(15),fades:mod.dotFades(15,stationRadii(15),1.5),linePx:4,ringPx:1.5,boxLinePx:6.6,boxRingPx:2};
+renderer.stationStyle={boxes:true,radius:stationRadii(15),dot:mod.dotFadeAt(15,1),linePx:4,ringPx:1.5,boxLinePx:6.6,boxRingPx:2};
 const id=(x,y)=>[x,y];
 assert.equal(renderer.stationAt(half-1,0,id,0),0,'pick actual platform length');
 assert.equal(renderer.stationAt(0,30,id,0),-1,'do not pick the analytical circle area');
@@ -147,15 +148,24 @@ renderer.stationStyle={...renderer.stationStyle,boxes:false};
 assert.equal(renderer.stationAt(half-1,0,id,0),-1,'zoomed out: a dot, not the platform');
 assert.equal(renderer.stationAt(1,0,id,0),0);
 // T-205: zoomed far out stations are hidden and not picked, except a selected one
-renderer.stationStyle={...renderer.stationStyle,fades:mod.dotFades(9,stationRadii(9,0.5),mod.dotRing(9))};
+renderer.stationStyle={...renderer.stationStyle,dot:mod.dotFadeAt(9,0.5)};
 assert.equal(renderer.stationAt(1,0,id,0),-1,'faded dot is not picked');
+renderer.stationStyle={...renderer.stationStyle,dot:mod.dotFadeAt(10,1)};
+assert.equal(renderer.stationAt(1,0,id,0),0,'a dot with room is picked');
+renderer.setDotLevels(Uint8Array.of(32),0);
+assert.equal(renderer.stationAt(1,0,id,0),-1,'a dot hidden by its neighbors is not picked');
+{
+ const raw={count:1,st:F([0,0,0]),axis:F([50,0]),shape:F([0,0,0,0])},at=(style)=>mod.movePlanStationAt(raw,[7],0,0,id,style);
+ assert.equal(at(renderer.stationStyle),7,'a station being moved is picked among crowded ones');
+ assert.equal(at({...renderer.stationStyle,hidden:true}),-1,'and not below zoom 9');
+}
 renderer.keptStations=new Set([0]);
 assert.equal(renderer.stationAt(1,0,id,0),0,'selected line keeps the stop');
 renderer.keptStations=new Set();
 renderer.hotStations=[0];
 assert.equal(renderer.stationAt(1,0,id,0),0,'hover keeps the stop');
 renderer.hotStations=[];
-renderer.stationStyle={...renderer.stationStyle,hidden:true,fades:mod.dotFades(8,stationRadii(8),mod.dotRing(8))};
+renderer.stationStyle={...renderer.stationStyle,hidden:true,dot:mod.dotFadeAt(8,1)};
 assert.equal(renderer.stationAt(1,0,id,0),-1,'hidden: not picked');
 renderer.selectedStation=0;
 assert.equal(renderer.stationAt(1,0,id,0),0,'hidden: the selected one is still drawn and picked');
@@ -184,7 +194,7 @@ renderer.selectedStation=-1;
  assert.equal(bridgeShape(1,1,1,1,project,style),null,'no bridge where its ends meet');
  const r2=new NetworkRenderer();
  r2.net={...net,stations:F([0,0,0,0,100,0]),stationAxis:F([50,0,50,0]),stationShape:F([0,0,0,0,0,0,0,0]),stationCount:2,stationIds:['a','b'],stationLinkIdx:new Int32Array([0,1]),stationLinks:F([0,0,0,100])};
- r2.stationStyle={boxes:false,radius:stationRadii(13),fades:mod.dotFades(13,stationRadii(13),2),linePx:4,ringPx:2,boxLinePx:6.6,boxRingPx:2};
+ r2.stationStyle={boxes:false,radius:stationRadii(13),dot:mod.dotFadeAt(13,1),linePx:4,ringPx:2,boxLinePx:6.6,boxRingPx:2};
  // T-313: zoomed out every station is its own dot, a group's dots joined by a connector
  mod.syncGroups(r2,r2.net,{members:[['a','b']]});
  const d0=r2.drawnShapeOf(0,id),d1=r2.drawnShapeOf(1,id);

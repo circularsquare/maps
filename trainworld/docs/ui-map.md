@@ -592,11 +592,20 @@ number) and shows n as its symbol.
 - **Dots, zoom 9 to 14** [T-189, T-313, T-322, T-542; `map/stationGeometry.ts`]: white with a dark rim (in both themes, T-039; the rim, a terminal's buffer stop and the selection outline are the map's dark grey in light and a warm grey #8f8b85 in dark, `stationInk` in `game/shadeTable.ts`, T-1432) at
   the platform's middle. Radius 1.7/4.3/5/7.4 px at zoom 9/11/12/15 for an ordinary station, 2.4/5.6/6.6/9.5
   px for one served by more than one line (`stationRadii`; linear between, held outside), never narrower than the lines through
-  it, the rim 1.5 px at zoom 13. Below zoom 13, all dots of a kind (tram, train) fade together, whatever
-  their number of lines: a test radius at the player's Station size, before widening to cover the line, which
-  is the one-line dot for trams and the several-lines dot for trains. A dot fades in as the white radius
-  inside the rim at the test radius grows from 1 to 1.15 px, or from zoom 12.8 to 13, whichever gives more
-  opacity. It can be picked from half opacity.
+  it, the rim 1.5 px at zoom 13. All dots show from zoom 13, and fade in from 12.8. Further out a dot is as
+  visible as the lower of two fades, and can be picked from half:
+  - **Size**, the same for every dot: the white inside the rim of a train station with several lines, at the player's Station
+    size, grows from 1 to 1.15 px.
+  - **Crowding** [T-8703; `map/dotCrowding.ts`, worked out again in idle time after an edit by `map/dotZooms.ts`]: a dot
+    hides at the zoom where its 8th nearest station is 24 px away (`CROWD_GAP_PX`), averaged with that of its 8 nearest
+    of the same kind, so a line's dots go together where stations are dense and stay where it has room. Tram stops count
+    train stations as neighbors, train stations don't count tram stops, and stations within 200 m of each other count as one.
+    A complex's stations of one kind share the average. A complex served by 3 lines or more (a tram line counts half)
+    stays until one that ranks above it is 20 px away (`HUB_GAP_PX`): more lines, then more train lines. Of a complex kept this way
+    the train stations show, or the tram stops if it has no trains. Lines count while they run, hidden or not.
+    Ferry ports and BRT stations never hide by crowding and crowd nobody. Station size moves these zooms too, by one
+    zoom level for twice the size. Dots fade over 0.15 zoom levels, and over 250 ms after an edit changes them; a new
+    station's dot shows until the new result.
   The exceptions below zoom 9 stay visible here too. A connector fades with its less visible end.
   A complex's dots are one shape: every dark disc is drawn first,
   then every white, so overlapping dots have one outline. Dots that do not touch are joined by a

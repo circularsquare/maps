@@ -1,7 +1,7 @@
 // Station selection, hit-testing, and shapes (T-5108, moved out of renderer.ts).
 
 import { kAtY } from "./geo";
-import { ANNEX_ROOM, PLATFORM_POINTS, ST_SHARED, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, boxKind, bridgeShape, connectorHalfPx, dotPickable, insideStation, pointInPoly, stationAnnexes, stationCoords, stationMarginPx, stationShape, type Project, type StationShape } from "./stationGeometry";
+import { ANNEX_ROOM, PLATFORM_POINTS, ST_SHARED, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, boxKind, bridgeShape, connectorHalfPx, dotPickable, DOT_LEVEL_MAX, insideStation, pointInPoly, stationAnnexes, stationCoords, stationMarginPx, stationShape, type Project, type StationShape } from "./stationGeometry";
 import { UPGRADE } from "../game/upgrades";
 import { LOT_STRIDE } from "./facilityPlace";
 import { platformShapeAt } from "./networkEval";
@@ -108,9 +108,14 @@ export function onlySelected(rnd: NetworkRenderer) {
   return rnd.stationStyle.hidden && !rnd.keptStations.size && !rnd.hotStations.length;
 }
 
+/** Station `i`'s hide level in `levels` (`NetworkRenderer.dotLevels`). */
+export function dotLevelOf(n: NetworkBuffers, i: number, levels: Uint8Array | null): number {
+  return levels ? levels[Number(n.stationIds[i])] ?? 0 : DOT_LEVEL_MAX;
+}
+
 export function dotShown(rnd: NetworkRenderer, i: number) {
   return drawnSelected(rnd, i) || rnd.keptStations.has(i) || rnd.hotStations.includes(i)
-    || dotPickable(rnd.stationStyle, rnd.net!.stations[i * 3 + 2]);
+    || dotPickable(rnd.stationStyle, dotLevelOf(rnd.net!, i, rnd.dotLevels));
 }
 
 /** The topmost station drawn at a point, with a small pointer tolerance; demand halos are not

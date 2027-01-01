@@ -1,7 +1,7 @@
 // The reference is the drawn double. Run the shader's own side calculation alongside the CPU's.
 import "./testLocation";
-import { ANNEX_GLSL, BOX_HW_GLSL, BOX_WIDTH_ZOOM, CENTRE_AT_GLSL, DOT_GLSL, ONE_BULGE_SHARE, PLATFORM_HALF_M, PLATFORM_POINTS, SPAN_MIN_EXTRA_PX, SPAN_RIM_M, ST_CABLE, ST_FLIP, ST_OPEN_NEG, ST_OPEN_POS, ST_ROOM, ST_TRAM, TRAM_BOX, boxHalfPxAtBoxZoom, boxKind, boxSidePx, centreAt, dotFades, dotRank, dotRing, fullReachM, offAlong, platformPoints, platformSpans, platformWayLine, shapeFromPoints, shapePoints, spanBox, spanFlags, stationAnnexes, stationRadii, stationRing, stationShape, type PlatformSpan, type StationStyle } from "./stationGeometry";
-import { STATION_VS } from "./rendererShaders";
+import { ANNEX_GLSL, BOX_HW_GLSL, BOX_WIDTH_ZOOM, CENTRE_AT_GLSL, DOT_FADE_GLSL, DOT_GLSL, DOT_KEPT, DOT_LEVEL_MAX, ONE_BULGE_SHARE, PLATFORM_HALF_M, PLATFORM_POINTS, SPAN_MIN_EXTRA_PX, SPAN_RIM_M, ST_CABLE, ST_FLIP, ST_OPEN_NEG, ST_OPEN_POS, ST_ROOM, ST_TRAM, TRAM_BOX, boxHalfPxAtBoxZoom, boxKind, boxSidePx, centreAt, dotCode, dotFade, dotFadeAt, dotRing, fullReachM, offAlong, platformPoints, platformSpans, platformWayLine, selOfCode, shapeFromPoints, shapePoints, spanBox, spanFlags, stationAnnexes, stationRadii, stationRing, stationShape, type PlatformSpan, type StationStyle } from "./stationGeometry";
+import { BRIDGE_VS, STATION_VS } from "./rendererShaders";
 import { anchorSpans, oneBox, stationSpans } from "./trackStrokes";
 import { interp } from "./gl";
 import { LINE_PX } from "./rendererParts";
@@ -38,7 +38,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 
 const boxLinePx = interp(BOX_WIDTH_ZOOM, LINE_PX), boxRingPx = stationRing(BOX_WIDTH_ZOOM);
 const fixed = boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx });
-const style = (zoom: number, halfPitchPx = 0): StationStyle => ({ boxes: true, halfPitchPx, radius: [4, 6], fades: dotFades(zoom, [4, 6], dotRing(zoom)), linePx: 6, ringPx: stationRing(zoom), boxLinePx, boxRingPx });
+const style = (zoom: number, halfPitchPx = 0): StationStyle => ({ boxes: true, halfPitchPx, radius: [4, 6], dot: dotFadeAt(zoom, 1), linePx: 6, ringPx: stationRing(zoom), boxLinePx, boxRingPx });
 
 // BOX_HW_GLSL's body read as JS, with the uniforms rendererDraw.ts sets (dpr 1, no shrink)
 const body = BOX_HW_GLSL.slice(BOX_HW_GLSL.indexOf("{", BOX_HW_GLSL.indexOf("float boxSidePx")) + 1, BOX_HW_GLSL.lastIndexOf("}"))
@@ -197,7 +197,7 @@ assert(Math.abs(boxSidePx(0, 1 / unitPerPxAt(14), 0, style(14), ST_TRAM, ST_OPEN
 }
 console.log(`station width: ${checked} box/zoom/latitude cases hold`);
 
-// stationTwins: DOT_GLSL, CENTRE_AT_GLSL and ANNEX_GLSL run as JS match stationGeometry.ts
+// stationTwins: DOT_GLSL, DOT_FADE_GLSL, CENTRE_AT_GLSL and ANNEX_GLSL run as JS match stationGeometry.ts
 {
   const glslBody = (src: string, sig: string) => {
     const start = src.indexOf("{", src.indexOf(sig)) + 1;
@@ -220,23 +220,29 @@ console.log(`station width: ${checked} box/zoom/latitude cases hold`);
   const mix = (a: number[], b: number[], f: number) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
   const distance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-  const glslRank = new Function("flags", glslBody(DOT_GLSL, "int dotRank"));
-  const fades = (z: number, scale: number) => dotFades(z, stationRadii(z, scale), dotRing(z));
-  for (const [scale, ...cutoffs] of [
-    [0.5, 13, 13, 10.1, 10.1],
-    [0.7, 11.5, 11.5, 9.2, 9.2],
-    [0.85, 10.4, 10.4, 9, 9],
-    [1, 9.9, 9.9, 9, 9],
-    [1.1, 9.7, 9.7, 9, 9],
-    [2, 9, 9, 9, 9],
-  ]) {
-    cutoffs.forEach((z, rank) => {
-      const below = z === 13 ? 12.8 : z - 0.1;
-      assert(fades(below, scale)[rank] === 0 && fades(z + 0.1, scale)[rank] > 0, `dot cutoff rank ${rank} scale ${scale}`);
-    });
+  const shows = (z: number, scale: number, code = 0) => dotFade(dotFadeAt(z, scale), code);
+  for (const [scale, z] of [[0.5, 10.1], [0.7, 9.2], [0.85, 9], [1, 9], [1.1, 9], [2, 9]]) {
+    assert(shows(z - 0.1, scale) === 0 && shows(z + 0.1, scale) > 0, `dot cutoff scale ${scale}`);
   }
-  assert(fades(13, 0.5).every((a) => a === 1), "all dots at zoom 13");
-  assert(fades(8, 0.5)[4] === 1, "kept stops at any zoom");
+  const last = dotCode(DOT_LEVEL_MAX, DOT_LEVEL_MAX);
+  assert(shows(12.7, 1, last) === 0 && shows(13, 1, last) === 1 && shows(13, 0.5, last) === 1, "all dots at zoom 13");
+  assert(shows(8, 0.5, DOT_KEPT) === 1 && shows(8, 2) === 0, "only kept stops below zoom 9");
+  assert(shows(10, 1, dotCode(16, 16)) === 0.5 && shows(9, 2, dotCode(16, 16)) === 0.5, "half way at the hide zoom, a zoom further out at double size");
+
+  // the codes as the buffers hold them, and both copies of the fade
+  const smooth = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x)), blend = (a: number, b: number, f: number) => a + (b - a) * f;
+  const glslCode = new Function("sel", glslBody(DOT_FADE_GLSL, "int codeOfSel")) as (sel: number) => number;
+  const glslCrowd = new Function("level", "u_dot", "clamp", glslBody(DOT_FADE_GLSL, "float crowdFade"));
+  const glslFade = new Function("code", "u_dot", "mix", "crowdFade", glslBody(DOT_FADE_GLSL, "float dotFade"));
+  for (const now of [0, 1, 16, DOT_LEVEL_MAX]) for (const was of [0, 1, 16, DOT_LEVEL_MAX]) {
+    const code = dotCode(now, was), sel = Math.fround(selOfCode(code));
+    assert(glslCode(sel) === code && sel > -0.5 && sel <= 0, `code ${code} comes back whole`);
+    for (const zoom of [8.9, 9, 9.06, 10, 10.03, 12.8, 12.9, 13]) for (const scale of [0.5, 1, 2]) for (const part of [0, 0.4, 1]) for (const c of [code, DOT_KEPT]) {
+      const u = dotFadeAt(zoom, scale, part), u_dot = { x: u[0], y: u[1], z: u[2], w: u[3] };
+      const gl = glslFade(c, u_dot, blend, (level: number) => glslCrowd(level, u_dot, smooth));
+      assert(Math.abs(gl - dotFade(u, c)) < 1e-9, `dot fade z${zoom} scale ${scale} code ${c}: ${dotFade(u, c)} != shader ${gl}`);
+    }
+  }
 
   const glslDot = new Function("flags", "radius", "line", "ring", "pixel", glslBody(DOT_GLSL, "float dotRadius")) as (
     flags: number, radius: { x: number; y: number }, line: number, ring: number, pixel: number,
@@ -258,7 +264,6 @@ console.log(`station width: ${checked} box/zoom/latitude cases hold`);
     for (const [transfer, tram] of [[false, false], [true, false], [false, true], [true, true]] as const) {
       const flags = (transfer ? 1 : 0) | (tram ? ST_TRAM : 0);
       const shape = stationShape(0, 0, straight, 6, (x, y) => [x, y], st, transfer, 0, boxKind(flags, 1));
-      assert(glslRank(flags) === dotRank(flags) && dotRank(flags) === (tram ? 0 : 2) + Number(transfer), "dot ranks agree");
       const gl = glslDot(flags, { x: st.radius[0], y: st.radius[1] }, st.linePx, st.ringPx, 1);
       assert(Math.abs(shape.dot - gl) < 1e-6, `dot z${zoom} transfer=${transfer} tram=${tram}: CPU ${shape.dot} != shader ${gl}`);
       twins++;
@@ -312,6 +317,7 @@ console.log(`station width: ${checked} box/zoom/latitude cases hold`);
   }
 
   assert(STATION_VS.includes(DOT_GLSL), "STATION_VS includes DOT_GLSL");
+  assert(STATION_VS.includes(DOT_FADE_GLSL) && BRIDGE_VS.includes(DOT_FADE_GLSL), "both programs include DOT_FADE_GLSL");
   assert(STATION_VS.includes(CENTRE_AT_GLSL), "STATION_VS includes CENTRE_AT_GLSL");
   assert(STATION_VS.includes(ANNEX_GLSL), "STATION_VS includes ANNEX_GLSL");
   twins += 3;

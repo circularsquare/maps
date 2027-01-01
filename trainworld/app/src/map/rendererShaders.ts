@@ -8,7 +8,7 @@ import { LEVEL_SHOWN_GLSL } from "./visibility";
 import { LEVEL_MAX } from "../game/types";
 import { TRAIN_EVAL_GLSL } from "./trainEval";
 import { TRAIN_ROW_GLSL } from "./terminalBays";
-import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, CORNER_GLSL, DOT_GLSL, ST_BLUEPRINT, ST_OFF, ST_DOUBLE, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
+import { ANNEX_GLSL, BOX_HW_GLSL, CENTRE_AT_GLSL, CORNER_GLSL, DOT_FADE_GLSL, DOT_GLSL, ST_BLUEPRINT, ST_OFF, ST_DOUBLE, ST_OPEN_NEG, ST_OPEN_POS, ONE_BULGE_K, ONE_BULGE_SHARE, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_NEG, ST_ROOM, ST_TERMINAL, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_RUN } from "./profiles";
 import { DIRECTION_GLSL } from "./directionColour";
 
@@ -168,7 +168,7 @@ uniform float u_pixel;
 in vec3 a_st;
 in vec2 a_axis;          // half the platform along its track at its middle, local units
 in vec4 a_shape;         // the platform's middle from the node (xy), half the turn along it (z, not read), half its true width (w), local units
-in float a_sel;          // 1 drawn selected, 0.25 kept, -1 not drawn (hidden, T-3420)
+in float a_sel;          // 1 drawn selected, 0.25 kept, -1 not drawn (hidden, T-3420), else the dot's levels (selOfCode)
 in vec4 a_crowd;         // riders waiting (T-219): how full the platform's + and - side is (0-1),
                          // and whether that side is full (zw)
 in vec2 a_dcrowd;        // zoomed out (T-228): the station's fullest platform side, 0-1, and 1 if
@@ -178,7 +178,6 @@ in float a_tracks;       // the middle of its tracks across from its box's middl
 uniform highp sampler2D u_stline; // RG32F, per station ${PLATFORM_POINTS} texels: its track's centre line from the node (T-254)
 out vec2 v_p;            // in the platform's frame at its middle, px
 flat out vec3 v_size;    // half length, half width; 1 a waiting room, 3 a terminal
-uniform float u_fades[5];
 flat out float v_fade;
 flat out float v_dot;    // the dot's radius, 0 for a platform
 flat out float v_alpha;
@@ -201,6 +200,7 @@ ${CENTRE_GLSL}
 ${BOX_HW_GLSL}
 ${CORNER_GLSL}
 ${DOT_GLSL}
+${DOT_FADE_GLSL}
 ${CENTRE_AT_GLSL}
 ${ANNEX_GLSL}
 void main() {
@@ -220,7 +220,7 @@ void main() {
   vec2 corner = vec2(float(gl_VertexID & 1) * 2.0 - 1.0, gl_VertexID < 2 ? -1.0 : 1.0);
   bool boxes = u_boxes > 0.5;
   bool sel = a_sel > 0.5;
-  v_fade = a_sel > 0.0 || v_hot > 0.5 ? 1.0 : u_fades[dotRank(flags)];
+  v_fade = a_sel > 0.0 || v_hot > 0.5 ? 1.0 : dotFade(codeOfSel(a_sel));
   bool noCrowd = !boxes || (flags & ${ST_BLUEPRINT}) != 0 || max(a_crowd.x, a_crowd.y) <= 0.0;
   bool noAnnex = u_room > 0 && (!boxes || (flags & ${ST_ROOM}) == 0);
   bool inBld = (flags & ${ST_BUILDING}) != 0;
@@ -348,11 +348,10 @@ uniform float u_bridge;  // the white's half width, local units
 uniform highp int u_pass;
 uniform highp int u_no_bp; // 1: links to a blueprint station are not drawn
 in vec4 a_ends;          // its two ends, local units
-in vec2 a_bflag;         // drawn selected (both stations are), blueprint bit + twice the lower dot rank
+in vec2 a_bflag;         // drawn selected (both stations are), blueprint bit + twice the dotCode of its less visible end
 in float a_idx;          // canonical bridge/connector index (for u_hot_st when culled/gathered)
 out vec2 v_p;
 flat out vec3 v_size;
-uniform float u_fades[5];
 flat out float v_fade;
 flat out float v_dot;
 flat out float v_alpha;
@@ -366,6 +365,7 @@ uniform highp int u_hot_st[${HOT_STATIONS}]; // the bridges between hovered stat
 uniform highp int u_hot_n;
 flat out float v_hot;
 ${CENTRE_VARS("out")}
+${DOT_FADE_GLSL}
 void main() {
   int bIdx = int(a_idx + 0.5);
   v_hot = 0.0;
@@ -380,7 +380,7 @@ void main() {
   int packedFlags = int(a_bflag.y + 0.5);
   bool bp = (packedFlags & 1) != 0;
   v_alpha = bp ? 0.6 : 1.0;
-  v_fade = v_hot > 0.5 ? 1.0 : u_fades[packedFlags >> 1];
+  v_fade = v_hot > 0.5 ? 1.0 : dotFade(packedFlags >> 1);
   if (v_fade == 0.0 || (u_pass == 1) != (a_bflag.x > 0.5) || (u_no_bp == 1 && bp)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec2 half_vp = u_viewport * 0.5;
   vec4 c0 = project(a_ends.xy), c1 = project(a_ends.zw);

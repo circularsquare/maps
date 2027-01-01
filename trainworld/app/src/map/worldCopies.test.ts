@@ -10,7 +10,7 @@ import { pointerLocal } from "./pick";
 import type { NetworkRenderer } from "./renderer";
 import { stationAt } from "./rendererSelect";
 import { StationIndex } from "./stationCull";
-import { dotFades } from "./stationGeometry";
+import { dotFadeAt } from "./stationGeometry";
 
 const W = 1200, H = 800;
 function same(got: unknown, want: unknown, what: string) {
@@ -31,11 +31,11 @@ const folded = (lng: number) => (lng > 180 ? lng - 360 : lng);
 
 /** The renderer as far as picking zoomed-out stations goes: each is a dot of 5 px. */
 function dots(stations: Float32Array): NetworkRenderer {
-  const net = { stations, stationCount: stations.length / 3 } as unknown as NetworkBuffers;
+  const net = { stations, stationCount: stations.length / 3, stationIds: [] } as unknown as NetworkBuffers;
   return {
     net, stationsOff: false, selectedStation: -1, selectedAlso: new Set(), stationHidden: () => false, stationIndex: new StationIndex(), reachOf: null,
-    keptStations: new Set(), hotStations: [],
-    stationStyle: { hidden: false, boxes: false, radius: [5, 5], fades: dotFades(13, [5, 5], 1), boxLinePx: 2, boxRingPx: 1, ringPx: 1 },
+    keptStations: new Set(), hotStations: [], dotLevels: new Uint8Array(0),
+    stationStyle: { hidden: false, boxes: false, radius: [5, 5], dot: dotFadeAt(13, 1), boxLinePx: 2, boxRingPx: 1, ringPx: 1 },
     drawnShapeOf: (i: number, project: (x: number, y: number) => [number, number]) => {
       const [x, y] = project(stations[i * 3], stations[i * 3 + 1]);
       return { x, y, ux: 1, uy: 0, nx: 0, ny: 1, halfLength: 0, halfWidth: 0, shift: 0, dot: 5 };

@@ -65,6 +65,8 @@ import { startShade } from "./map/shadeLayer";
 import { startZoneFocus } from "./map/zoneFocus";
 import { StationLabels } from "./map/stationLabels";
 import { stationIndexOf } from "./map/networkEval";
+import { startDotZooms } from "./map/dotZooms";
+import { DOT_LEVELS_MS } from "./map/stationGeometry";
 import { cityOverview } from "./map/intercityView";
 import { msaaHere, Overlay } from "./map/overlay";
 import { badgeAt, carryGrids, hoverOnly, pick } from "./map/pick";
@@ -467,6 +469,15 @@ startDiagramView(client, document.getElementById("map")!); // T-2160
 const views = startDemandViews(overlay, map, (msg) => client.post(msg));
 demandClick = views.click;
 demandHover = views.hover;
+startDotZooms((levels) => {
+  const now = performance.now();
+  renderer.setDotLevels(levels, now);
+  const fade = () => {
+    overlay.invalidate();
+    if (performance.now() < now + DOT_LEVELS_MS) requestAnimationFrame(fade);
+  };
+  fade();
+});
 let worldWas = world.peek();
 world.subscribe((w) => {
   if (worldWas && w) dropOldLoads(renderer, worldWas, w);

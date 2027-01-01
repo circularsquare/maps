@@ -486,7 +486,8 @@ export interface StationStyle {
   boxes: boolean;
   /** dot radius: ordinary, transfer */
   radius: [number, number];
-  fades: number[];
+  /** what a dot's hide level is held against (`dotFade`) */
+  dot: DotFade;
   /** a line's width (Height and Max speed show the track at it) */
   linePx: number;
   ringPx: number;
@@ -770,30 +771,63 @@ float boxSidePx(float truePx, float perLoc, float mPx, int flags, int side, bool
 }
 `;
 export const DOT_GLSL = `
-int dotRank(int flags) {
-  return ((flags & ${ST_TRAM}) != 0 ? 0 : 2) + ((flags & ${ST_SHARED}) != 0 ? 1 : 0);
-}
 float dotRadius(int flags, vec2 radius, float line, float ring, float pixel) {
   float r = ((flags & ${ST_SHARED}) != 0 ? radius.y : radius.x) * ((flags & ${ST_TRAM}) != 0 ? ${TRAM_DOT.toFixed(2)} : 1.0);
   return max(r, ${(0.5 * PLAIN_COVER).toFixed(2)} * line + ring + pixel);
 }
 `;
-export function dotRank(flags: number) {
-  return (flags & ST_TRAM ? 0 : 2) + (flags & ST_SHARED ? 1 : 0);
+
+/** A dot's hide level says how far out it stays before its neighbors crowd it (dotCrowding.ts): 0 always, else to zoom
+ * `STATIONS_ZOOM` + level / `DOT_LEVELS_PER_ZOOM`. */
+export const DOT_LEVELS_PER_ZOOM = 16;
+/** The highest level, zoom 12.8: from there in every dot fades in. */
+export const DOT_LEVEL_MAX = 61;
+/** How long dots take to fade from their old levels to new ones, ms. */
+export const DOT_LEVELS_MS = 250;
+/** zoom over which a dot fades, half way at its hide zoom */
+const DOT_FADE_ZOOM = 0.15;
+/** A dot's level now and the one it fades from, as one number (`a_sel`, `a_bflag`). */
+export const dotCode = (now: number, was: number) => now + 64 * was;
+/** `dotCode` of a dot that always shows */
+export const DOT_KEPT = 4096;
+/** `a_sel` of a dot that follows its levels: 0 to -0.4, clear of the flags for hidden (-1), kept (0.25) and selected (1). */
+const SEL_PER_CODE = 10000;
+export const selOfCode = (code: number) => -code / SEL_PER_CODE;
+
+/** The same for every dot (`u_dot`): the fade by size, the zoom the levels are held against, the fade to all dots from 12.8
+ * to 13, and how far from the old levels to the new ones. */
+export type DotFade = readonly [size: number, zoom: number, all: number, mix: number];
+export function dotFadeAt(zoom: number, scale: number, mix = 1): DotFade {
+  if (zoom < STATIONS_ZOOM) return [0, zoom, 0, mix];
+  // one test radius for all dots, a train station's with several lines, before it is widened to cover its lines: a line's
+  // dots go together, and the slider counts at every zoom
+  const size = (stationRadii(zoom, scale)[1] - dotRing(zoom) - 1) / 0.15;
+  return [Math.max(0, Math.min(1, size)), zoom + Math.log2(scale), interp(zoom, [[12.8, 0], [13, 1]]), mix];
+}
+export const DOT_FADE_GLSL = `
+uniform vec4 u_dot;
+float crowdFade(float level) {
+  return level < 0.5 ? 1.0 : clamp((u_dot.y - ${STATIONS_ZOOM.toFixed(1)} - level / ${DOT_LEVELS_PER_ZOOM.toFixed(1)}) / ${DOT_FADE_ZOOM.toFixed(2)} + 0.5, 0.0, 1.0);
+}
+float dotFade(int code) {
+  float crowd = mix(crowdFade(float(code >> 6)), crowdFade(float(code & 63)), u_dot.w);
+  return code == ${DOT_KEPT} ? 1.0 : max(u_dot.z, min(u_dot.x, crowd));
+}
+int codeOfSel(float sel) {
+  return int(-sel * ${SEL_PER_CODE.toFixed(1)} + 0.5);
+}
+`;
+/** How much of a dot shows: the twin of `DOT_FADE_GLSL`. */
+export function dotFade([size, zoom, all, mix]: DotFade, code: number): number {
+  if (code === DOT_KEPT) return 1;
+  const crowd = (level: number) => (level ? Math.max(0, Math.min(1, (zoom - STATIONS_ZOOM - level / DOT_LEVELS_PER_ZOOM) / DOT_FADE_ZOOM + 0.5)) : 1);
+  const was = crowd(code >> 6), now = crowd(code & 63);
+  return Math.max(all, Math.min(size, was + (now - was) * mix));
 }
 
-export function dotFades(zoom: number, [single, shared]: StationStyle["radius"], ringPx: number) {
-  // Test the unexpanded radius so the minimum drawn size doesn't override the slider.
-  const minimum = interp(zoom, [[12.8, 0], [13, 1]]);
-  const fade = (r: number) => zoom < STATIONS_ZOOM ? 0 : Math.min(1, Math.max(minimum, (r - ringPx - 1) / 0.15));
-  // One value per kind, so a whole line's dots go together. Trams take their smallest dot, which hides a
-  // dense network's unreadable ones; trains their largest, which keeps them from STATIONS_ZOOM at size 1.
-  const tram = fade(single * TRAM_DOT), rail = fade(shared);
-  return [tram, tram, rail, rail, 1];
-}
-
-export function dotPickable(style: StationStyle, flags: number) {
-  return style.fades[dotRank(flags)] >= 0.5;
+/** Whether a dot of this level can be clicked: by where it is going, whatever fade is under way. */
+export function dotPickable({ dot: [size, zoom, all] }: StationStyle, level: number) {
+  return dotFade([size, zoom, all, 1], level) >= 0.5;
 }
 
 /** The annex joined to a box (T-1416): the waiting room. */

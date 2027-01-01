@@ -3,7 +3,7 @@ import { placeScale } from "./linePlace";
 
 import { rgbf } from "../game/palette";
 import { trace, tracing } from "../game/freezeTrace";
-import { ANNEX_ROOM, ST_ROOM, ST_BLUEPRINT, ST_OFF, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotFades, dotRank, dotRing, spanningPairs, PLATFORM_HALF_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
+import { ANNEX_ROOM, ST_ROOM, ST_BLUEPRINT, ST_OFF, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotCode, dotFadeAt, dotRing, DOT_KEPT, DOT_LEVELS_MS, selOfCode, spanningPairs, PLATFORM_HALF_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
 import { SHADES, shadeColours } from "../game/shades";
 import { world } from "../game/world";
 import { MOVING_PLACE_MS } from "./moving";
@@ -27,7 +27,7 @@ import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, TRAIN_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, MUTE, smoothstep, laneState, laneOffPx, laneModes, viewStrokeSetup, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX, type PickedStrokes } from "./rendererParts";
 import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt } from "./rendererStrokes";
-import { drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, onlySelected, selectedDrawn, syncExtraSel } from "./rendererSelect";
+import { dotLevelOf, drawnSelected, flushCrowdBuf, flushStationSelBuf, hotPairs, onlySelected, selectedDrawn, syncExtraSel } from "./rendererSelect";
 import { applyHidden, sampleLevels } from "./rendererHidden";
 import { flushLagBuf, freshFill, putLevels, releaseStaged } from "./rendererTrains";
 
@@ -80,7 +80,7 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   const wl = wLine / dpr;
   const lanes = laneState(zoom);
   const radius = stationRadii(zoom, opt.dotScale ?? 1);
-  rnd.stationStyle = { boxes, halfPitchPx: 0.5 * lanes.gap, radius, fades: dotFades(zoom, radius, ring), linePx: wl, ringPx: ring, boxLinePx, boxRingPx, hidden };
+  rnd.stationStyle = { boxes, halfPitchPx: 0.5 * lanes.gap, radius, dot: dotFadeAt(zoom, opt.dotScale ?? 1, Math.min(1, (performance.now() - rnd.dotLevelsAt) / DOT_LEVELS_MS)), linePx: wl, ringPx: ring, boxLinePx, boxRingPx, hidden };
   const project = projector(rnd, cam, a, vp[0] / dpr, vp[1] / dpr);
   // T-3481: on-screen sizes are measured at the view's middle (local units), never at a station,
   // which can be in another city behind the globe (NaN) or where the globe's blend squeezes it
@@ -604,7 +604,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     setCamera(gl, su, lc);
     gl.uniform2f(su.u_viewport, vp[0], vp[1]);
     gl.uniform2f(su.u_radius, r, rx);
-    gl.uniform1fv(su.u_fades, rnd.stationStyle.fades);
+    gl.uniform4fv(su.u_dot, rnd.stationStyle.dot);
     gl.uniform1f(su.u_ring, ring * dpr);
     gl.uniform3fv(su.u_ink, rnd.ink);
     gl.uniform3fv(su.u_bad, BAD_RGB);
@@ -741,7 +741,8 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.useProgram(rnd.stationProg);
     const rawStations = rnd.standCount || rnd.movePlanStCount || rnd.planCount ? [
       [rnd.standCount, rnd.standVao, rnd.standLineTex],
-      [rnd.movePlanStCount, rnd.movePlanStVao, rnd.movePlanStLineTex],
+      // (always shown where stations are, so what is being moved can be seen and clicked)
+      [hidden ? 0 : rnd.movePlanStCount, rnd.movePlanStVao, rnd.movePlanStLineTex],
       [rnd.planCount, rnd.planVao, rnd.planLineTex],
     ] as const : null;
     const visibleWedges = (pass: number, draw: (k: number, blueprint: boolean, off: boolean) => void) => {
@@ -1229,7 +1230,7 @@ export function useBridges(rnd: NetworkRenderer, lc: LocalCamera, vp: readonly [
   gl.uniform2f(bu.u_viewport, vp[0], vp[1]);
   gl.uniform1f(bu.u_ring, ring);
   gl.uniform1f(bu.u_bridge, half);
-  gl.uniform1fv(bu.u_fades, rnd.stationStyle.fades);
+  gl.uniform4fv(bu.u_dot, rnd.stationStyle.dot);
   gl.uniform3fv(bu.u_ink, rnd.ink);
   gl.uniform3fv(bu.u_bad, BAD_RGB);
   gl.uniform3fv(bu.u_crowd_rgb, CROWD_RGB);
@@ -1371,7 +1372,7 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
   if (key === rnd.selDrawnKey) return;
   rnd.selDrawnKey = key;
   const flags = rnd.stationSelFlags.length >= n.stationCount ? rnd.stationSelFlags : (rnd.stationSelFlags = new Float32Array(Math.max(1, n.stationCount)));
-  for (let i = 0; i < n.stationCount; i++) flags[i] = rnd.stationHidden(i) ? -1 : drawnSelected(rnd, i) ? 1 : rnd.keptStations.has(i) ? 0.25 : 0;
+  for (let i = 0; i < n.stationCount; i++) flags[i] = rnd.stationHidden(i) ? -1 : drawnSelected(rnd, i) ? 1 : rnd.keptStations.has(i) ? 0.25 : selOfCode(dotCode(dotLevelOf(n, i, rnd.dotLevels), dotLevelOf(n, i, rnd.dotLevelsWas)));
   // a bridge or connector is selected with both its stations, and faded when either is a blueprint
   const fillPairFlags = (idx: ArrayLike<number>, dst: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> => {
     const need = Math.max(2, idx.length);
@@ -1380,8 +1381,9 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
       const i = idx[k * 2], j = idx[k * 2 + 1];
       b[k * 2] = drawnSelected(rnd, i) && drawnSelected(rnd, j) ? 1 : 0;
       const a = n.stations[i * 3 + 2], z = n.stations[j * 3 + 2];
-      const rank = Math.min(flags[i] > 0 ? 4 : dotRank(a), flags[j] > 0 ? 4 : dotRank(z));
-      b[k * 2 + 1] = 2 * rank + ((a | z) & ST_BLUEPRINT ? 1 : 0);
+      const level = (levels: Uint8Array | null) => Math.max(flags[i] > 0 ? 0 : dotLevelOf(n, i, levels), flags[j] > 0 ? 0 : dotLevelOf(n, j, levels));
+      const code = flags[i] > 0 && flags[j] > 0 ? DOT_KEPT : dotCode(level(rnd.dotLevels), level(rnd.dotLevelsWas));
+      b[k * 2 + 1] = 2 * code + ((a | z) & ST_BLUEPRINT ? 1 : 0);
     }
     return b;
   };
