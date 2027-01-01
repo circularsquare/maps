@@ -294,6 +294,16 @@ platform walk. The destination itself cannot be reached by this shortcut. Use th
 cost, time, fare distance and display. Fold starting riders into the boarding station before
 loading, keeping the original entry. This step is unavailable during changes.
 
+## A way back
+
+`way_back.rs` puts stations in one group exactly when riders can get from each to the other at some time of the day.
+The groups are the strongly connected components of one graph for the whole day, on the merged stations, route nodes
+and walks the search uses (`kernel/layout.rs`). Riders board only in a period when the line has trains and the
+share within their tolerance is over 0, and ride at least to the next stop. They get off where the stop allows it in a
+period with trains. They can walk once before boarding and once after a ride, and a walk alone is never a ride. Trains that
+carry on take their riders along. The largest group of each connected part is 0, the others 1 and up, and the
+list is empty where every station is 0. Trip figures don't read the groups yet.
+
 ## Destination tables
 
 Search only towards possible ends, including rides home and the required ports. `with_skims`

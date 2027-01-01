@@ -3374,3 +3374,114 @@ fn trip_limit_agrees_in_choice_income_and_routes() {
     let l = assign(&g, &skims(&g, &p), &[1.; 16]);
     assert!(l.rn_fare_x.iter().all(|x| x.is_finite()));
 }
+
+/// T-8687: two stations share a way-back group exactly when a rider following trains stop by stop gets from each to
+/// the other (`way_back::groups`).
+/// docs/demand-runtime.md "A way back"
+#[test]
+fn way_back_groups_are_what_a_plain_search_finds() {
+    use crate::shared::{SPAN_NO_ALIGHT, SPAN_NO_BOARD, SPAN_PASS};
+    const Q: usize = network::PERIODS;
+    let p = Params { xfer_walk_m: 300.0, ..common_test_params() };
+    let mut rng = synth::Rng(8687);
+    let (mut same, mut apart) = (0, 0);
+    for round in 0..400 {
+        let mut pick = |n: usize| (rng.u64() % n as u64) as usize;
+        let s = 7;
+        let mut net = common_test_net(&[], &[], &[]);
+        (net.st_x, net.st_y) = (0..s).map(|_| (pick(900) as f32, pick(900) as f32)).unzip();
+        let lines = 1 + pick(4);
+        for _ in 0..lines {
+            let mut at = pick(s);
+            for _ in 0..2 + pick(3) {
+                net.line_stops.push(at as u32);
+                net.back_stops.push(if pick(6) == 0 { pick(s) } else { at } as u32);
+                net.hop_min.push(2.0);
+                at = (at + 1 + pick(s - 1)) % s;
+            }
+            net.line_off.push(net.line_stops.len() as u32);
+            net.line_name.push(String::new());
+            net.line_headway_min.push(std::array::from_fn(|_| if pick(2) == 0 { 10.0 } else { f32::INFINITY }));
+            net.line_on.push([NONE; 2]);
+        }
+        if pick(3) == 0 {
+            net.line_on[pick(lines)][pick(2)] = pick(2 * lines) as u32;
+        }
+        let nr = 2 * net.line_stops.len();
+        // one mark a stop all day, its share changing by period
+        let marks: Vec<usize> = (0..nr).map(|_| pick(6)).collect();
+        net.span = (0..Q * nr).map(|i| match marks[i % nr] {
+            0 => SPAN_PASS,
+            1 => SPAN_NO_BOARD,
+            2 => SPAN_NO_ALIGHT + pick(2) as f32,
+            _ => pick(2) as f32,
+        }).collect();
+        net.st_apart = (0..s as u32).flat_map(|a| (a + 1..s as u32).map(move |b| [a, b])).filter(|_| pick(5) == 0).collect();
+
+        let walks = |a: usize, b: usize| {
+            let key = [a.min(b) as u32, a.max(b) as u32];
+            a == b || ((net.st_x[a] - net.st_x[b]).hypot(net.st_y[a] - net.st_y[b]) <= 300.0 && !net.st_apart.contains(&key))
+        };
+        // (line, run, stop along the run)
+        let place = |l: usize, dir: usize, i: usize| {
+            let (a, b) = (net.line_off[l] as usize, net.line_off[l + 1] as usize);
+            let st = if dir == 0 { net.line_stops[a + i] } else { net.back_stops[b - 1 - i] };
+            (st as usize, 2 * a + dir * (b - a) + i, b - a)
+        };
+        let allowed = |l: usize, r: usize, what: fn((f32, bool, bool)) -> bool| {
+            (0..Q).any(|q| net.line_headway_min[l][q].is_finite() && what(network::stop_span(net.span[q * nr + r])))
+        };
+        let reach = |from: usize| {
+            let (mut got, mut todo, mut rode) = (vec![false; s], vec![from], vec![false; nr]);
+            while let Some(x) = todo.pop() {
+                for l in 0..lines {
+                    for dir in 0..2 {
+                        for i in 0..place(l, dir, 0).2 - 1 {
+                            let (st, r, _) = place(l, dir, i);
+                            if !walks(x, st) || !allowed(l, r, |(phi, b, _)| b && phi > 0.0) {
+                                continue;
+                            }
+                            let (mut l, mut dir, mut i) = (l, dir, i + 1);
+                            loop {
+                                let (st, r, n) = place(l, dir, i);
+                                if std::mem::replace(&mut rode[r], true) {
+                                    break;
+                                }
+                                if allowed(l, r, |(_, _, a)| a) {
+                                    for y in (0..s).filter(|&y| walks(st, y)) {
+                                        if !std::mem::replace(&mut got[y], true) {
+                                            todo.push(y);
+                                        }
+                                    }
+                                }
+                                i += 1;
+                                if i == n {
+                                    let on = net.line_on[l][dir];
+                                    if on == NONE {
+                                        break;
+                                    }
+                                    (l, dir, i) = ((on / 2) as usize, (on % 2) as usize, 0);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            got
+        };
+        let reached: Vec<Vec<bool>> = (0..s).map(reach).collect();
+        let groups = crate::demand::way_back::groups(&net, &p);
+        let of = |a: usize| groups.get(a).copied().unwrap_or(0);
+        for a in 0..s {
+            for b in (0..s).filter(|&b| b != a && reached[a][b]) {
+                assert_eq!(of(a) == of(b), reached[b][a], "round {round}, {a} to {b}: {groups:?}");
+                if reached[b][a] { same += 1 } else { apart += 1 }
+            }
+            // stations no ride joins may both be 0, never the same other group
+            for b in (0..s).filter(|&b| b != a && !reached[a][b] && of(a) != 0) {
+                assert_ne!(of(a), of(b), "round {round}, {a} and {b}: {groups:?}");
+            }
+        }
+    }
+    assert!(same > 300 && apart > 300, "{same} {apart}");
+}

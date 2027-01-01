@@ -65,6 +65,8 @@ mod travel_time;
 mod t720;
 /// T-173: the everyday warm-up a demand worker runs at startup.
 pub mod warm;
+/// T-8687: the stations riders can ride between both ways.
+pub mod way_back;
 
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;

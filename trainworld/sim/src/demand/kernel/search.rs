@@ -288,63 +288,43 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
 
 pub(crate) fn service_graph(net: &Network, p: &Params, stops: bool, fold: Option<&crate::demand::busmerge::Fold>) -> Graph {
     let s = net.n_stations();
-    let mut rn_station = vec![];
-    let mut rn_line = vec![];
-    let mut rn_ride = vec![];
-    let mut rn_next = vec![];
-    let (mut rn_dx, mut rn_dy) = (vec![], vec![]);
-    let mut st_spread = vec![false; s];
     let st_wait: Vec<f32> = (0..s).map(|v| wait_factor(net, v)).collect();
     let st_bld = in_buildings(net);
-    let platforms = net.stop_x.len() == net.line_stops.len() && net.stop_y.len() == net.line_stops.len();
-    // route nodes where a train carries on into another run's first stop (T-6632): nobody boards
-    // there, since the target's first route node has the same trains
-    let mut rn_on: Vec<bool> = vec![];
-    // T-3888: each route node's stop (an index into `line_stops`), for its stairs
-    let mut rn_stop: Vec<u32> = vec![];
-    for l in 0..net.n_lines() {
-        let (a, b) = (net.line_off[l] as usize, net.line_off[l + 1] as usize);
-        let on = net.line_on.get(l).copied().unwrap_or([NONE; 2]);
-        for dir in 0..2 {
-            let base = s + rn_station.len();
-            let len = b - a;
-            let to = on[dir];
-            let next_on = if to == NONE { NONE } else {
-                let (tl, td) = ((to >> 1) as usize, (to & 1) as usize);
-                (s + 2 * net.line_off[tl] as usize + td * (net.line_off[tl + 1] - net.line_off[tl]) as usize) as u32
-            };
-            for i in 0..len {
-                let k = if dir == 0 { a + i } else { b - 1 - i };
-                // T-3348: the reverse run may stop at a platform beside the listed stop, its own
-                // station's (so at that station's position)
-                let st = if dir == 0 { net.line_stops[k] } else { net.back_stop(k) } as usize;
-                let listed = st as u32 == net.line_stops[k];
-                rn_station.push(st as u32);
-                rn_line.push(l as u32);
-                let (dx, dy) = if platforms && listed { net.plane.step(net.station(st), (net.stop_x[k], net.stop_y[k])) } else { (0.0, 0.0) };
-                // under a metre is the merge's rounding, not a walk
-                let (dx, dy) = if dx.hypot(dy) < 1.0 { (0.0, 0.0) } else { (dx, dy) };
-                st_spread[st] |= dx != 0.0 || dy != 0.0;
-                rn_dx.push(dx);
-                rn_dy.push(dy);
-                let ride = if i + 1 < len {
-                    if dir == 0 { net.hop_min[k] } else if net.hop_back.is_empty() { net.hop_min[k - 1] } else { net.hop_back[k] }
-                } else if next_on != NONE {
-                    if dir == 0 || net.hop_back.is_empty() { net.hop_min[b - 1] } else { net.hop_back[a] }
-                } else { 0.0 };
-                rn_ride.push(ride);
-                rn_next.push(if i + 1 < len { (base + i + 1) as u32 } else { next_on });
-                rn_on.push(next_on != NONE && i + 1 == len);
-                rn_stop.push(k as u32);
-            }
-        }
-    }
-    let n = s + rn_station.len();
+    let RouteStops { station: rn_station, line: rn_line, next, on: rn_on, stop: rn_stop } = route_stops(net);
     let nr = rn_line.len();
+    let n = s + nr;
+    let rn_next: Vec<u32> = next.into_iter().map(|x| if x == NONE { NONE } else { s as u32 + x }).collect();
+    let mut rn_ride = Vec::with_capacity(nr);
+    let (mut rn_dx, mut rn_dy) = (Vec::with_capacity(nr), Vec::with_capacity(nr));
+    let mut st_spread = vec![false; s];
+    let platforms = net.stop_x.len() == net.line_stops.len() && net.stop_y.len() == net.line_stops.len();
+    for r in 0..nr {
+        let (st, l, k) = (rn_station[r] as usize, rn_line[r] as usize, rn_stop[r] as usize);
+        let listed = st as u32 == net.line_stops[k];
+        let (dx, dy) = if platforms && listed { net.plane.step(net.station(st), (net.stop_x[k], net.stop_y[k])) } else { (0.0, 0.0) };
+        // under a metre is the merge's rounding, not a walk
+        let (dx, dy) = if dx.hypot(dy) < 1.0 { (0.0, 0.0) } else { (dx, dy) };
+        st_spread[st] |= dx != 0.0 || dy != 0.0;
+        rn_dx.push(dx);
+        rn_dy.push(dy);
+        let back = r >= (net.line_off[l] + net.line_off[l + 1]) as usize;
+        rn_ride.push(if rn_next[r] == NONE {
+            0.0
+        } else if !back {
+            net.hop_min[k]
+        } else if !net.hop_back.is_empty() {
+            net.hop_back[k]
+        } else if rn_on[r] {
+            // the stand, kept at the line's last stop
+            net.hop_min[net.line_off[l + 1] as usize - 1]
+        } else {
+            net.hop_min[k - 1]
+        });
+    }
     // the share, whether riders board, whether they get off (`network::stop_span`): T-3332, a stop
     // its trains pass on the other track, nobody boarding, alighting or changing there; T-4013, a
     // stop the player keeps to boarding only or getting off only
-    let at = |r: usize| super::super::network::stop_span(if net.span.len() == super::super::network::PERIODS * nr { net.span[p.period * nr + r] } else { 1.0 });
+    let at = |r: usize| net.stop_use(p.period, r);
     let phi = |r: usize| at(r).0;
     let boards = |r: usize| at(r).1;
     let alights = |r: usize| at(r).2;
@@ -396,42 +376,8 @@ pub(crate) fn service_graph(net: &Network, p: &Params, stops: bool, fold: Option
     // walking transfers: from each route node (having ridden) to the stations nearby, and to every
     // other station of its complex however far (T-161), from its platform to the other station's
     // position
-    // T-4079: a bus stop's walks reach less far
-    let cut2 = |a: usize, b: usize| net.walk_reach_m(a, b, p.xfer_walk_m).powi(2);
-    let bw = net.bus_walks.as_deref();
-    let merged = |a: usize| bw.is_some_and(|w| w.merged(a));
+    let near = station_walks(net, p);
     let d2 = |a, b| net.walk_d2(a, b, (0., 0.));
-    let mut near: Vec<Vec<u32>> = vec![vec![]; s];
-    // T-4048: two stations the player separated are no walk apart
-    let apart = |a: usize, b: u32| !net.st_apart.is_empty() && net.st_apart.binary_search(&[(a as u32).min(b), (a as u32).max(b)]).is_ok();
-    if p.xfer_walk_m > 0.0 && s > 1 {
-        let grid = StationGrid::new(net, p.xfer_walk_m, p.xfer_walk_m);
-        for a in 0..s {
-            grid.near(net.plane, net.st_x[a], net.st_y[a], |b| {
-                if b as usize != a && !merged(a) && !merged(b as usize) && d2(a, b as usize) <= cut2(a, b as usize) && !apart(a, b) {
-                    near[a].push(b);
-                }
-            });
-        }
-        for (a, b) in bw.into_iter().flat_map(|w| w.pairs()) {
-            if d2(a as usize, b as usize) <= cut2(a as usize, b as usize) && !apart(a as usize, b) {
-                near[a as usize].push(b);
-            }
-        }
-    }
-    if net.st_group.len() == s {
-        for members in complex_members(&net.st_group) {
-            for &a in &members {
-                for &b in &members {
-                    // any two of a complex walk once: the walk limit's edge where it gave one, else this one (T-4048:
-                    // a separated pair that a passage, a building or a third station joins again has none from it)
-                    if a != b && !near[a as usize].contains(&b) {
-                        near[a as usize].push(b);
-                    }
-                }
-            }
-        }
-    }
     // a passage (T-1281) walks the straight line, on moving walkways
     let passage = |a: u32, b: u32| !net.st_passage.is_empty() && net.st_passage.binary_search(&[a.min(b), a.max(b)]).is_ok();
     let walk_min = |a: u32, b: u32, d: f32| if passage(a, b) { d / crate::shared::PASSAGE_MPS / 60.0 } else { p.xfer_min(d) + net.connection_min(a as usize, b as usize) };
@@ -469,7 +415,7 @@ pub(crate) fn service_graph(net: &Network, p: &Params, stops: bool, fold: Option
     // a share that rounds to 0 is no service at that stop (T-842)
     let rn_tph: Vec<f32> = rn_line.iter().enumerate().map(|(r, &l)| {
         let h = headway(l as usize);
-        if h > 0.0 && h.is_finite() && phi(r) > 0.0 && boards(r) { 60.0 / h } else { 0.0 }
+        if net.runs(l as usize, p.period) && phi(r) > 0.0 && boards(r) { 60.0 / h } else { 0.0 }
     }).collect();
     let rn_even = even_classes(net, s, &rn_station, &rn_line, &rn_next, &rn_ride, &rn_dx, &rn_dy, &rn_on, &rn_tph);
     // T-4514: each class's factor on its evenly spaced wait this period, where any is past 1
@@ -547,17 +493,6 @@ pub(crate) fn service_graph(net: &Network, p: &Params, stops: bool, fold: Option
         base_min: 0.0,
         xfer_fare: p.xfer_fare,
     }
-}
-
-/// The stations of each complex with more than one (`Network::st_group`), in station order.
-pub fn complex_members(group: &[u32]) -> Vec<Vec<u32>> {
-    let mut by: HashMap<u32, Vec<u32>> = HashMap::new();
-    for (st, &g) in group.iter().enumerate() {
-        by.entry(g).or_default().push(st as u32);
-    }
-    let mut out: Vec<Vec<u32>> = by.into_values().filter(|m| m.len() > 1).collect();
-    out.sort_unstable_by_key(|m| m[0]);
-    out
 }
 
 /// Ride edges cost real minutes times a crowding factor per segment (indexed by route node).

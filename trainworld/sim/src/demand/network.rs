@@ -226,6 +226,19 @@ impl Network {
     pub fn line_tph(&self, l: usize, period: usize) -> f32 {
         60.0 / self.line_headway_min[l][period]
     }
+    /// Whether line `l` has trains in `period`.
+    #[inline]
+    pub fn runs(&self, l: usize, period: usize) -> bool {
+        let h = self.line_headway_min[l][period];
+        h > 0.0 && h.is_finite()
+    }
+    /// What riders can do at route node `r` in `period` (`stop_span`): the share with a train due within their
+    /// tolerance, whether they board, whether they get off.
+    #[inline]
+    pub fn stop_use(&self, period: usize, r: usize) -> (f32, bool, bool) {
+        let nr = 2 * self.line_stops.len();
+        stop_span(if self.span.len() == PERIODS * nr { self.span[period * nr + r] } else { 1.0 })
+    }
     /// Whether station `s` is a bus stop only (T-1464).
     #[inline]
     pub fn bus_only(&self, s: usize) -> bool {

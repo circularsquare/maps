@@ -130,6 +130,7 @@ Built into the demand WASM module. The native tools also use this code.
 - `joint_balance.rs`: Furness + Anderson balancing with per-pack pull cap (`joint_solve`, native only)
 - `joint_solve.rs`: joint commute gravity solve run by `sim/src/bin/joint_gravity.rs` (native only)
 - Start at `kernel.rs` for parameters and `kernel/` for gravity, access, subzones and search. `kernel/places.rs` sizes the station tables.
+  `kernel/layout.rs` lists the route nodes and the walks between stations.
   `kernel/mode.rs` handles commute mode choice, `kernel/choice.rs` one pair for outings and the trip explorer. `kernel/assign.rs` assigns riders.
 - `islands.rs`: attractions on islands with no homes or jobs
 - `lanes.rs`: f32 SIMD lanes (wasm SIMD / SSE2)
@@ -141,6 +142,7 @@ Built into the demand WASM module. The native tools also use this code.
 - `routes.rs`: routed walks over water and OSM drives
 - `trip.rs`: local trip explorer query
 - `warm.rs` warms up everyday trips in one worker before the real packs open.
+- `way_back.rs`: which stations riders can ride between both ways at some time of the day
 
 ### src/bin/
 

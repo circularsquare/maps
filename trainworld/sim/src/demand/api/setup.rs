@@ -6,6 +6,12 @@ use crate::demand::routes::{Routes, WalkGrid};
 impl Service {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn from_snapshot(p: &Params, st_xy: &[f32], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], net_in: &NetIn) -> Result<Self, String> {
+        Self::on_plane(Default::default(), p, st_xy, line_n, stops, times, tph, cars, net_in)
+    }
+
+    /// `from_snapshot` with the stations in `plane`'s metres.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn on_plane(plane: crate::demand::network::Plane, p: &Params, st_xy: &[f32], line_n: &[u32], stops: &[u32], times: &[f32], tph: &[f32], cars: &[f32], net_in: &NetIn) -> Result<Self, String> {
         let ns = st_xy.len() / 2;
         let nl = line_n.len();
         let mut line_off = vec![0u32];
@@ -21,7 +27,7 @@ impl Service {
             return Err("a stop names a station that is not in the list".into());
         }
         let bus_pts: Vec<f32> = net_in.bus_pts.iter().map(|&v| v as f32).collect();
-        Service::build(Default::default(), st_xy, line_off, stops, times, tph, cars, net_in, &bus_pts, (p.station_merge_m, p.bus_merge_m))
+        Service::build(plane, st_xy, line_off, stops, times, tph, cars, net_in, &bus_pts, (p.station_merge_m, p.bus_merge_m))
     }
 }
 
