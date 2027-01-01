@@ -54,6 +54,12 @@ The T-3074 and T-3658 "leave the row out" branch in `tag()`, and `noPairs` (inte
 - One game run with the field in the tree's registry (not committed): hover London on the new-game map (screenshot); on the typical save, one unopened city shows the same figure in hover and panel, and an opened city's figures equal master's in the same run.
 - Docs: docs/zones.md "Zoomed far out", docs/architecture.md (the registry's fields), docs/world-run.md. Changelog: "Hovering a city on the world map shows its trips to other cities before you build there."
 
+## From world data's session (January 1; the data part is theirs to run)
+- Hold shared_lock "registry" round the whole read, tool run and write (read_json, write_atomic), as light_pass's trips step does. Run it as its own process from world_run.py, like @corridors: a failure is a problem line and doesn't stop the freeze.
+- If @corridors failed, don't run it, and say so in the report. Old numbers stay; a new zone has none and the app treats it as today.
+- light_pass.py has no corridors step today, so that one is new there too. It needs the demand WASM: wait for a rebuild under way, as drives() does (wait_app).
+- The code may land before 0.6's release branch. `zones.py --inter` and the freeze run after it, with the new attractions list.
+
 ## Production files
 trainworld/tools/inter_trips.mjs (new)
 trainworld/pipeline/zones.py
