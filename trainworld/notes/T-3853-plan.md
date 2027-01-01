@@ -16,6 +16,9 @@ An Electron app (a small program with its own copy of Chrome inside) that opens 
 its files at one address inside the app. The app answers from the computer when it has the file, and from the web when it doesn't. So
 with internet the whole world plays as on the web, and without it the downloaded places play.
 
+**Online is the default (Anita, 01-01):** "we definitely want an online (no download) mode that is the default". The app opens and plays with nothing downloaded, and nothing asks the player to choose places at the first start.
+Downloading places is optional. Each file is taken from disk when it is there, else from the web, file by file, so there is no mode to switch.
+
 Why it fits: the page already looks for city data beside itself unless a line in the page says otherwise ([dataBase.ts](../app/src/game/dataBase.ts))
 [read]. The app needs no second way of loading.
 
@@ -157,9 +160,10 @@ a release and is kept.
 
 ## 7. What the player sees
 
-1. **Start**: the same start menu, with one more button, **Places**. With internet nothing else differs, and nobody has to download anything.
+1. **Start**: the same start menu, with one more button, **Places**. With internet nothing else differs, nobody has to download anything, and the game never
+   asks them to. Places already downloaded are used without being asked.
 2. **Places**: the world map with zones. Search or click a city, or choose a whole country. It says "New York, 210 MB", keeps a total and
-   shows free disk space. Hill shading and real railways are always in that figure; one tick adds satellite pictures and says how much (T-8736). Downloaded places are listed with a remove button.
+   shows free disk space. Hill shading and real railways are always in that figure; one tick, off at first, adds satellite pictures and says how much (T-8736). Downloaded places are listed with a remove button.
 3. **From a game**: each saved game that needs places not on the computer has **Download its places**, with the size.
 4. **At the edge, offline**: land outside is grey, as outside the zones today. Track, stops and stations can't be placed there, and the
    message says the place isn't downloaded. With internet there is no edge.
@@ -209,10 +213,10 @@ Order changed 01-01 (T-8736): one address setting for all files, the app before 
 | # | What | Size | Waits for |
 |---|---|---|---|
 | 1 | The app: window, online play, files from disk when there, saves kept (T-8736) | 75-90 min | - |
-| 2 | One address setting for every file the game fetches (T-8736-plan, landing 1) | 35-50 min | tree t5900 |
+| 2 | One address setting for every file the game fetches (T-8739; in T-8736-plan.md) | 35-50 min | tree t5900 |
 | 3 | Places window and edge: pictures and wording (T-8735) | small | Anita's yes |
-| 4 | Railway files for packing; the unread register terms | 90 min | - |
-| 5 | Files by zone: street map slimmed, hills, satellite; host them. The app reads them | large, mostly machine time | a rented machine, a look at 40 cities' satellite |
+| 4 | Hills packer on two cities, railway files for packing, the unread register terms (T-8740) | 150 min | 2 |
+| 5 | Files by zone: street map slimmed, hills, satellite; host them. The app reads them | large, mostly machine time | a rented machine, the look at 40 cities' satellite (T-8741) |
 | 6 | The list of places, written at publish | small | 5 |
 | 7 | Places window with downloads that can stop and resume | large | 3, 6 |
 | 8 | The edge, and saves that need places | medium | 7 |
