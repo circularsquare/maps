@@ -88,10 +88,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8712 [P1] {L:small-fixes} {waits:in on tw/rel06, closes when 0.6's branch is merged back} 0.6's last small fixes on the release branch
   - Context: From notes/release-review-0.6.md, second half: mend 1, can wait 2, 3 and 6; the satellite credit as EOX asks; one sentence on the privacy page (Anita's yes 01-01).
   - Goal: The Navigation window's Intercity chart is readable on a phone, and the other four are in 0.6.
-- T-8713 [P2] {L:small-fixes} {waits:T-8689 on master; Anita said yes: picked platforms stay} Picked Terminal platforms stay held after Exact stops off
+- T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
-- T-8714 [P3] {L:small-fixes} Seven small findings of the 0.6 release review (taking, 2027-01-01, agent smallfix)
+- T-8714 [P3] {L:small-fixes} Seven small findings of the 0.6 release review
   - Context: notes/release-review-0.6.md, second half, can wait 4, 5, 7, 8, 9, 10, 11, each with its place and smallest fix.
   - Goal: Each is mended or closed with a reason.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -217,7 +217,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5138 [P3] {L:community} Shared maps with friends, taking turns
   - Context: Anita 12-30: 'maybe work on collaborative maps with friends … one of the msot requested forms of multiplayer'; 'taking turns fine for first version'. Design notes/T-5138-design.md: 8 tasks, on top of Friends (switched off, goes out with 0.6). Her 12-30: the score is the owner's only, and whoever has the turn may do everything. Next: A5 landings 3 and 4, then A6, A7.
   - Goal: An owner shares a map with friends; one builds at a time, the others watch, and nobody loses work
-- T-8575 [P3] {L:community} Remove the daily update's delete of a mistaken share (taking, 2027-01-01, agent sharedelete)
+- T-8575 [P3] {L:community} Remove the daily update's delete of a mistaken share
   - Context: From T-8557: dailyShare.ts deletes a share the server made under another id (DailyDeps.remove, its line in lookDaily, its test). Since shonei-server 6c9e89f the server refuses such an update instead. After 0.6's server deploy. Players see no difference.
   - Goal: One rule for which share a daily update replaces, held by the server
 - T-8717 [P3] {L:community} Small fixes in Friends after its first pictures
@@ -256,10 +256,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita, 01-01: dots were hidden sooner (T-8392) to thin out areas full of stations, but lone lines lose theirs too; maybe make it density sensitive. T-8701 first puts back train dots for 0.6.
   - Goal: Zooming out, dots go first where stations crowd together and stay on lines with room around them, without a patchy look along one line.
   - Other: Plan: notes/T-8703-plan.md; design notes/T-8703-design.md
-- T-8563 [P3] {L:help-tutorial} {waits:0.6's release branch, and her yes to putting country-arcs.json back (tree regionsmap, reviewed)} One country's regions by tourism and income
+- T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
-- T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once (taking, 2027-01-01, agent shares)
+- T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once
   - Context: After 0.6: share a sight's visits between the zones near it. Every open zone within 3 km counts them in full, so sights near a zone border count twice; giving each to one zone took Jerusalem's visitors from the Western Wall. Plan: notes/T-8614-3-plan.md or scratch/t8614.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
 - T-263 [P4] {L:attractions} {waits:an event system} Stadium events
@@ -391,7 +391,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8692 [P2] {L:passing-tracks} {waits:plan written; after T-8651 and the joint plan for T-8652} An express is placed where it meets fewest slow trains
   - Context: T-8676, played 01-01: local every 8 min, express every 12, one passing place. The game's placement gives the express 10.1 to 10.7 min one way, a shift of 3 min gives 8.2 (5.9 with nothing ahead), so every second express runs 4 to 8 min late. Perhaps a line keeps its place unless another is over 10 percent better (track-and-service.md:2507).
   - Goal: The game's own placement comes within 5 percent of the best shift for such a pair.
-- T-8694 [P3] {L:passing-tracks} {waits:T-8689 on master, same files (plan checked)} Trips count a changed train length from the sim
+- T-8694 [P3] {L:passing-tracks} {waits:T-8720 on master, same file clock.worker.ts} Trips count a changed train length from the sim
   - Context: Root of T-8681: sim/src/track/service/build.rs about line 991 lists the lines whose service changed for trips and never compares cars; T-8681 mends it in the app's edit table. Needs the Rust tests.
   - Goal: Any edit that changes a line's cars starts a trip calculation, and the app's own mark for it is gone.
 - T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop
@@ -465,21 +465,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8684 [P2] {L:timetables} {waits:T-8680 on master} A well-timed change shortens riders' wait
   - Context: Anita, 01-01: 'we should try to aim for a well timed change really shortening riders wait if theres a way to do that without tanking performance. people do want it.' Today a change always waits half the gap (sim/src/demand/kernel/search.rs:222); T-4514 reads real gaps only on shared track. Measured in notes/T-8676.md; a sketch in notes/T-7838-plan.md. T-8680, the double count, comes first.
   - Goal: Two lines timed to meet lose riders less waiting than two that just miss, and trip calculation takes at most 5 percent longer on the big save.
-- T-8686 [P3] {L:timetables} {waits:T-8689 on master} A stop nobody can use says so
+- T-8686 [P3] {L:timetables} A stop nobody can use says so (taking, 2027-01-01, agent stopuse)
   - Context: From T-8677: a last stop arriving as boarding only, a first stop leaving as disembarking only, or boarding with nowhere further on to get off runs with no message. Proposed: 'Nobody can board or disembark at {station}'. Notes/T-8677.md.
   - Goal: Setting such a stop shows one line that says what is wrong.
-- T-8689 [P2] {L:timetables} Boarding only is the line's alone, old platforms converted
-  - Context: From T-8677: after the click is gone, a save's platform settings become line settings on loading (the game already works out the sum per line, stop and direction), then the stored bits, drawing and strings go. 6 of 29 saves have it; where line and platform disagree the line's stays. File list in notes/T-8677.md.
-  - Goal: No platform has a setting of its own, and trips in those 6 saves stay the same.
-- T-8690 [P2] {L:timetables} {waits:T-8689 on master} Platforms show when all their lines only board
+- T-8690 [P2] {L:timetables} Platforms show when all their lines only board
   - Context: Anita, 01-01, looked for the arrows on the platform after setting a stop through the line. They only ever came from the platform's own setting. Feed them what all lines at that platform share, boarding or disembarking, nothing where they differ. About half a day, notes/T-8677.md.
   - Goal: A stop set through the line shows its arrows on the map's platform.
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
-- T-8708 [P4] {L:timetables} {waits:T-8689 on master: its tree holds the fix} Boarding only can be changed at a return-only stop
-  - Context: From T-8689: a stop that only an Exact line's return makes can carry boarding only from an old platform, and the line panel shows it but can't change it (canSplit in LineInspector.tsx, edit_stop_only in wasm/lines.rs). Rare; not known whether any save has one. After T-8165, same file.
-  - Goal: The setting at such a stop can be set and cleared like at any other.
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
