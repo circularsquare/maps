@@ -39,15 +39,14 @@ On master and in the 8800 being built (53eb28e4a): T-8583, T-8590, T-8594, T-848
 
 | Task | For players | State (21:50) |
 |---|---|---|
-| T-8606 | Running cost by the speed a line really reaches: 10% saved at 70% of the type's top speed, never more | reviewed; long tests running |
-| T-8616 | Random rider's From and To hovers are gone | with the landing agent, app only |
 | T-8596 | Table headings in other languages | five review fixes (t8596b), app only |
 | T-8599, T-8600, T-8601 | Shifting a marked train, the jumping panel, stop time at the ends | built; last checks and an Opus review; second sim round |
 | T-8591, T-8589 | Waypoints stay put when a crossover cuts the track; exact stops and one lit sign | building (Opus), second sim round |
-| T-8614 | Every sight gets a spot of its own; islands by ferry or cable car | building landing 1 (Opus), then landing 2; she wants both, each lands alone |
+| T-8614 | Every attraction gets a spot of its own; islands by ferry or cable car | landing 1 reviewed, one fix and counts under way; then landing 2; each lands alone |
 | T-8617 | Riders at stations say many more things | building, app only; she may reword |
-| T-8615 | A pinned isochrone map fills the whole world | being planned |
-| T-8618 | Help: a Track window; Effective time becomes Navigation | being drafted with a picture for her |
+| T-8618, T-8619, T-8621 | Help: a Track window; Effective time becomes Navigation; the Demand window has one row for long trips | done, with the landing agent |
+| T-8615 | The isochrone map fills the world when pinned, with contour lines | building landing 1; the darker line is landing 2 |
+| T-8623 | Done builds every crossover of a taken offer | starts when T-8591 is in |
 
 **Waits on Anita:** the changelog and start-menu line on the board; her terminal playtest on tonight's build.
 Settled 12-31 19:57: texts, Issues rows yes, phone bottom panel stays empty (never ask again), arrow's hover "Trains reverse past the station", today's finger snap stays (only its credit changes, CC0 by banan_), no bus change in 0.6.
