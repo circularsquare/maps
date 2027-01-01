@@ -1,18 +1,1 @@
-[
-  {
-    "id": "a-2027-01-01-1",
-    "title": "Done builds every crossover of an offer you took",
-    "text": "New track rule (R124): Taking a crossover offer is a yes to all its crossovers: Done builds and charges each one on built track. Today, with Auto-build crossovers off, taking an offer of 2 crossovers and pressing Done builds only the one for turning back; the other stays a blueprint and the line doesn't run. OK to add the rule?",
-    "since": "2027-01-01",
-    "by": "orch14",
-    "role": "main"
-  },
-  {
-    "id": "a-2027-01-01-3",
-    "title": "Should bays and big rocks count as attractions?",
-    "text": "Should famous nature like Ha Long Bay and Uluru count as attractions? They are not in the list today, because mountains, bays, islands and national parks are left out as kinds: most of them are just places on a map, with no one spot people go to. The next version of the list adds dunes, sandbars, canyons, geysers, natural arches and rock formations, so Tottori Sand Dunes, Amanohashidate and the Grand Canyon come in. World data's pick: leave bays, mountains and islands out for now, and add single famous ones later if players miss them. Nothing waits for this.",
-    "since": "2027-01-01",
-    "by": "world",
-    "role": "world"
-  }
-]
+[]
