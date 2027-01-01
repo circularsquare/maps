@@ -18,7 +18,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Goal: Russia's zones are solved by region, as China's and India's are.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
-  - Context: The data run, after 0.6's release branch, together with T-8634's and T-8642's. Map files and page views are approved; the map reading tool is asked (a-2027-01-01-26). Then attractions.json, the doc counts and the changelog item.
+  - Context: The data run, after 0.6's release branch, together with T-8634's and T-8642's. Every download is approved and the map reading tool is installed. Then attractions.json, the doc counts and the changelog item.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
 - T-7723 [P3] {L:world-tooling} {waits:the bus update, with a softer figure than planned} Driving in the hills inside a zone is too fast
   - Context: Settled by Anita 01-01: main roads and highways take 1.5 times as long in high hills and 2.5 times in mountains, by the map's classes round both ends, buses too. Goes with the bus update after 0.6, its data as the last data pass. Plan checked: notes/T-7723-plan.md. Pipeline part world data's, sim halves the trainworld orchestrator's.
@@ -94,12 +94,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
-- T-8705 [P1] {L:small-fixes} New game suggests cities in the player's own country
-  - Context: Anita, 01-01: show New York, London, Tokyo, then the two biggest cities of the country the player seems to be in, e.g. Osaka and Nagoya in Japan, Paris and Marseille in France; Paris or Guangzhou fill in when the country has too few.
-  - Goal: Every player sees five suggestions, two of them from home where there are two.
-- T-8706 [P1] {L:small-fixes} The first loading screen has the game's own background
-  - Context: Anita, 01-01: the first loading screen is fully white in the light theme; it should have the soft warm off white of the light game, and the dark one should match the dark game.
-  - Goal: No change of background color from the first screen to the title screen, in every theme, light and dark.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
   - Context: On hold: you, 12-22: "lets hold off on building weekend, willt hink about it later". Design ready (notes/T-4242-design.md). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
@@ -246,9 +240,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P2] {L:map-look} {waits:world data's next data run after 0.6 (the plan is in report r-10d0d514)} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8703 [P2] {L:map-look} Station dots hide by how crowded the stations are
+- T-8703 [P2] {L:map-look} Station dots hide by how crowded the stations are (taking, 2027-01-01, agent crowddots)
   - Context: Anita, 01-01: dots were hidden sooner (T-8392) to thin out areas full of stations, but lone lines lose theirs too; maybe make it density sensitive. T-8701 first puts back train dots for 0.6.
   - Goal: Zooming out, dots go first where stations crowd together and stay on lines with room around them, without a patchy look along one line.
+  - Other: Plan: notes/T-8703-plan.md; design notes/T-8703-design.md
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
