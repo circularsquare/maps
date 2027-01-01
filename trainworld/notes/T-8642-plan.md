@@ -10,6 +10,8 @@ Planner, 2027-01-01, read only. Scripts and answers: `artifacts/trainworld/scrat
 5. Six sights with a probable road (3,811 visits a day) stay reached by transit. No follow-up.
 6. Starts once T-8634 is on master, as both edit `attractions_json.py`.
 
+7. From the plan check, all taken. (a) The shipwreck class and its subclasses come from one more named query in `fetch_gone` through `ask_kept`, so the saved Wikidata answer isn't fetched again; the builder asks it live once into its scratch. (b) The wreck rule sits in `build`, where closed places leave, with a unit test: a wreck over 600 m out leaves, one within 600 m stays, one with a visitor figure stays, a subclass counts as a wreck. (c) Lookups and the count on the captured data run from scripts in the builder's scratch folder; nothing is written to `trainworld/data`. (d) The report line for lakes reads `classes` and `kinds`, and famous nature's rows too, so Qiandao Lake can't slip past it.
+
 ## Say first
 - **The task's premise is out of date. Goat Island and Belle Isle are not cut off once landing 2 of T-8614 gives each sight to one zone.** Their own zones, Buffalo and Detroit,
   have the bridges in the walking raster, and the land there holds cells of the main land part. They looked cut off only from the Canadian neighbors' packs (St. Catharines, Windsor), which were built without US roads.
@@ -82,11 +84,12 @@ No new strings. Changelog: none of its own; the list's remake has its item.
 Not asked for: none. Deletes: none, nothing is replaced. Edit time: nothing. Derived state: none. Track rule rows: none. Goals: none less true (Demand 3, attractions count as places people travel to, gets a little truer).
 
 ## Production files
-- `trainworld/pipeline/attractions_json.py#SPOTS#places_of#report` (`SPOTS` new)
+- `trainworld/pipeline/attractions_json.py#SPOTS#LEFT_OUT#places_of#fetch_gone#build#report` (`SPOTS` new)
 - `trainworld/pipeline/test_attractions.py`
 - `trainworld/docs/data-register.md` ("Which places are attractions": one sentence)
 
 ## Done when
+0. The wreck test of "Settled" point 7 passes, and the report names every sight that leaves on the captured data.
 1. A test in `test_attractions.py` shows that a place in `SPOTS` gets the corrected point from `places_of` and another place keeps its own.
 2. `venv/Scripts/python.exe trainworld/pipeline/test_attractions.py` passes; its result on master is to be taken by the builder first.
 3. After the data run (T-7201 and T-8634, its own yes), the four rows stand within 600 m of a pack cell, and Alcatraz and Elephanta have not moved.
