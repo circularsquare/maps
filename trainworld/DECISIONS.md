@@ -157,6 +157,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-29 (T-4772): Platforms a line reaches within 20 s of the first count as equally quick everywhere (fewest lines' picks first, then nearest the running side), so where a junction links express and local tracks the first line takes the outer platform, the NYC pattern. notes/T-4772.md
 - 2026-11-29 (Anita): A single track is the only real unit: pieces and bundles are only how tracks are saved and drawn, and every rule, tool and disambiguation works per single track (a quad is 4 singles, a double mostly 2). Flag any drift, hers included. notes/track-single-unit.md
 - 2026-11-29 (Anita): "anything that we intend to do at all regarding track configuration, we should try to get in 0.5": out only where she said no. notes/track-single-unit.md
+- 2027-01-01 (Anita): Bus depots after all, for buses only: placed by the player, used by nearby lines by themselves, slightly lower running cost (T-8730). Reverses the no depots part of 2026-11-29 for buses; trains still have none.
 - 2026-11-29 (Anita): No depots, no splitting or joining trains, and no lines with branches, in 0.5 or later: "i dont want depots in the game at all".
 - 2026-11-29 (Anita): No tunnels that hold a set altitude, ever: "it would completely change the game".
 - 2026-11-30 (Anita, T-3974): A drawn crossover runs between its two clicks, the player setting both ends ("much more intuitive to just click twice to set the 2 endpoints"); its speed is the highest its S allows, up to the track's own. notes/T-3974.md
