@@ -30,7 +30,7 @@ import { stationUpkeepLine, trackUpkeepLines } from "./trackPrice";
 import { withShown } from "../game/pieceAhead";
 import { pickTool, POINT_KEY, SWITCH_PICK_KEY } from "./toolKeys";
 import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
-import { atLevel, REBUILD_TO, stationLevelPart, trackLook, TRACK_SPECS, TRACK_TYPES, type TrackSpec } from "../game/trackKinds";
+import { atLevel, perTrack, REBUILD_TO, stationLevelPart, trackLook, TRACK_SPECS, TRACK_TYPES, type TrackSpec } from "../game/trackKinds";
 import { BASE_M_PER_KM, SINGLE_STATION_COST, SINGLE_TRACK_COST, STATION_FIXED_M, WATER_COST } from "../game/trackSpecs";
 
 const quoteRows = new Map<number, TrackSpec>();
@@ -295,12 +295,15 @@ export function BlueprintBar() {
     : s.kinds.size === 1 && s.kinds.has(k);
   const pickType = (k: RebuildKind) => { if (s.built) rebuildKind.value = k; else void kindPicked(k); };
   const icons = trackTypeIcons();
+  const someTracksCan = [...s.kinds].every(perTrack) && kindOffered("hsr");
   const typeOptions = (Object.keys(REBUILD_TO) as RebuildKind[]).filter(kindOffered).map(value => {
     const o = icons.find(o => o.kind === value)!;
     const factor = TRACK_TYPES[o.value].kind.priceScale;
     // some tracks of a piece change only between ordinary and high-speed track
     const off = !typeFits(value, s);
-    return { ...o, value, off, tip: off ? t("blueprint.wholeOnly") : factor > 1 ? `${o.label}\n${t("blueprint.hsrTip", { factor })}` : o.label };
+    const more = off ? [t("blueprint.wholeTypeTip"), someTracksCan && t("blueprint.someTracksTip")]
+      : [factor > 1 && t("blueprint.hsrTip", { factor })];
+    return { ...o, value, off, tip: [o.label, ...more].filter(Boolean).join("\n") };
   });
   // T-2397: E acts on the pick with the Select tool only (map/blueprintBox.ts); Delete and Esc in both (T-3746)
   const keys = tool.value === "blueprint";
