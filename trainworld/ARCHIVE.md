@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8588 [P3] {L:checks} play.mjs start refuses an unknown city id (2026-12-31): unknownCity in checks/lib.mjs, asked by checks/play.mjs and checks/lib/play.mjs. Close check (Neon): done. (on the worker's report; tree unchanged).
+- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review (2026-12-31): rebuild_quote in wasm/rebuild.rs, removal_rows in wasm/links.rs, touches in world/remap.rs, other_lap_first in circuit.rs, inComplexView in game/complexView.ts; items 7, 9 and 15 closed with reasons in the plan. Close check (Neon): done.
 - T-8586 [P1] {L:other-modes} Half of maglev's running cost follows local income (2026-12-31): run_fixed in track/params.rs, read by lineRunFactorOf in game/income.ts; the hover's wording is ask a-2026-12-31-46. Close check (Neon): done.
 - T-8584 [P1] {L:track-rework} Both turn back signs return when exact stops go off (2026-12-31): second_platform in wasm/platforms.rs, called by set_line_exact in wasm/lines.rs; lineExact is LINE_STOPS in workers/editTraits.ts. Close check (Neon): done.
 - T-8585 [P1] {L:small-fixes} Opening card names lines the update stopped (2026-12-31): ranAtSave in workers/ranAtSave.ts reads what ran from the save's day record; loadFrom04 picks the card's first sentence. Close check (Neon): done.

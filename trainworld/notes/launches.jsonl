@@ -3121,3 +3121,5 @@
 {"t": "2026-12-31T23:29:22Z", "name": "t8579b", "tasks": ["T-8579"], "tree": "t8579b"}
 {"t": "2026-12-31T23:36:39Z", "name": "t8590", "tasks": ["T-8590"], "tree": "t8590", "trivial": "Translation only: docs/localization.md 'Translating' is the plan, no code and no rule changes"}
 {"t": "2026-12-31T23:57:24Z", "name": "t8580", "tasks": ["T-8580"], "tree": "t8580"}
+{"t": "2027-01-01T00:14:12Z", "name": "t8582b", "tasks": ["T-8582"], "tree": "t8582b"}
+{"t": "2027-01-01T00:43:27Z", "name": "t8588", "tasks": ["T-8588"], "tree": "t8588", "trivial": "one check at the start of one tool: an unknown city id is refused with the nearest ids named"}

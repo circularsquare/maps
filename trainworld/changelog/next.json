@@ -3,6 +3,43 @@
   "line": "",
   "items": [
     {
+      "id": "c368",
+      "text": "the price for rebuilding track now includes the trains a slower line needs",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8579",
+      "by": "t8579b",
+      "at": "2027-01-01T00:49:18Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c367",
+      "text": "the question before deleting a station now names the bus lines that stop there",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8579",
+      "by": "t8579b",
+      "at": "2027-01-01T00:49:17Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c366",
+      "text": "fixed the Delete key doing nothing on a selected station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-8579",
+      "by": "t8579b",
+      "at": "2027-01-01T00:49:17Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "0.5.2.1 has this fault"
+    },
+    {
       "id": "c365",
       "text": "fixed a finger scroll on the schedule chart sometimes moving a train",
       "edited": null,

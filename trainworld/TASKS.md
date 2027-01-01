@@ -86,11 +86,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Andy at Alabang (1798209216, 0.5.1): the platform he picked in Edit stops is not the one the station panel shows for that line. Not the cause of T-8153; stop storage has changed a lot since 0.5.1. First step: his save on master, to see if it still happens.
   - Goal: Both name one platform for a line's stop, or the report is known to be fixed
   - Other: notes/T-8153-plan.md
-- T-8579 [P3] {L:small-fixes} Smaller faults from the 0.6 release review
-  - Context: landing B, the Rust part: items 8, 10, 11, 12 of notes/T-8579-plan.md
-  - Goal: Each item is fixed or closed with a reason; bus lines are named before a station goes.
 - T-8582 [P3] {L:small-fixes} Phone leftovers after 0.6
-  - Context: landing B, after Anita's answers: the tab fills the bottom panel on a phone while nothing is selected; Modes shows four whole columns
+  - Context: landing B2, after Anita's answer to a-2026-12-31-42: the tab fills the bottom panel on a phone while nothing is selected
   - Goal: Each is fixed or closed with a reason, seen at 390 px.
 - T-8592 [P3] {L:small-fixes} Spanish and Portuguese name crossovers by the right word
   - Context: From T-8590: 'cruce de vías' and 'cruzamento de vias' read as tracks crossing. Looked up in artifacts/trainworld/scratch/t8590/terms.md: es 'escape' (Spain; Latin America unsure), pt 'travessão' (Brazil; Portugal 'diagonal'). 41 texts each need rewording. Ask native players for the word first.
@@ -399,9 +396,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8588 [P3] {L:checks} play.mjs start refuses an unknown city id
-  - Context: From T-8586: start delhi answered ready: delhi but opened Toronto, so a probe can quietly judge the wrong country.
-  - Goal: An unknown city id fails and names the problem.
+- T-8594 [P3] {L:checks} play-calls' reload test passes again
+  - Context: checks/play-calls.test.mjs, 'fresh reload restarts only the hosted Vite between pages with the same claim', fails with 'closeBrowser is not a function' on master 608cea20e, before T-8588. T-8588's builder saw 29 of 29 pass in its own tree, so look at what differs first.
+  - Goal: node --test on play-calls and play-invariants passes on master
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
