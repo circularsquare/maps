@@ -18,7 +18,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Goal: Russia's zones are solved by region, as China's and India's are.
   - Other: artifacts/trainworld/review/blast-radius-fable-2026-12-09.md section B and D2
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
-  - Context: Step 1 landed 01-01 (1af347bd0): the script counts dunes, canyons, wats and sandbars near homes, and leaves out closed places and offices. Left is step 2, one data run with T-8634's, after 0.6's release branch and your yes to three downloads (a-2027-01-01-10). Read the left-out list by sign: V-3 cannon, Palace of Coudenberg, Bibi-Heybat Mosque. notes/T-7201.md
+  - Context: The data run, after 0.6's release branch and Anita's yes (a-2027-01-01-10), then attractions.json, the doc counts and the changelog item. Shared with T-8634's.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
 - T-7723 [P3] {L:world-tooling} {waits:Anita: figures OK first (a-2027-01-01-11)} Driving in the hills inside a zone is too fast
   - Context: Planned 01-01: main roads and highways slow by the slope round both ends of a drive, buses too. Two flat valleys with a range between stay as they are. No commute solves. Figures are with Anita. The sim half is the trainworld orchestrator's; the data goes with the light pass after 0.6. notes/T-7723-plan.md
@@ -27,8 +27,8 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8259 [P2] {L:world-tooling} {waits:0.6's release branch: the first data run after it} Onslow County gets its official student counts
   - Context: Done 12-29 and 12-30 and checked on disk: 227 of 228 US zones, all 114 in China and North Korea, and the five airports. Left: Onslow County in North Carolina, whose two small colleges stopped the step before T-8259's own rule let it through. One zone, a few minutes, with the first data run after 0.6.
   - Goal: Onslow County's students come from the official counts, as in the other 227 zones.
-- T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go (taking, 2027-01-01, agent t8634)
-  - Context: Ha Long Bay, Uluru, the Grand Canyon and Yosemite have no sight in the game at all. You, 01-01: 'we might wanna disperse them to nearby tourist sites if thats possible', Fuji 'should probably not be one attraction', Uluru maybe; research it and tell you. Words and figures: notes/T-7201-nature.md. After T-7201.
+- T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go
+  - Context: The data run with T-7201's, after 0.6's release branch and Anita's yes (a-2027-01-01-10), then attractions.json, the wiki text and the changelog item.
   - Goal: Big natural sights draw about their real visitors, at the spots where people go to see them, by one rule for the whole world.
 - T-3764 [P3] {L:new-countries} {goal:D1} {waits:the population tile server, down until January 4} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
