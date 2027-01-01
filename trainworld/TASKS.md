@@ -88,10 +88,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8667 [P3] {L:small-fixes} {waits:0.6's release branch (built, reviewed)} The map's drawing programs take a third less to prepare
   - Context: Plan notes/T-8667-plan.md: Windows' compiler pays for early returns and repeated calls in the vertex half of the lines and trains programs. Both changed: 4.9 to 3.2 s for all 20 programs; lines alone only 8 percent. Same pixels on the typical save, each frame cheaper. The big save is left for the builder's proof.
   - Goal: All programs are ready about a third sooner on Windows, with every pixel drawn as before.
-- T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker (taking, 2027-01-01, agent workerpack)
+- T-8673 [P4] {L:small-fixes} Checks that build a worker pack match the demand worker
   - Context: workerPack in checks/lib.mjs is behind the demand worker: a copy of the figure-net check failed with 'undefined is not iterable' until it got an empty attractions list and an open message (found in T-8662, 01-01). Whether the repo's own checks that use it fail is unchecked.
   - Goal: Every check that uses workerPack runs, or is deleted if nobody needs it.
-- T-8675 [P3] {L:small-fixes} The phone's track tools fit the screen
+- T-8675 [P3] {L:small-fixes} {waits:0.6's release branch (built and reviewed, tree phonetools)} The phone's track tools fit the screen
   - Context: Phone pictures 01-01 (artifacts/trainworld/review/phone-0101-track-1, 2, 5, 6): the selection bar is wider than the screen, so Construct, Disable and Remove are off the right edge until you swipe; the plus and minus for tracks are about 21 x 17 px; tick, undo and cross cover part of the track bar or the map mode buttons.
   - Goal: Every button of a selection is seen without a swipe or clearly hinted, and nothing covers the bars.
 - T-4242 [P2] {L:timetables} {waits:Anita's word} Weekend riders follow weekend trains
@@ -240,16 +240,19 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P3] {L:map-look} {waits:a player meeting it, or the next data run after 0.6 (second plan in report r-aca4235f, about 15 files)} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8703 [P2] {L:map-look} Station dots hide by how crowded the stations are (taking, 2027-01-01, agent crowddots)
+- T-8703 [P2] {L:map-look} {waits:0.6's release branch (built and reviewed, tree crowddots, two small fixes running)} Station dots hide by how crowded the stations are
   - Context: Anita, 01-01: dots were hidden sooner (T-8392) to thin out areas full of stations, but lone lines lose theirs too; maybe make it density sensitive. T-8701 first puts back train dots for 0.6.
   - Goal: Zooming out, dots go first where stations crowd together and stay on lines with room around them, without a patchy look along one line.
   - Other: Plan: notes/T-8703-plan.md; design notes/T-8703-design.md
-- T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income
+- T-8563 [P3] {L:help-tutorial} {waits:0.6's release branch, and her yes to putting country-arcs.json back (tree regionsmap, reviewed)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8707 [P2] {L:help-tutorial} Navigation window explains boarding, transfers and crowding
   - Context: Anita, 01-01: 'maybe we also include a little module about how trains take 2 min to board, transfers are 2 min, cross platform transfers are instant, etc. and like maybe show crowding as a curve for different modes and how that works.' Design first, with a picture to her.
   - Goal: The Navigation window says what boarding and each kind of transfer costs, and draws how a crowded ride feels longer by mode.
+- T-8709 [P2] {L:help-tutorial} Modes window explains which prices count 100 times (taking, 2027-01-01, agent hundred)
+  - Context: Anita, 01-01: 'could you also explain to me how this 100x multiple works exactly? … might be worth putting it as an explanation in this empty space at the bottom right', beside the third table. Draft checked by Neon: scratch/orchestrator/neontext8709-out.md; the wording waits for her.
+  - Goal: A player can tell from the window that fares and running costs are multiplied by 100, upkeep is shown with it, and building isn't.
 - T-8590 [P1] {L:translations} {waits:the cut: changelog.py publish, then the changelog in 15 languages} 0.6's new texts in 15 languages
   - Context: The 0.6 changelog in 15 languages, once changelog.py publish has written it into en.json.
   - Goal: Every text of 0.6 is translated and reviewed in all 15 languages.
@@ -471,6 +474,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
+- T-8708 [P4] {L:timetables} {waits:T-8689 on master: its tree holds the fix} Boarding only can be changed at a return-only stop
+  - Context: From T-8689: a stop that only an Exact line's return makes can carry boarding only from an old platform, and the line panel shows it but can't change it (canSplit in LineInspector.tsx, edit_stop_only in wasm/lines.rs). Rare; not known whether any save has one. After T-8165, same file.
+  - Goal: The setting at such a stop can be set and cleared like at any other.
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
