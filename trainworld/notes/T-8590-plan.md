@@ -11,5 +11,20 @@ Made January 1, 01:05. Round one is on master (notes/T-8590.md: what was chosen,
 Done when: l10n.mjs and i18n.mjs name nothing but the mod strings, in all 15 languages; screenshots of the Track, Navigation, Demand and Modes windows in de, ja and ar without cut or overlapping text.
 
 ## Production files
-- trainworld/app/src/i18n/messages/*.json: medium
 - trainworld/app/src/i18n/context.json: small
+- trainworld/app/src/i18n/messages/ar.json: small
+- trainworld/app/src/i18n/messages/ca.json: small
+- trainworld/app/src/i18n/messages/de.json: small
+- trainworld/app/src/i18n/messages/en.json: small
+- trainworld/app/src/i18n/messages/es.json: small
+- trainworld/app/src/i18n/messages/fr.json: small
+- trainworld/app/src/i18n/messages/id.json: small
+- trainworld/app/src/i18n/messages/it.json: small
+- trainworld/app/src/i18n/messages/ja.json: small
+- trainworld/app/src/i18n/messages/ko.json: small
+- trainworld/app/src/i18n/messages/pl.json: small
+- trainworld/app/src/i18n/messages/pt.json: small
+- trainworld/app/src/i18n/messages/ru.json: small
+- trainworld/app/src/i18n/messages/tr.json: small
+- trainworld/app/src/i18n/messages/zh-Hans.json: small
+- trainworld/app/src/i18n/messages/zh-TW.json: small
