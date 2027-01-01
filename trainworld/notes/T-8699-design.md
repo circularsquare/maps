@@ -2,6 +2,7 @@
 
 Track lead, 2027-01-01. Read from the code, this morning's stored counts and a small script; nothing built, no game opened. Anita, 01-01: "maybe we just let players set like 'this line should be highest
 priority' or like 'this line can wait up to this long' idk. and have it automatically go rather than setting each stop manually".
+**Her yes to part 2, 01-01 about 10:48**, on the picture: "yeah limit longest wait looks nice. tho there should be a little padding". For part 2's plan: in the game today the Limit button and the Speed limit stepper below it are about 3 px apart too, as the row with the button is left out of `.rows > li`'s 28 px. Both pairs (Longest wait and Wait limit, Top speed and Speed limit) share `.top-speed`: give its rows the 28 px, and 4 px above the first, as under the schedule table. Part 1 is the orchestrator's yes, after the count.
 Picture: `C:\Users\anita\projects\maps\artifacts\trainworld\review\t8699-wait-limit.png`.
 
 ## The design, two parts
@@ -55,7 +56,7 @@ station, 58 lines average over 4 min. In the player reports I had at hand nobody
 Part 1 has none. A changelog item each. Wiki `slower-trains.md` and "Waiting for faster trains" in `docs/track-and-service.md` change with each part.
 
 ## For the plan, after her yes
-1. **Count first** (a script, no build): the 49 saves dumped in `scratch/plan2241/`, today's rule against 5 times: waits, express loss, round trips, trains needed. Go on if total minutes lost fall and no express
+1. **Done 01-01: 21% fewer minutes lost, but 4 of 1,445 express runs lose over 1 min more (`T-8699-plan.md`).** **Count first** (a script, no build): the 49 saves dumped in `scratch/plan2241/`, today's rule against 5 times: waits, express loss, round trips, trains needed. Go on if total minutes lost fall and no express
    loses over 1 min more one way; otherwise it comes back to me.
 2. Part 1 is one shared function that says whether a wait is worth it, called by `sweep` and `train_waits`, so figures and trains keep one rule. It changes figures, so the landing's figure diff will show it and tests with a passing place may need new
    expected values, each listed.
