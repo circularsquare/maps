@@ -1,5 +1,52 @@
 use crate::track::net::PlatformAt;
 
+/// The platform picked at a Terminal for a line still without a route is the same one after the piece there joins the one
+/// laid towards it, as when a station on their joint is removed: the two run opposite ways, so its number is another then.
+#[test]
+fn platforms_picked_before_the_track_joins_stay() {
+    use crate::track::runs::{Pin, EXACT_ONLY};
+    use crate::track::wasm::{test_util::{api_rich, at_node, ends, free, node_near, scenes}, TrackApi};
+    let mut a = api_rich();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1500.0, 0.0)), &[], 2, false), 0, "{}", a.issue_text());
+    let joint = at_node(&a, node_near(&a, 1500.0, 0.0));
+    for [from, to] in [[free(3000.0, 0.0), joint], [free(6000.0, 0.0), free(9000.0, 0.0)]] {
+        assert_eq!(a.add_route(&ends(from, to), &[], 2, false), 0, "{}", a.issue_text());
+    }
+    let stations = [1000.0, 8000.0].map(|x| {
+        let e = scenes::piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station(3, e, x, 0.0, 160, format!("S{x}")), 0, "{}", a.issue_text());
+        a.last_stations()[0]
+    });
+    let t = stations[0];
+    assert_eq!(a.set_station_upgrade(&stations, crate::track::upgrades::TERMINAL, true), 0, "{}", a.issue_text());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stations, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issue_text());
+    assert!(a.line_broken(l), "premise: no way yet");
+    let pick = a.w.net.station_places(t)[0];
+    a.w.net.each_line_stop(l, |s| if s.node == t {
+        s.put(t, EXACT_ONLY, None);
+        s.pin = Pin::Pinned;
+        s.light(1 << pick);
+    });
+    // How many tracks lie north of platform `key`.
+    let north = |a: &TrackApi, key: u8| {
+        let net = &a.w.net;
+        let (e, slot, _) = net.place_track(t, 0, key).unwrap();
+        let east = net.node_x[net.edge_a[e as usize] as usize] < net.node_x[net.edge_b[e as usize] as usize];
+        if east { slot } else { net.edge_recs[e as usize].recs().len() - 1 - slot }
+    };
+    let was = north(&a, pick);
+
+    let onto = scenes::piece_near(&a, 2500.0, 0.0);
+    let (ops, _) = a.w.unjoin_near(onto, a.w.net.edge_len[onto as usize], 1e-3).expect("a plain joint");
+    a.w.apply(super::Op::Batch(ops)).unwrap();
+    assert!(a.line_broken(l), "premise: still no way");
+    assert_ne!(north(&a, pick), was, "premise: the track's platforms are numbered anew");
+    let end = *a.w.net.line_runs(l)[1].last().unwrap();
+    assert!(end.node == t && end.is_pinned() && end.lit.count_ones() == 1, "{end:?}");
+    assert_eq!(north(&a, end.lit.trailing_zeros() as u8), was);
+}
+
 #[test]
 fn t5862_blueprint_end_station_takes_its_home() {
     use crate::track::wasm::test_util::scenes;

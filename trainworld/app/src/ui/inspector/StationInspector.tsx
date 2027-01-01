@@ -277,7 +277,7 @@ export function StationInspector({ id }: { id: string }) {
   if (!w || !s0 || !s) return null;
   // a station complex (T-146): the switch shows only when there is more than this station
   const members = complexOf(id);
-  const asComplex = members.length > 1 && inComplexView(id);
+  const asComplex = inComplexView(id);
   const lines = nodes.length > 1 ? [...new Set(nodes.flatMap((m) => linesAt(m)))] : linesAt(id);
   // T-4146: the platform drawn and shown at its new length at the click (map/stationAhead.ts); what it costs comes off with the worker's word
   const props = (platform: number, name = s.name) => edit({ op: "stationProps", node: s.num, platform, name }).then((a) => a.ok);

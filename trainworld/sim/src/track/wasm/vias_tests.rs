@@ -2462,6 +2462,13 @@ fn waypoints_keep_their_place() {
     let grown = Circuit::of(["AvBCA", ""].map(lap)).grow_stem(RunStop::auto('S' as u32));
     assert_eq!(shown(&grown), ["SvBCAS", ""]);
 
+    // A loop's laps change places, each with its waypoints; turned round twice it is the line it was.
+    for (laps, turned) in [(["AvBCA", "ACBA"], ["ACBA", "AvBCA"]), (["ABCvA", "ACwBA"], ["ACwBA", "ABCvA"])] {
+        let line = Circuit::of(laps.map(lap));
+        assert_eq!(shown(&line.other_lap_first()), turned);
+        assert_eq!(line.other_lap_first().other_lap_first(), line);
+    }
+
     // A stop put in behind more waypoints than its hop has goes behind them all, before the next stop.
     for (hop, slot, want) in [(0, 1, "AvXwBC"), (0, 9, "AvwXBC"), (2, 9, "AvwBCX"), (9, 0, "AvwBCX")] {
         let mut line = Circuit::of(["AvwBC", ""].map(lap));

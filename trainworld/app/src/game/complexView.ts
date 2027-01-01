@@ -49,7 +49,7 @@ export function openAlone(id: StationId) {
   singleStation.value = id;
 }
 
-/** Whether selected station `id` is shown as its complex: always, unless opened on its own (T-249). */
+/** Whether selected station `id` is shown as its complex: always when it has one, unless opened on its own (T-249). */
 export function inComplexView(id: StationId): boolean {
-  return singleStation.value !== id;
+  return singleStation.value !== id && complexOf(id).length > 1;
 }

@@ -1082,7 +1082,7 @@ fn one_refused_piece_does_not_leave_the_rest_ramping_at_every_node() {
     let crossing = |e: u32| x(a.w.net.edge_a[e as usize]) < 2500.0 && x(a.w.net.edge_b[e as usize]) > 2500.0;
     assert!(refused.len() == 1 && crossing(refused[0]), "only the piece over the tunnel: {refused:?} {}", a.issue_kinds());
     assert_eq!(a.issue_kinds(), "Crossing");
-    assert_eq!(dry_calls, 4, "rounds + solo pass 1 + price, no pass-2 retry");
+    assert_eq!(dry_calls, 3, "rounds + solo pass 1, no pass-2 retry");
     let before: Vec<Vec<i8>> = edges.iter().map(|&e| levels(&a, e)).collect();
     assert_eq!(a.rebuild_pieces(&edges, &st, -1.0, 0, &[]), 0, "{}", a.issue_kinds());
     assert_eq!(a.last_skipped() as usize, refused.len());
@@ -1346,11 +1346,12 @@ fn rebuilds_between_rail_and_tram() {
 
 /// T-5603 / T-5773, on the `double_line` scene: a built piece B, high speed beside regular track, under Mid's 240 m
 /// platform across a joint, rebuilt as regular. B stays a separate piece (nothing joins for a station), and the quote
-/// and charge are B's own price (and Mid's, where it stands on B): with Mid on its neighbour (B from 1600 to 1700 m)
-/// and on B (from 1400 to 1600 m).
+/// and charge are B's own price (and Mid's, where it stands on B) and that of the trains the line needs on the slower
+/// track: with Mid on its neighbour (B from 1600 to 1700 m) and on B (from 1400 to 1600 m).
 #[test]
 fn t5603_a_rebuild_under_a_platform_pays_for_the_piece_rebuilt() {
     use crate::track::wasm::test_util::scenes::{double_line, piece_near};
+    let mut bought = false;
     for (cuts, on_b) in [([1600.0, 1700.0], false), ([1400.0, 1600.0], true)] {
         let s = double_line();
         let mut a = s.a;
@@ -1380,9 +1381,11 @@ fn t5603_a_rebuild_under_a_platform_pays_for_the_piece_rebuilt() {
         let net = &a.w.net;
         let track = pieces(&a).into_iter().map(|e| net.edge_cost[e as usize]).sum::<f64>() - others;
         let own = track + if on_b { net.station_build_price(s.mid) } else { 0.0 };
-        assert!((q[0] - own).abs() < 1e-6, "Mid on B {on_b}: quoted {} for B's own {own}", q[0]);
-        // (the trains the line needs on the slower track are bought besides)
-        let paid = cash - a.cash() - a.last_train_charge();
+        let trains = a.last_train_charge();
+        assert!((q[0] - own - trains).abs() < 1e-6, "Mid on B {on_b}: quoted {} for B's own {own} and trains {trains}", q[0]);
+        let paid = cash - a.cash();
         assert!((paid - q[0]).abs() < 1e-9, "Mid on B {on_b}: charged {paid} quoted {}", q[0]);
+        bought |= trains > 0.0;
     }
+    assert!(bought, "premise: the line needs more trains on the slower track");
 }

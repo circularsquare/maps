@@ -2213,6 +2213,7 @@
   "remove.flyover": "{built, select, true {the built flyover} other {the flyover}}",
   "remove.someStation": "a station",
   "remove.lineEffect": "{effect, select, lose {{line} will lose its {count, plural, one {stop} other {stops}} at {stations}.} stop {{line} will stop running until you fix its route.} other {{line} will lose its {count, plural, one {stop} other {stops}} at {stations} and stop running until you fix its route.}}",
+  "remove.busStopEffect": "{line} will stop on the street near {stations}.",
   "remove.lineViaEffect": "{line} will lose {count, plural, one {a waypoint} other {# waypoints}}.",
   "remove.checkFailed": "Could not check which lines this affects.",
   "remove.done": "Removed {what}.",

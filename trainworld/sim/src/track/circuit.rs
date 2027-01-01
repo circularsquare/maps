@@ -407,7 +407,7 @@ impl Circuit {
 
     /// The loop with its laps the other way round.
     pub fn other_lap_first(&self) -> Circuit {
-        let [out, back] = self.laps.clone();
+        let [out, back] = laps_with(&self.runs, self.all_vias());
         Circuit::of([back, out])
     }
 

@@ -796,7 +796,7 @@ impl TrackApi {
         let others: Vec<(u32, Vec<u32>)> = (0..net.line_count() as u32)
             .filter(|&l| net.line_ok(l) && (net.is_bus(l) || net.is_ferry(l)))
             .filter_map(|l| {
-                let lost: Vec<u32> = net.line_stops(l).iter().copied().filter(|s| st.binary_search(s).is_ok()).collect();
+                let lost: Vec<u32> = self.line_stops(l).into_iter().filter(|s| st.binary_search(s).is_ok()).collect();
                 (!lost.is_empty()).then_some((l, lost))
             })
             .collect();

@@ -109,8 +109,11 @@ export function removalEffects(d: Float64Array | null, stations: number[]): Line
     if (loses || breaks) {
       // Fall back when Rust emitted no stop IDs so the row is never dropped.
       const names = lost.length ? lost : [stations.length === 1 ? byNum.get(stations[0])?.name ?? t("remove.someStation") : t("remove.someStation")];
-      const effect = loses && breaks ? "both" : loses ? "lose" : "stop";
-      out.push({ line: l.num, text: t("remove.lineEffect", { effect, line: l.name, count: names.length, stations: tList(names) }) });
+      const effect = loses && breaks ? "both" : loses ? "lose" : "stop", bus = w.lineStats[l.id]?.bus;
+      const text = bus && !bus.ferry && effect === "lose"
+        ? t("remove.busStopEffect", { line: l.name, stations: tList(names) })
+        : t("remove.lineEffect", { effect, line: l.name, count: names.length, stations: tList(names) });
+      out.push({ line: l.num, text });
     } else if (lostVias) {
       out.push({ line: l.num, text: t("remove.lineViaEffect", { line: l.name, count: lostVias }) });
     } else {

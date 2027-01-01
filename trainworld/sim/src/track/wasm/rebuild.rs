@@ -1307,15 +1307,12 @@ impl TrackApi {
             (0.0, vec![])
         } else {
             let before_crossings = crate::track::world::flat_crossings_built(&self.w.net, &[], &[]);
-            let lines = plan.take.iter().any(|op| matches!(op, Op::Line { .. }));
             let fleet = self.fleet;
             let inspect = |w: &TrackWorld| {
-                let trains = if lines { trains_to_buy(w, fleet) } else { 0.0 };
-                (full_price(&w.net, &changed, &plan.some, &charged, &plan.beyond, &before_crossings) + trains, looks_after(&w.net, &changed))
+                let price = full_price(&w.net, &changed, &plan.some, &charged, &plan.beyond, &before_crossings);
+                (price + trains_to_buy(w, fleet), looks_after(&w.net, &changed))
             };
-            let op = Op::Batch(plan.take);
-            if lines { self.w.service_trial(op, inspect, None).map(|(_, value)| value) } else { self.w.trial_check(op, inspect) }
-                .unwrap_or_else(|_| (0.0, vec![]))
+            self.w.service_trial(Op::Batch(plan.take), inspect, None).map_or_else(|_| (0.0, vec![]), |(_, value)| value)
         };
         self.rebuild_looks = looks;
         self.money_short = None;

@@ -403,7 +403,7 @@ impl TrackRemap {
         }
         match self {
             Self::Join { parts, .. } => {
-                net.line_runs(l).iter().flatten().any(|s| s.side < 2 && parts.iter().any(|p| p.stations.contains(&s.node)))
+                net.line_runs(l).iter().flatten().any(|s| (s.side < 2 || s.lit != 0) && parts.iter().any(|p| p.stations.contains(&s.node)))
             }
             _ => false,
         }

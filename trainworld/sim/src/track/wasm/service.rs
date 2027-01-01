@@ -1363,6 +1363,13 @@ mod station_timetable_tests {
         let mid_runs: std::collections::HashSet<u8> = deps_mid.chunks_exact(3).map(|c| c[0] as u8).collect();
         assert_eq!(mid_runs, std::collections::HashSet::from([0, 1]), "intermediate bus street stop should depart both ways");
         assert!(!a.line_trips(bus, t0, t1).is_empty(), "bus line_trips should return trips");
+
+        // The question before the station goes names the line, which stops on the street there after.
+        assert_eq!(a.removal_report(&[], &[], &[], &[s0], 0), [0.0, bus as f64, 1.0, 0.0, 0.0, 1.0, s0 as f64]);
+        assert_eq!(a.delete_pieces(&[], &[s0]), 0, "{}", a.issues());
+        a.settle_owed();
+        assert!(a.line_stops(bus)[0] >= crate::track::bus::STOP_ID_BASE && !a.line_broken(bus));
+        assert_eq!(a.bus_stops(bus)[1..3], [0.0, 0.0]);
     }
 
     #[test]
