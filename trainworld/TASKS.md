@@ -507,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8763 [P2] {L:timetables} Demand can be told each line's weekend trains
   - Context: Second of T-4242's four landings. The network sent to demand carries weekend trains and hours, also for lines whose way back has other stops. A parameter, off everywhere, decides whether they are read. Plan: notes/T-8763-plan.md.
   - Goal: Weekend trains an hour and hours of service reach the demand workers' message, and with the parameter off nothing sent changes
-- T-8797 [P2] {L:trains-drawn} Trains leaving service wait outside a full line end
+- T-8797 [P2] {L:trains-drawn} Trains leaving service wait outside a full line end (taking, 2027-01-02, agent lastin)
   - Context: When a line cuts its trains, the one arriving goes out of service while the one waiting keeps the platform. It stands outside up to 20 minutes, then vanishes: 48 of 1,772 trips on the big save at 17:00. Likely mend, in hand_over: swap the two. Counted in notes/T-8783-signals.md.
   - Goal: No train going out of service waits outside an end its own line's next train holds
 

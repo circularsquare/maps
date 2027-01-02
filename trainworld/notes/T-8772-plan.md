@@ -122,7 +122,7 @@ Astra builds what runs in the app's main process (Gemini may not run `node --tes
 
 Can be left out of the first version without a player missing it: landing 7, a file for the land between zones, the full re-check of files, downloading after the app is closed, a pause button, a pick for the whole world (about 77 GB without satellite), and satellite if its files are late.
 
-### Production files, landing 1
+## Production files
 - `trainworld/tools/offline_list.py` (new)
 - `trainworld/tools/test_offline_list.py` (new; cites docs/code-map.md "### Benches, deploy and tables")
 - `trainworld/tools/deploy.py#main`
@@ -130,7 +130,7 @@ Can be left out of the first version without a player missing it: landing 7, a f
 
 Done: `venv/Scripts/python.exe trainworld/tools/test_offline_list.py`. On a made-up staged release of four zones: a neighbour at 4 km comes whole, at 20 km in part, at 40 km not at all; a file changed by one byte changes its SHA-256; a zone missing from a layer stops it; a missing layer is named; two runs give equal files; with `--dry-run` deploy uploads nothing. Then by the orchestrator on the newest staged release: totals for Singapore, Toronto, New York and Japan beside `place_sizes.txt`, every difference explained by the 40 km of ground.
 
-### Later landings' files
+## Later landings' files
 **2.** `trainworld/desktop/places.cjs` (new), `trainworld/desktop/places.test.mjs` (new; cites docs/code-map.md "## desktop/: the downloadable game"), `trainworld/docs/code-map.md`.
 Done: `node --test trainworld/desktop/places.test.mjs`, in a temporary folder: two cities sharing a neighbour count it once; removing one keeps it; a saved game and a stranger's file beside the folder survive every removal; a list naming a path outside `files` is refused whole; a short file counts as missing; a zone with one neighbour's file missing isn't downloaded.
 
