@@ -70,7 +70,7 @@ Right after the second throw of 4: nothing is drawn, and nothing else throws. In
 
 - trainworld/app/src/map/renderer.ts#setNetwork#takeNetwork#forgetDrawn (the last two new)
 - trainworld/app/src/map/rendererTrains.ts#uploadTrainTables
-- trainworld/app/src/map/trainGuard.ts#setNetwork#forget (the last new, right behind the first)
+- trainworld/app/src/map/trainGuard.ts#TrainGuard (setNetwork, and the new forget right behind it)
 - trainworld/app/src/map/overlay.ts#report
 - trainworld/app/src/game/networkFailed.ts (new file)
 - trainworld/app/src/game/crashCount.ts#startCrashCount

@@ -97,7 +97,7 @@ Changelog (`tools/changelog.py add --area track --fix`): "trains turning back pa
 - `trainworld/app/src/map/networkLines.ts`
 - `trainworld/app/src/map/networkEval.ts`
 - `trainworld/app/src/map/rendererShaders.ts`
-- `trainworld/app/src/map/trainGuard.ts#update`
+- `trainworld/app/src/map/trainGuard.ts#turnCutTo#TURN_JUMP_M#use`
 - `trainworld/app/src/map/networkEval.test.ts`
 - `trainworld/app/src/map/curvedTerminus.test.ts`
 - `trainworld/docs/track-and-service.md`
