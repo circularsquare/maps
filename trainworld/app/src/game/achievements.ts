@@ -448,7 +448,7 @@ function corridorSums(corr: Corridors, places: ReadonlyMap<number, CityId>): Map
  * for a paused game to run: every figure from trips, riders or money that can earn a step is read through it. */
 const finalDay = computed(() => figuresCurrent.value ? settledDemand.value : null);
 /** Whether the world has come since the last game was loaded (the last game's stands until then). */
-const worldSinceLoad = signal(false);
+export const worldSinceLoad = signal(false);
 let worldAtLoad: unknown = null;
 effect(() => { void gameStamp.value; worldAtLoad = world.peek(); worldSinceLoad.value = false; });
 effect(() => { const w = world.value; if (w && w !== worldAtLoad) worldSinceLoad.value = true; });

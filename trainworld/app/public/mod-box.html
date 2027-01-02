@@ -1,0 +1,109 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types default">
+<script>
+// The locked frame a mod's page runs in (game/modBox.ts, docs/modding.md "Mods that are a web page"). Everything here
+// runs before the mod's text is written, and treats it as hostile. Nothing a mod makes can hold another page or an address
+// the browser opens: a new frame brings back the names taken away below, a link tag opens connections, and a link the
+// player clicks with ctrl opens a tab on any site, whatever the frame's lock says.
+(() => {
+  "use strict";
+  if (parent === self || self.origin !== "null" || !window.trustedTypes) return;
+  // held before the mod can replace them
+  const game = parent, post = game.postMessage.bind(game), apply = Reflect.apply, { Error, Map, Promise, reportError } = window, { stringify } = JSON;
+  const D = Document.prototype, { open, write, close, createElement, createElementNS } = D, { define } = CustomElementRegistry.prototype, { replace } = String.prototype, { test } = RegExp.prototype;
+  const { preventDefault, stopImmediatePropagation } = Event.prototype;
+  const getter = (o, k) => Object.getOwnPropertyDescriptor(o.prototype, k).get, putIn = getter(InputEvent, "dataTransfer"), inputType = getter(InputEvent, "inputType");
+  Object.freeze(RegExp.prototype); // replace and test look up their steps there
+  const put = (o, k, value) => Object.defineProperty(o, k, { value, writable: false, configurable: false });
+
+  for (const k of Object.getOwnPropertyNames(window)) if (/RTC|WebTransport|^DOMParser$|^XSLTProcessor$/.test(k)) delete window[k];
+  for (const k of ["createDocument", "createHTMLDocument"]) delete DOMImplementation.prototype[k];
+  for (const k of ["open", "write", "writeln", "execCommand"]) delete D[k];
+  for (const o of [Document, Element.prototype, ShadowRoot.prototype])
+    for (const k of Object.getOwnPropertyNames(o)) if (/^(set|parse|stream|append|prepend|before|after|replace|positional)\w*HTML/i.test(k)) delete o[k];
+
+  // No way to move a page: a frame's history is the whole tab's, so going back in it can leave the game. `location` can't
+  // be taken away; game/modBox.ts limits where it leads.
+  for (const o of [History, window.Navigation]) if (o)
+    for (const [k, { value }] of Object.entries(Object.getOwnPropertyDescriptors(o.prototype))) if (typeof value === "function") delete o.prototype[k];
+
+  // `new Document()` makes an XML document, whose text can name any tag in ways the pattern below can't read
+  for (const o of [HTMLDocument, XMLDocument]) Object.setPrototypeOf(o, Function.prototype);
+  put(D, "constructor", undefined);
+  delete window.Document;
+
+  // only the characters that end a tag's name end it: <article> and <a-card> stay
+  const no = "iframe|frame|object|embed|link|portal|fencedframe|a|area|math";
+  const tags = new RegExp("<(/?)(" + no + ")(?![^\\t\\n\\f\\r />])", "gi"), name = new RegExp("(^|:)(" + no + ")$", "i"), moves = /^Location/;
+  trustedTypes.createPolicy("default", {
+    createHTML: (html, _type, sink) => (sink === "HTMLIFrameElement srcdoc" ? null : apply(replace, html, [tags, "<$1x-$2"])),
+    createScript: (code, _type, sink) => (apply(test, moves, [sink]) ? null : code), // a javascript: address can make a new page, without these rules
+    createScriptURL: () => null,
+  });
+  delete TrustedTypePolicyFactory.prototype.defaultPolicy; // the mod could ask it for a text to trust, and name no place for it
+  const allowed = (n) => {
+    n = "" + n; // read once: an object could answer differently the second time
+    if (apply(test, name, [n])) throw new Error("a mod can't make <" + n + "> tags");
+    return n;
+  };
+  put(D, "createElement", function (n) { return apply(createElement, this, [allowed(n)]); });
+  put(D, "createElementNS", function (ns, n) {
+    ns = "" + ns;
+    if (ns !== "http://www.w3.org/1999/xhtml" && ns !== "http://www.w3.org/2000/svg") throw new Error("a mod can only make HTML and SVG tags"); // any MathML tag can be a link
+    return apply(createElementNS, this, [ns, allowed(n)]);
+  });
+  put(CustomElementRegistry.prototype, "define", function (n, c) { return apply(define, this, [n, c]); }); // no `extends`
+
+  // No dragging: an address dropped on the game or the tab bar opens. And nothing comes in with its formatting, which can
+  // hold a link for the mod to change.
+  const noDrag = (e) => { apply(preventDefault, e, []); apply(stopImmediatePropagation, e, []); };
+  const comesIn = (e) => { if (apply(putIn, e, []) || apply(inputType, e, []) === "insertLink") apply(preventDefault, e, []); };
+
+  // game/modPage.ts puts this at the top of every loop
+  const channel = new MessageChannel(), now = performance.now.bind(performance), ping = channel.port2.postMessage.bind(channel.port2);
+  let turns = 0, sent = 0, stuck = false;
+  channel.port1.onmessage = () => { sent = 0; stuck = false; };
+  put(window, "$loopCheck", (line) => {
+    if (!stuck && ++turns % 200) return;
+    if (!sent) { sent = now(); ping(0); } else if (now() - sent > 2000) stuck = true; // until the ping is back: a loop around this one may catch the error
+    if (stuck) throw Object.assign(new Error("this loop never ended, so the game stopped it"), { line });
+  });
+
+  const waiting = new Map(), onDay = [];
+  let asked = 0;
+  const api = { on(event, run) { if (event !== "day") throw new Error("there is no " + event + " event"); onDay.push(run); } };
+  const hear = ({ source, data }) => {
+    if (source !== game) return; // another mod's box can post here too
+    if (data.event === "day") {
+      for (const run of onDay) try { run(data.day); } catch (e) { reportError(e); }
+      return;
+    }
+    waiting.get(data.id)?.(data);
+    waiting.delete(data.id);
+  };
+  const tell = (error, line) => post({ error: "" + error, line: +line }, "*");
+
+  addEventListener("message", ({ source, data }) => {
+    if (source !== game) return;
+    const { page, calls, look } = data;
+    for (const call of calls) api[call] = (arg) => new Promise((ok, no) => {
+      post({ id: ++asked, call, arg: stringify(arg) }, "*");
+      waiting.set(asked, (reply) => { if ("error" in reply) no(new Error(reply.error)); else ok(reply.value); });
+    });
+    window.game = Object.freeze(api);
+    const style = new CSSStyleSheet();
+    style.replaceSync(`:where(html){${look}}:where(body){color:var(--text);background:var(--bg);font:14px/1.45 var(--font)}`);
+    apply(open, document, []); // takes every listener off the page, this one too, so the ones that stay come after it
+    document.adoptedStyleSheets = [style];
+    addEventListener("message", hear);
+    addEventListener("dragstart", noDrag, true);
+    addEventListener("beforeinput", comesIn, true);
+    addEventListener("error", (e) => tell(e.message, e.error?.line ?? e.lineno));
+    addEventListener("unhandledrejection", ({ reason }) => tell(reason?.message ?? reason, reason?.line));
+    addEventListener("securitypolicyviolation", (e) => { if (/^(https?|wss?):/.test(e.blockedURI)) tell(e.blockedURI + " didn't load. mods can't use the internet"); });
+    apply(write, document, [page]);
+    apply(close, document, []);
+  });
+})();
+</script>

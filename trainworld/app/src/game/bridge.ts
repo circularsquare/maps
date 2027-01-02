@@ -14,7 +14,7 @@ import { PERIOD_CODE, PERIODS, rowHoursText, rowsOf } from "./periods";
 import { crowdGrade, HOURS, PERIOD_STRIDE, readToday, stretchLoad, today } from "./today";
 import type { LineInput, LineStats, LineStatus, StationInput, WorldView } from "./types";
 import { busStopsById, edit, linesAtMap, linesById, stationNames, stationsById, stopsById, world } from "./world";
-import { queryClock } from "../workers/clockClient";
+import { gameStamp, queryClock, type EditAnswer } from "../workers/clockClient";
 import { lineTrips } from "../ui/inspector/lineTrips";
 import { profileRun } from "../map/profiles";
 
@@ -297,7 +297,7 @@ function dayNameFromKind(kind: number): DayName {
 }
 
 function resolveDay(day: DayName | undefined, l: LineInput, st: LineStats | undefined): { name: DayName; kind: number } {
-  if (day && day in DAY_INDEX) return { name: day, kind: DAY_INDEX[day] };
+  if (day && Object.hasOwn(DAY_INDEX, day)) return { name: day, kind: DAY_INDEX[day] };
   const k = kindIn(lineCountry(l.stops), Math.floor(lineSeconds(st) / DAY_SEC));
   const clamped = k === 1 || k === 2 ? k : 0;
   return { name: dayNameFromKind(clamped), kind: clamped };
@@ -658,6 +658,7 @@ async function getTimetable(opts: GetTimetableOpts): Promise<BridgeTimetable> {
   const hasTimetable = st.status === "running" && l.stops.length >= 2;
   const fromHour = Math.max(0, Math.min(24, opts.fromHour ?? 0));
   const toHour = Math.max(fromHour, Math.min(24, opts.toHour ?? 24));
+  if (Number.isNaN(toHour)) throw new Error("fromHour and toHour are numbers from 0 to 24");
   const limit = opts.limit !== undefined ? Math.max(0, Math.floor(opts.limit)) : 120;
 
   const out: BridgeTimetable = {
@@ -726,12 +727,19 @@ async function getTimetable(opts: GetTimetableOpts): Promise<BridgeTimetable> {
   return out;
 }
 
-async function renameStations(opts: RenameStationsOpts): Promise<{ ok: boolean; renamed?: number; results?: { id: string; oldName: string; newName: string }[]; error?: string }> {
+/** Sends the edits of one call: all to the game open now, and none once `live` says no. */
+function sender(live: () => boolean) {
+  const game = gameStamp.peek();
+  return async (op: Parameters<typeof edit>[0]): Promise<EditAnswer> =>
+    live() ? edit(op, true, true, false, game) : { ok: false, issues: ["stopped"], charge: 0 };
+}
+
+async function renameStations(opts: RenameStationsOpts, live = () => true): Promise<{ ok: boolean; renamed?: number; results?: { id: string; oldName: string; newName: string }[]; error?: string }> {
   const w = requireWorld();
   if (!opts || !Array.isArray(opts.renames) || !opts.renames.length) {
     return { ok: false, error: "renameStations requires a non-empty renames array" };
   }
-  const byId = stationsById(w);
+  const byId = stationsById(w), send = sender(live);
   const validated: { id: string; node: number; oldName: string; newName: string; complex: boolean }[] = [];
   for (const item of opts.renames) {
     const id = String(item?.id ?? "");
@@ -746,11 +754,11 @@ async function renameStations(opts: RenameStationsOpts): Promise<{ ok: boolean; 
   const plain = validated.filter((r) => !r.complex);
   const complexOnes = validated.filter((r) => r.complex);
   if (plain.length) {
-    const a = await edit({ op: "renameStations", nodes: plain.map((r) => r.node), names: plain.map((r) => r.newName) }, true, true);
+    const a = await send({ op: "renameStations", nodes: plain.map((r) => r.node), names: plain.map((r) => r.newName) });
     if (!a.ok) return { ok: false, error: `renameStations refused (${a.issues.join(", ") || "unknown"})` };
   }
   for (const r of complexOnes) {
-    const a = await edit({ op: "renameComplex", node: r.node, name: r.newName }, true, true);
+    const a = await send({ op: "renameComplex", node: r.node, name: r.newName });
     if (!a.ok) return { ok: false, error: `renameComplex refused for ${r.id} (${a.issues.join(", ") || "unknown"})` };
   }
   return {
@@ -760,12 +768,12 @@ async function renameStations(opts: RenameStationsOpts): Promise<{ ok: boolean; 
   };
 }
 
-async function renameLines(opts: RenameLinesOpts): Promise<{ ok: boolean; updated?: number; results?: { id: string; oldName: string; newName: string; letter: string; colour: string }[]; error?: string }> {
+async function renameLines(opts: RenameLinesOpts, live = () => true): Promise<{ ok: boolean; updated?: number; results?: { id: string; oldName: string; newName: string; letter: string; colour: string }[]; error?: string }> {
   const w = requireWorld();
   if (!opts || !Array.isArray(opts.renames) || !opts.renames.length) {
     return { ok: false, error: "renameLines requires a non-empty renames array" };
   }
-  const byId = linesById(w);
+  const byId = linesById(w), send = sender(live);
   const validated: { l: LineInput; name?: string; letter?: string; colour?: string }[] = [];
   for (const item of opts.renames) {
     const id = String(item?.id ?? "");
@@ -784,7 +792,7 @@ async function renameLines(opts: RenameLinesOpts): Promise<{ ok: boolean; update
 
   const results: { id: string; oldName: string; newName: string; letter: string; colour: string }[] = [];
   for (const r of validated) {
-    const a = await edit({ op: "lineLook", line: r.l.num, ...(r.name !== undefined ? { name: r.name } : {}), ...(r.letter !== undefined ? { letter: r.letter } : {}), ...(r.colour !== undefined ? { colour: r.colour } : {}) }, true, true);
+    const a = await send({ op: "lineLook", line: r.l.num, ...(r.name !== undefined ? { name: r.name } : {}), ...(r.letter !== undefined ? { letter: r.letter } : {}), ...(r.colour !== undefined ? { colour: r.colour } : {}) });
     if (!a.ok) return { ok: false, error: `lineLook refused for line ${r.l.id} (${a.issues.join(", ") || "unknown"})` };
     results.push({
       id: r.l.id,
@@ -797,8 +805,9 @@ async function renameLines(opts: RenameLinesOpts): Promise<{ ok: boolean; update
   return { ok: true, updated: results.length, results };
 }
 
-async function renameGroups(opts: RenameGroupsOpts): Promise<{ ok: boolean; updated?: number; error?: string }> {
+async function renameGroups(opts: RenameGroupsOpts, live = () => true): Promise<{ ok: boolean; updated?: number; error?: string }> {
   requireWorld();
+  const send = sender(live);
   if (!opts || !Array.isArray(opts.renames) || !opts.renames.length) {
     return { ok: false, error: "renameGroups requires a non-empty renames array" };
   }
@@ -807,13 +816,13 @@ async function renameGroups(opts: RenameGroupsOpts): Promise<{ ok: boolean; upda
     if (typeof item?.name !== "string") return { ok: false, error: `Invalid name for group ${item.group}` };
   }
   for (const item of opts.renames) {
-    const a = await edit({ op: "groupName", group: item.group, name: item.name.trim() }, true, true);
+    const a = await send({ op: "groupName", group: item.group, name: item.name.trim() });
     if (!a.ok) return { ok: false, error: `groupName refused for group ${item.group} (${a.issues.join(", ") || "unknown"})` };
   }
   return { ok: true, updated: opts.renames.length };
 }
 
-const METHODS = ["capabilities", "status", "listStations", "listLines", "getCrowding", "getTimetable", "renameStations", "renameLines", "renameGroups"];
+export const METHODS = ["capabilities", "status", "listStations", "listLines", "getCrowding", "getTimetable", "renameStations", "renameLines", "renameGroups"] as const;
 
 function capabilities(): BridgeCapabilities {
   return { version: BRIDGE_VERSION, phase: BRIDGE_PHASE, methods: [...METHODS] };

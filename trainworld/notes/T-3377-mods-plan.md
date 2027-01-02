@@ -60,28 +60,31 @@ Pages and outputs: `artifacts/trainworld/scratch/modsplan/`. The box to copy is 
    - stops unless `self.origin` is `"null"` and the browser has Trusted Types. So the page opened alone, or framed without the lock, runs nothing (tried in all three);
    - keeps its own copies of what its rules use and freezes `RegExp.prototype` and `String.prototype.replace`, before a mod can replace them;
    - deletes the WebRTC names, `DOMParser`, `XSLTProcessor`, `createDocument`, `createHTMLDocument`, `document.open`, `write`, `execCommand` and every `set...HTML` or `parse...HTML`;
-   - makes the one Trusted Types rule: frame, object, embed and link tags become unknown tags, `srcdoc` and script addresses are refused;
+   - gives a mod no links: nothing it makes can carry an address the browser opens, since a ctrl or middle click on a link opens a tab on any site whatever the lock says. `a`, `area` and `math` are refused like the frames, only HTML and SVG tags can be made, XML documents can't, nothing can be dragged, and nothing is pasted or dropped into an editable block;
+   - has no way to move a page, its own or the game's: nothing callable is left on `History` and `Navigation`, and `frame-src` lets the frame hold only `mod-box.html` (`location` itself can't be taken away);
+   - isn't there while the player is at their account: a frame can take the keyboard at any time, so `openBox` takes every mod's frame away while the account panel is open (`accountOpen`), the one place with password and email boxes, and starts the mod afresh after it. `inert`, `visibility` and `display: none` don't hold in every browser. Ordinary boxes, a station's name for one, stay as they are;
+   - **where the hunt ends:** the box holds against everything a mod can do by itself and everything one ordinary click, key or scroll in the game can set off, with one exception a page can't close: Chrome looks up a site's name when a mod moves its own frame there, before refusing, and the name can carry text ("Still open in Chrome" above). What a player carries out by hand on purpose (reads a text and types it, copies and pastes it, right clicks a picture and opens it) is accepted: it can hold only the design of the open game, never the account, other saves or the leaderboard. Accepted too: extra steps in the tab's history, WebKit's "Script error." without a line, and a stuck loop holding the game for 2 seconds in Firefox and WebKit;
+   - makes the one Trusted Types rule: frame, object, embed, link, `a`, `area` and `math` tags become unknown tags; `srcdoc`, script addresses and `javascript:` addresses are refused. The mod can't ask the rule for a trusted text itself;
    - lets `createElement` and `createElementNS` refuse the same tags, and custom elements no longer extend one;
    - defines `game` and the loop check, takes the first message from its parent, writes the mod's page, then reports errors, refused promises and files that didn't load. It listens to its parent only: another mod's box can post to it too.
-2. **`app/index.html`**: `frame-src 'self' https://accounts.google.com` in the policy line. Google's sign-in button must still draw.
+2. **The game page's `frame-src`**: `mod-box.html` and `https://accounts.google.com/gsi/`, added by `openBox` with the first mod (`'self'` in `index.html` would let a mod open the game itself in its frame). Google's sign-in button must still draw.
 3. **`game/modPage.ts`** (new). `readPage(text)` takes the page out of a pasted AI answer (between the three-backtick lines, if any), its name from `<title>`, at most 200 KB. `stopLoops(code, module)` puts the check in every loop; a syntax error comes back with its line.
    **Which script blocks:** no type, `module`, or a type with "javascript" or "ecmascript" in it. Modules are read as modules. Any other type (JSON, templates) is left as it is, since the browser doesn't run it. Import maps and imports from outside or from `data:` did nothing when tried; a script from outside doesn't load, and the error says which one.
    `acorn` loads only when a mod is switched on.
 4. **`game/modBox.ts`** (new). `openBox(mod, host)` makes the frame (`sandbox="allow-scripts"`, nothing else) and returns a close function. `answer` takes messages only from that frame, checks the call with `METHODS.includes`, runs it, and sends back the value or the error's text. `dayPassed` watches the clock's hour and tells open boxes when the day goes up in the same game.
 5. **`game/bridge.ts`**: `METHODS` is exported, so there is one list.
 
-**Messages.** To the game: `{id, call, arg}`, `{error, line}`. To the mod: first `{page, calls, look}` (look: the theme's colors and font), then `{id, value}` or `{id, error}`, and `{event: "day", day}`. The author sees only `await game.listStations({...})` and `game.on("day", fn)`.
+**Messages.** To the game: `{id, call, arg}`, `{error, line}`. `arg` is JSON text, or left out: a message can carry objects that are small to send and endless to read, and text can't. To the mod: first `{page, calls, look}` (look: the theme's colors and font), then `{id, value}` or `{id, error}`, and `{event: "day", day}`. The author sees only `await game.listStations({...})` and `game.on("day", fn)`.
 
 **Calls.** All of today's: `capabilities`, `status`, `listStations`, `listLines`, `getCrowding`, `getTimetable`, `renameStations`, `renameLines` (name, letter, color), `renameGroups`, plus the "day" event. Every mod has the same rights. When building comes, a mod has to ask for it.
 
-**Limits, in `answer`.** One call at a time per mod, the next at least 100 ms after the last answer; over 100 waiting are refused. Names are cut at 80 characters, letters at what the line's own letter box takes (12 if it has no limit). Today the bridge takes a name of any length, and it would stay in the save.
+**Limits, in `answer`.** One call at a time per mod, the next at least 100 ms after the last answer; over 100 waiting are refused. A `call` that isn't text is ignored, an `arg` that isn't JSON text of at most 1 MB is refused. A call is for the game open when it came: its edits carry that game's stamp, and none is sent once the mod is off or another game is opened. Names are cut at 80 characters, letters at what the line's own letter box takes (12 if it has no limit). Today the bridge takes a name of any length, and it would stay in the save.
 
 **`acorn`** (MIT, no dependencies, 56 KB compressed): the orchestrator installs it and owns `app/package.json` and `app/package-lock.json`; the builder leaves both alone.
 
 ## Production files
 
 - `trainworld/app/public/mod-box.html` (new)
-- `trainworld/app/index.html`
 - `trainworld/app/src/game/modPage.ts#readPage#stopLoops` (new)
 - `trainworld/app/src/game/modPage.test.ts#*` (new)
 - `trainworld/app/src/game/modBox.ts#openBox#answer#dayPassed` (new)

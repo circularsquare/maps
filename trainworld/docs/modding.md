@@ -41,3 +41,28 @@ On four or five rows, day applies to both peaks and midday. Use `rail` for regul
 ```json
 {"version":1,"name":"Island ferries","minutes":{"ferry":{"day":15,"evening":30,"night":60}},"fares":{"ferrySmall":1,"ferry":1}}
 ```
+
+## Mods that are a web page
+
+The game has no button for these yet. `openBox` in `app/src/game/modBox.ts` runs one.
+
+A mod is one HTML page of at most 200 KB, with its style and script inside it. Its name is the page's `<title>`, up to 80 characters. A page pasted with an AI's answer around it is taken from between the ``` lines.
+
+The page runs in a locked frame. It can't use the internet, so everything it needs is in the page: pictures, fonts and sounds as `data:` or `blob:` addresses. It can't make frames, open windows, show alerts, go to another page, keep anything between visits or see the rest of the game. A mod has no links (`<a>`, `<area>`, `<link>` and MathML are taken out), so use a button for anything to click. A browser without Trusted Types runs no mods. Nothing a mod does marks the game, and only its renames and colors are in the save.
+
+**Calls.** `await game.listStations({ limit: 10 })` asks the game. The calls are `capabilities`, `status`, `listStations`, `listLines`, `getCrowding`, `getTimetable`, `renameStations`, `renameLines` (name, letter and `colour`) and `renameGroups`. Each takes at most one object of plain data (it is sent as JSON, up to 1 MB), and `app/src/game/bridge.ts` has its fields. A call that can't be answered throws an error with the reason.
+
+`game.on("day", (day) => { ... })` runs at the start of each day of the game's clock, which is in UTC.
+
+**Limits**
+
+- Calls are answered one at a time, each at least 100 ms after the last. Past 100 waiting calls, more are refused.
+- Renames stop when the mod is turned off or another game is opened.
+- A mod is closed while the account panel is open and starts again after it, without what it held in memory.
+- Names are cut at 80 characters and line letters at 12, on one line. A list that renames the same thing twice uses the last.
+- A loop that holds the page for 2 seconds is stopped with an error. Loops that `await` a timer or a call can run forever. The check goes into script blocks with no type, `module`, or a JavaScript type. It misses loops in attributes such as `onclick="..."`.
+
+- A mod has no drag and drop, so move things with pointer events (`pointerdown`, `pointermove`, `pointerup`).
+- Nothing can be pasted or dropped into a `contenteditable` block. Text fields take both.
+
+**Colors.** `var(--bg)`, `var(--text)`, `var(--accent)` and `var(--font)` are the game's. A page without a style of its own uses them.

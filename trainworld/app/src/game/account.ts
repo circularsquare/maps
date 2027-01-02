@@ -145,6 +145,7 @@ export const boardSetting = signal<BoardSetting | null>(null);
 /** `shared`: the newest `at` of a game shared with me */
 type FriendsState = { on: boolean; requests: number; shared?: number };
 export const friendsState = signal<FriendsState | null>(null);
+/** The player is at their account. Every password and email box is in this panel: no mod runs while it is open (modBox.ts). */
 export const accountOpen = signal(false);
 export const boardsOpen = signal(false);
 
