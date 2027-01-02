@@ -30,10 +30,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8634 [P3] {L:world-tooling} Famous nature draws visitors where people really go
   - Context: The data run with T-7201's, after 0.6's release branch, then attractions.json, the wiki text and the changelog item.
   - Goal: Big natural sights draw about their real visitors, at the spots where people go to see them, by one rule for the whole world.
-- T-8722 [P2] {L:world-tooling} Attractions list gets what its first run showed wrong
-  - Context: Nothing left, close it: built and reviewed, pipeline tests pass. The list itself is made once Anita has the page view file.
-  - Goal: Places that stand and can be visited are listed, and the biggest sights have their published counts
-  - Other: notes/T-7201.md, notes/T-8634.md
 - T-3764 [P3] {L:new-countries} {goal:D1} {waits:the population tile server, down until January 4} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
@@ -44,9 +40,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8732 [P2] {L:releases} Crash counts say why the track model stopped
-  - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
-  - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
 - T-8758 [P1] {L:releases} {waits:Anita 01-01 19:50: a refresh clears it, so it waits for the next update (0.6.1); tree rel601fix stays ready} Repair 0.6.0.1 is ready to go out
   - Context: Tree rel601fix, branch tw/rel601fix, cut from 4728fa1f8 with the changelog entry (9845a2530). Not tree rel0601: a launch moved that one to master (T-8762). Next: T-8752's commit cherry-picked in, its game run there, real times in the entry, typecheck, build on freeze 20261231-152131, smoke, then Anita's yes.
   - Goal: Live players no longer get straight lines all over the map after editing
@@ -116,7 +109,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: One country's tiles to zoom 14 look like the samples, with size and time measured
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
 - T-8753 [P3] {L:steam} The downloadable game is packed into an installer for Windows
-  - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list. The page put in desktop/dist/ must be without the lines deploy.py puts ahead of the doctype, or the app refuses it. Plan: notes/T-8753-plan.md
+  - Context: The packed game passes its hidden trial (notes/T-8753.md), then the installer
   - Goal: One file a player downloads, installs and plays with
 - T-8772 [P3] {L:steam} Offline play window picks and downloads places (taking, 2027-01-02, agent offlist)
   - Context: Landing 7 of notes/T-3853-plan.md; pictures and strings in notes/T-8735-design.md, Anita's yes 01-01 ('yes offline play'). Satellite is one tick. Downloads carry on closed and by themselves after a lost connection; one Update for all. Needs a plan, and the land between zones for whole countries.
@@ -128,17 +121,23 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: notes/T-8740-plan.md, landing 2: hills and their check in tools/offline_layers.py, zoom 0 to 12, one SQLite file a zone. Waits for Anita's yes to fetch 23 MB (Singapore, Toronto), a-2027-01-02-4. Japan and the world are not in it.
   - Goal: Singapore's and Toronto's hills are in one checked file each, exact to an eighth of a metre
 - T-8792 [P3] {L:steam} {after:T-8753} Downloaded game reads packed hills and railways from disk
-  - Context: notes/T-8740-plan.md, section 4: one lookup in desktop/files.cjs for the tile files of hills, later the satellite's too. Try Electron's built-in SQLite and the exact heights first. After the hills task and T-8753. Claude builder.
+  - Context: notes/T-8740-plan.md, section 4: one lookup in desktop/files.cjs for the tile files of hills, later the satellite's too. Try Electron's built-in SQLite and the exact heights first. After the hills task and T-8753. Claude builder. Satellite: notes/T-8794-plan.md, end (address order, web first for zoom 0 to 10, credit).
   - Goal: With Toronto on disk and every web host refused, its hills, real track, stations and snapping work
 - T-8793 [P3] {L:steam} Street map packed per zone for the download
   - Context: notes/T-8772-plan.md. OpenFreeMap's tiles, only the layers the game reads, zoom 0 to 14, in the tile file of T-8740, 40 km around a zone where no other zone lies, a world file to about zoom 6. Singapore first, about 14 MB in 660 tiles: needs Anita's yes. Neon, one Opus review of the layers.
   - Goal: Singapore's streets, water and names are in one checked file, and the game draws and routes as online
-- T-8794 [P3] {L:steam} {after:T-8741} Satellite pictures cut per zone for the download
+- T-8794 [P3] {L:steam} {waits:T-8772's first landing on master} Satellite pictures cut per zone for the download
   - Context: notes/T-8772-plan.md, end. tools/satellite.py makes a whole country; the download wants a file a zone, with sizes the list of places reads. satellite.py is at 1,995 of its 2,000 lines, so the cutting goes in a file of its own. Neon.
   - Goal: Each zone of Hong Kong and Puerto Rico has its satellite file, and no tile on a shared edge is missing
 - T-8795 [P3] {L:steam} {after:T-8793 and T-8792} Downloaded game reads the street map from disk
   - Context: notes/T-8772-plan.md, end. One more row in T-8792's lookup. The map's index comes from the web first and from disk when that fails; the lookup ignores the date in a tile's address, since OpenFreeMap changes it with every edition. Astra.
   - Goal: With Singapore on disk and every web host refused, the map, a bus route, a ferry and a road crossing's price work
+- T-8800 [P3] {L:steam} The world's low satellite zooms are made piece by piece
+  - Context: satellite.py low opens every zoom 11 picture at once: about 88 GB of memory for the world by the count in notes/T-8794-plan.md. Countries are fine. One world run, never joined country folders, whose border tiles can have the neighbour's side clear.
+  - Goal: The world's low zooms are made in under 8 GB, with Hong Kong's the same as today
+- T-8801 [P3] {L:steam} {after:T-8794} One command uploads a download layer and marks it
+  - Context: Map, hills, satellite and railways for the download are packed here; no task sends them to our storage or fills the uploaded field the list of places needs (T-8772). Checks sizes and SHA-256 after sending. Each upload waits for Anita's yes.
+  - Goal: A layer is sent with one command, and only then does the list of places offer it
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
 - T-2714 [P3] {L:census-totals} {waits:the world data orchestrator} Census check for the countries still on GHSL
   - Context: Configs, units and plan_edit specs landed for PE, CL, SA, OM, EG (notes/T-2714.md); Korea done in T-6793. Left: rebuild-queue jobs applying the specs and rebuilding the rows, Egypt on its replan (T-2969), then pop_vs_plan on sa fas and om wik.
@@ -257,15 +256,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P3] {L:map-look} {waits:a player meeting it, or the next data run after 0.6 (second plan in report r-aca4235f, about 15 files)} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8733 [P1] {L:map-look} The game notices stray lines and reports them
+- T-8733 [P1] {L:map-look} The game notices stray lines and reports them (taking, 2027-01-02, agent wholenet)
   - Context: The cause is found and repaired in T-8752. Left is landing 1 of notes/stray-lines-plan.md, cut down 01-01: a catch in setNetwork that frees both sets and draws once more, one count through T-8743's thrownLine, and a stray-line check when a player sends a report.
   - Goal: A failed map update draws itself again, is counted, and a player's report says if stray lines are on the map
 - T-8742 [P3] {L:map-look} {after:T-8733} Track on Adreno phones without spikes, second try
   - Context: Landing 2 of notes/stray-lines-plan.md: spikes and broken track on Adreno 650 and 830 phones, the second on 0.5.2.1, after T-7408's first try. invariant gl_Position in the line shaders; unproven, can't be tested here.
   - Goal: No new report of spikes from an Adreno phone in the two weeks after the update
-- T-8751 [P3] {L:map-look} Trip explorer and Random rider follow the passages
-  - Context: Anita 01-01: 'yea sure'. Both draw a change between stations as a straight dashed line; T-8729 makes riders walk along passages and platforms, and its path is reused here.
-  - Goal: The dashed line of a change stays inside the station, along the way riders walk
 - T-8788 [P3] {L:map-look} Stop click check fails on the rateast save
   - Context: On master, t4153-net.mjs 2 12 rateast.save fails at once: after a stop click line 0's run 1 matches no drawn stroke (-1), run 0 ends on piece 1499 but matches a stroke of piece 4024. Not known if a player sees it. T-6974 mended this fault once. Both lines are in notes/T-8784.md.
   - Goal: The cause is known, trains keep to their track after a stop click on that save, and the check passes
@@ -279,7 +275,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8642 [P4] {L:attractions} {waits:world data's data run, the code is in} Jinji Lake's point stands in the lake
   - Context: The code landed; left is the data run after 0.6.
   - Goal: Those sights stand on their shore and get drivers
-- T-8754 [P2] {L:attractions} {waits:world data plans it, after T-8722 is on master} Galapagos and San Andres get their real sights
+- T-8754 [P2] {L:attractions} Galapagos and San Andres get their real sights
   - Context: Anita 01-01: 'galapagos might be fun lets have those too. theyd be fun tourist spot'. Both become zones in batch 8. Counted: Tortuga Bay 140,224, Las Grietas 131,793, the tortoise center by the Darwin Station 148,499, Johnny Cay about 200,000. The script refuses islands and lacks these places: it needs a small table of hand-placed sights. Rows: scratch/attrrun/islands.md.
   - Goal: Tourists visit Santa Cruz's beaches and tortoises and San Andres' Johnny Cay, and Baltra airport has its 527,526 passengers
   - Other: attractions_json.py (after t8722), airport_passengers.csv
