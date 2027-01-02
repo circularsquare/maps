@@ -292,7 +292,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8612 [P4] {L:schematic} {waits:a server deploy, her yes} Community cards mark monorail, rubber-tired and cable car lines
   - Context: The shared drawing format holds only high speed and tram, so T-8604's marks don't show on cards. Needs a format field and a server deploy.
   - Goal: Cards draw those lines as the schematic does
-- T-8737 [P2] {L:schematic} Players can adjust their schematic map by hand
+- T-8737 [P2] {L:schematic} Players can adjust their schematic map by hand (taking, 2027-01-02, agent schemnames)
   - Context: Anita 01-01: many players love their schematic maps, export them and fix them in an image editor. She wants nudging lines, stations and maybe water in the game, easier than an image editor but still powerful. Design first, with pictures.
   - Goal: Anita has picked a design from pictures, and a plan says how the changes survive edits to the network
 - T-8789 [P2] {L:translations} Texts added since 0.6 get their translations
@@ -542,10 +542,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
   - Context: line 15's hover under half comes with landing 2 (T-7973)
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
-- T-8785 [P3] {L:edit-speed} Find why the T-4149 samples check speaks after bursts (taking, 2027-01-02, agent whysamples)
+- T-8785 [P3] {L:edit-speed} Find why the T-4149 samples check speaks after bursts
   - Context: notes/T-8785.md. Ruled out by reading: clicks between a state's pieces, price questions, Construct's layout. Left: the check's message names which samples differ and how far (about 15 lines), then one 60-burst run on ttcm's save, then the mend. One gap is known: a run's first stretch also hangs on the other run.
   - Goal: The cause is known, and mended if a train can be drawn off its track
-- T-8798 [P2] {L:edit-speed} City streets landing during a click don't misplace trains
+- T-8798 [P2] {L:edit-speed} City streets landing during a click don't misplace trains (taking, 2027-01-02, agent streetsland)
   - Context: Streets land about 28 s after a load and settle owed edits behind the follow-up: trains of clicked lines jump up to 890 m and more for a second, up to 30 s with quick clicks. Found by T-8785, plan from its review.
   - Goal: Only the follow-up settles owed edits, and streets landing away from every bus move no train
 
@@ -657,6 +657,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: From T-8726's review, 01-02: a NaN in a held pack's factors still ends as settled, so a bad pack could spoil its neighbors unseen. And intercity.py:129 suggests more steps when a solve stalls, which no longer helps; docs/orchestrator-world.md:76 names only SOLVE_STEPS. Check script: scratch/romania/plan/factors.py.
   - Goal: A solve stops before it starts when a stored factor is NaN, infinite or negative, and its message names the real reason
   - Other: intercity.py, joint_solve.rs, docs/orchestrator-world.md
+- T-8799 [P1] {L:world-rebuild} Rebuilt zones get a sensible level before neighbors use it
+  - Context: Found 01-02 in India's solve: 43 of Maharashtra's 97 held neighbors were just rebuilt and held only the factors of their own solo solve (0.6 to 1.05, solved ones 0.005 to 50). The state was fitted to them: 1,102 to 8,696 commuters hnk to cnr. India gets a second pass by hand. Not caused by T-8726.
+  - Goal: One pass of a country's solve is within 0.5% between zones, also when zones were rebuilt just before; on master before batch 6
+  - Other: joint_solve.rs, intercity.py, world_run.py solve
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
