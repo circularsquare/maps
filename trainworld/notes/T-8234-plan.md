@@ -1,6 +1,6 @@
 # T-8234 plan, second version: trains on single track don't trap each other, and a late turn keeps a minute
 
-Track lead, 2027-01-01, read from master 5fed04d52. Nothing was built or run. The first version failed its check (`T-8234-check.md`); it is in git.
+Track lead, 2027-01-01, read from master 5fed04d52. Nothing was built or run. Checked: pass with fixes (`T-8234-check.md`), all worked in. The version of 12-29 failed; it is in git.
 Two faults, one landing: both are in `app/src/map/trainGuard.ts`, both are drawing only, and a player (Qiufen, Discord 01-01) met them together.
 The second is a new fault; give it its own id beside T-8234 if you want one.
 
@@ -9,6 +9,9 @@ The second is a new fault; give it its own id beside T-8234 if you want one.
 - Qiufen's picture 2 (`artifacts/trainworld/feedback/discord/bug-reports/1588716898638372864-2-bug2.png`): a single track switchback. One train stands in
   the stub and needs the track a second train is standing on; the second needs the stub. "Often ends in a deadlock." No save. This is the first
   player report; the task waited for one.
+- Connor, 0.5.1.1, Discord 1586381441921450046 (pictures) and 1586381753667428384 (save `trainsworld-boston-2-day-1103.save`, same folder): at Braintree, where a single
+  track splits in two, a train on the stem and one on each branch stand nose to nose "for good". No turn back there: a plain branch traps trains the same way. The stem is
+  entered while the train on the branch it leads to needs the stem. The rule below covers it. This is the save T-8234 waited for; nobody has opened it yet.
 - Same message: the turnaround is ignored when the train is late.
 
 ## Causes, read in code
@@ -27,27 +30,32 @@ Track rules: 0 added, 0 removed, 0 rewritten (R61 and R28 already say it). Goals
 
 ## Change 1: the trap test, in `holdOnSingles`
 
+(Rewritten after a check on 01-01: a trapped train gets no slot at all, where the first draft gave it one worked out ahead, which locked both trains.)
+
 **Chain.** From stretch `q` of a row, the stretches a train takes before it can stand clear of single track: `q`, then each next one while the gap between the
-end of one and the start of the next is under the train's own length plus `GUARD_GAP_M`. Each has its way over the stretch (`BOTH_WAYS` is opposite to everything).
-The check asked how a passing place is told from a plain junction: by that length. A junction or reversal has gap 0; a crossover leg, a short throat or a loop
+end of one and the start of the next is under the train's own length. Each has its way over the stretch (`BOTH_WAYS` is opposite to everything).
+That length is how a passing place is told from a plain junction. A junction or reversal has gap 0; a crossover leg, a short throat or a loop
 shorter than the train has a gap the train doesn't fit in, and stays in the chain. It needs nothing new from the sim.
 
-**Holding.** A train holds the stretch it is on (`on`), and the one it was let onto this frame. A train that is due and waiting also counts as holding
-the stretch it waits for, for trains due after it. Without this, a steady stream the other way could keep it waiting for ever.
+**Inside and holding.** A train is inside a chain from entering its first stretch until it is clear of the last. Inside, it holds the stretch it entered last, also while it crosses a
+gap to the next. Work this out from the train's whole chain and its times (past the start of the first stretch, and not yet `SINGLE_AFTER_S` past the end of the last), never
+from the `on` of one stretch: a train standing at a stop inside the chain, or crossing a short gap, is on none, and its past stretch is skipped. A train let in this frame is inside. A train due and waiting outside counts as holding the stretch it waits for, but only for trains due after it: without this
+a steady stream the other way could keep it waiting for ever.
 
-**Trap.** Train c, due onto stretch Y, waits for train d when d holds some X, c's chain has X the other way, and d's chain from X on has Y the other way.
-c then goes `SINGLE_AFTER_S` after d is off the last such stretch of c's chain at or before X (times from `singleSpan` and d's lag, as today).
-- Tested in one order for all stretches: when each was first due (`singleWaitFrom`, else its `A`), ties by candidate. So two never wait for each other.
-- Not tested for a train already on a stretch joined to Y in one chain: waiting there helps nobody. The order below keeps it from arising;
-  two trains found that way after a clock jump are left to today's rule and its 20 minute limit.
-- `singleWaitRes` records Y, the stretch asked for, as today.
+**Trap.** Train c, outside and due onto stretch Y, is trapped while some train d holds a stretch X that c's chain takes the other way, and d's chain from X on takes Y the other way.
+- A trapped train gets **no grant this frame**: it stands where it waits for single track today and its lag grows by the frame. It is asked again next frame. No release time is worked out, so
+  nothing is reserved ahead of d, and d's own ask for Y finds it free.
+- A train inside is never tested: waiting in there helps nobody.
+- Everything else is today's: asks on a stretch in order of when they were first due (`singleWaitFrom`, else their `A`), grants, `SINGLE_AFTER_S`, same way following, the 20 minute limit.
+  Trains inside get no priority: that would bring back the check's example below.
+- The test runs for every train that is due, also where its stretch has one train or one way registered: d is often registered only on another stretch of its chain. The early `continue`s for
+  such stretches stay for the grant loop alone. So the trap test is a pass of its own before that loop, over the candidates in order of due time, and takes trapped asks out of it.
+- `singleWaitRes` records Y, `singleWaitFrom` when it was first due, as today.
+- Only trains due now are tested, never asks still ahead. The 20 minute limit is looked at first, as in the grant loop: a train it drops holds nothing. A trapped train gets all the book keeping a train held in
+  the grant loop gets (`singleHeld`, `singleWait`, lag, `gapped`, the times and place after it); share that code, don't copy it.
 
-**The check's example stays as it is.** A to J to C against C to J to B: the first train holds A-J, which the second never needs, so there is no trap. The second goes first and the
-first waits 15 s at J, as on master. Only circular cases wait longer. Three trains in a ring of waits aren't caught; the limit stays for them.
-
-**Order of work in the function:** the per stretch loop needs all asks sorted together instead of stretch by stretch. Keep one pass: registrations as now, then asks of every stretch
-in one list by due time, each judged against its own stretch's grants (today's loop, unchanged) and then the trap test. Stretches used one way only keep
-skipping the whole thing.
+**The check's example of 12-29 stays as it is.** A to J to C against C to J to B: the first train holds A-J, which the second never needs, so there is no trap. The second goes first and the
+first waits 15 s at J, as on master. Only circular cases wait longer. Three trains in a ring of waits aren't caught, nor two already trapped after a clock jump; the limit stays for them.
 
 ## Change 2: the late turn, in `update`'s last loop
 
@@ -65,8 +73,8 @@ A turn already shorter than that isn't cut at all. Every other stand is cut as t
 | `singleOn` rows | `readSingles`, `singleRow` | `trainGuard.ts` 340-397, 450, 838, 866, 1457, 1568, 1585 |
 | Times over a stretch | `singleSpan` | `holdOnSingles`, `singleUses` (timetable chart; unchanged) |
 | Grants and asks | `holdOnSingles` | itself |
-| `singleWaitRes`, `singleWaitFrom` | `holdOnSingles` | `update`, `endWait`, the copy at 671-713 |
-| `gapped` and the cut stand | `update` | itself |
+| `singleWaitRes`, `singleWaitFrom` | `holdOnSingles` | `setNetwork` (278, 342, 377), `hasState` (648), the copy at 671-713, `update`, `dropTrain` (1111) |
+| `gapped` and the cut stand | `update` | `hasState` (648), the copy at 671-713, `update`, `dropTrain` (1115), `holdOnSingles` (1548) |
 
 ## Deletes
 
@@ -91,10 +99,16 @@ Nothing.
 - Its net A-J-B-J-C has one stub as single track. Add the same with both approaches single. Two trains from A and from C, the second entering before the first is out:
   on master they stand facing each other (show that first: peak lag to the limit); after, both reach their last stop and the peak lag is at most the other's time through.
 - The check's example above: the second train's lag stays 0 and the first's under 30 s.
+- The short gap: the same net with 60 m of double track between the stub and one approach, under a train's length. Same result: the train outside waits until the other is off the approach it asked for.
+- Connor's shape: a stem and two branches, all single; one train on the stem for a branch, one on that branch for the stem. Both arrive.
 - A stream: three trains from C two minutes apart against one from A. The one from A goes before any that was due after it.
 - A turn of 180 s with the train 300 s late and freed just before it: it stands at least 60 s. A 10 s shunt stand isn't lengthened. A 120 s stand without a jump is still cut to nothing.
+- **Connor's save first, on master:** the purple lines at Braintree (Elm Street, Boston), 20 minutes of game time in the morning rush. If trains stand facing each other, this is the before; the
+  same look after the change shows them passing. If they don't, say so and go on with the switchback.
 - One look in the game on a switchback laid with the track tool at two trains, clock fast, 5 minutes: no standoff. One screenshot.
-- Typecheck. No Rust changes, no benchmark.
+- If neither look shows trains held on master in 2 runs, stop and report the shape you need.
+- Commands: `npm run test:ts --prefix trainworld/app src/map/networkEval.test.ts`, the typecheck, `play.mjs`, `changelog.py add`. New cases cite `docs/ui-map.md` "Taking single track in turn" and
+  "Never through the train ahead". No Rust changes, no benchmark.
 
 `docs/ui-map.md`, "Taking single track in turn" and "Never through the train ahead": one sentence each, rewritten in place.
 Changelog: "trains no longer block each other on single track where they turn back partway", "late trains still take a minute to turn back".
