@@ -2,6 +2,8 @@
 
 **Call made mid-build, 01-01 23:05 (orchestrator, to linetail):** Rust runs are free again, if your task needs one (agent_cargo.py, through the cores ledger).
 
+**Call made mid-build, 01-01 23:37 (orchestrator, to linetail):** Opus reviewed your work: one finding (artifacts/trainworld/review/linetail-T-8757-final-20270101233532427426-opus.md, read it). Defer the way back only when the patch has ok true (if (owed && patch.ok) deferBack = patch.back), otherwise compare at once as before; add the case owed, ok false, back [] against a row with no runRows: no diffs, no deferBack; keep the test that an ok true patch is deferred. This changes the plan's line, approved: write it in the plan. Then typecheck, the two test files and gates. No game run. Report in at most 5 lines.
+
 Planned 2027-01-01 from reading only. Nothing run, no code changed. **[read]** in code, **[log]** in saved console lines, **[likely]** not proven.
 
 **Short answer: the patch is right, and the colored line is drawn on the new path at once. The check compares two different things. The fix is in the check.**
