@@ -264,6 +264,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8751 [P3] {L:map-look} {after:T-8729} Trip explorer and Random rider follow the passages
   - Context: Anita 01-01: 'yea sure'. Both draw a change between stations as a straight dashed line; T-8729 makes riders walk along passages and platforms, and its path is reused here.
   - Goal: The dashed line of a change stays inside the station, along the way riders walk
+- T-8788 [P3] {L:map-look} Stop click check fails on the rateast save
+  - Context: On master, t4153-net.mjs 2 12 rateast.save fails at once: after a stop click line 0's run 1 matches no drawn stroke (-1), run 0 ends on piece 1499 but matches a stroke of piece 4024. Not known if a player sees it. T-6974 mended this fault once. Both lines are in notes/T-8784.md.
+  - Goal: The cause is known, trains keep to their track after a stop click on that save, and the check passes
 - T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -549,7 +552,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
-- T-8784 [P2] {L:edit-speed} Trains stay on their drawn line after quick edits (taking, 2027-01-01, agent bandkeep)
+- T-8784 [P2] {L:edit-speed} Trains stay on their drawn line after quick edits
   - Context: Cause found and replayed: how far sideways a train sits on its colored line is kept without checking that its sample places are still the same (since T-6076, in 0.6). Under 1 mm in the replay, maybe more on curves. Plan: notes/T-8784-plan.md. T-4149 is T-8785, T-4460 goes with T-8234.
   - Goal: After a burst of edits the kept values equal a whole new build, so trains sit on their line
 - T-8785 [P3] {L:edit-speed} {after:T-8784} Find why the T-4149 samples check speaks after bursts
