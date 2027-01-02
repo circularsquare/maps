@@ -137,9 +137,18 @@ const PREVIEW_CALC_MIN_MS = 50;
 const PREVIEW_CALC_REST = 2;
 const PREVIEW_CALC_MAX_MS = 250;
 
+/** What the page says about the player or itself, whichever game runs, by kind: the last of each. The start menu and the
+ * page's setup say it before there is a client, which sends it when it is made. Anything else posted with no client is
+ * about a game in hand, and there is none: it is dropped. */
+const pageTold = new Map<ToClock["kind"], ToClock>();
+function tellPage(msg: Extract<ToClock, { kind: "account" | "modded" }>) {
+  pageTold.set(msg.kind, msg);
+  current?.post(msg);
+}
+
 /** T-988: the account the clock worker syncs the slots with; `settle` settles them all again. */
 export function postAccount(ctx: CloudContext | null, settle = false) {
-  current?.post({ kind: "account", ctx, settle });
+  tellPage({ kind: "account", ctx, settle });
 }
 let accountGone: (token: string) => void = () => {};
 /** T-988: what to do when the worker's upload finds the session's token dead */
@@ -261,11 +270,9 @@ export function retryGround() {
 export function makeSandbox() {
   current?.post({ kind: "sandbox" });
 }
-/** T-3707: the page's modded marks (game/modded.ts), told to every clock worker this page starts. */
-let moddedWhy: string[] = [];
+/** T-3707: the page's modded marks (game/modded.ts), all of them each time. */
 export function postModded(why: string[]) {
-  moddedWhy = why;
-  current?.post({ kind: "modded", why });
+  tellPage({ kind: "modded", why });
 }
 /** T-1822: keep the Getting started card's progress in the save. */
 export function saveDrawings(lines: number[][]) {
@@ -647,7 +654,7 @@ export class ClockClient {
     effect(() => this.post({ kind: "buildSettings", ...buildSettings() }));
     current = this;
     setClockHost(this);
-    if (moddedWhy.length) this.post({ kind: "modded", why: moddedWhy });
+    for (const msg of pageTold.values()) this.post(msg);
     const feeds = attachClockFeeds((msg, transfer) => this.post(msg, transfer), gameStamp);
     const fed = attachDemandFeed((msg) => this.post(msg), gameStamp);
     this.sendClock = feeds.sendClock;

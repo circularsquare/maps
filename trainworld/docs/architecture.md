@@ -1603,7 +1603,8 @@ checks that every id each save stores moves.
   account; one made signed out is tied to none until the [sign-in question](ui-windows.md#account-and-leaderboards). The
   device is one browser profile, a random id in localStorage
   (`trainworld.device.v1`). The main thread posts `{kind: "account", ctx}` to the clock worker on
-  every session change; a 401 there posts `accountGone` back and the page signs out.
+  every session change, and again when the clock client is made, which is after the start menu (`tellPage`);
+  a 401 there posts `accountGone` back and the page signs out.
   - **Uploads** (the clock worker, after `writeSlot`): the save bytes as Download
     as a file writes them, the name, the card's facts (with `origin` and `edit`) and
     picture. A save by hand goes at once with `force`; a rename at once; an autosave only when it
