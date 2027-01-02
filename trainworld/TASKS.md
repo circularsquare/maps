@@ -20,7 +20,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: The data run, after 0.6's release branch, together with T-8634's and T-8642's. Every download is approved and the map reading tool is installed. Then attractions.json, the doc counts and the changelog item.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
-- T-7723 [P3] {L:world-tooling} {waits:the bus planner's own plan for the first step, asked 01-01 22:10} Driving in the hills inside a zone is too fast (taking, 2027-01-01, agent hillspacks)
+- T-7723 [P3] {L:world-tooling} {waits:the bus planner's own plan for the first step, asked 01-01 22:10} Driving in the hills inside a zone is too fast
   - Context: Settled by Anita 01-01: main roads and highways take 1.5 times as long in high hills and 2.5 times in mountains, by the map's classes round both ends, buses too. Goes with the bus update after 0.6, its data as the last data pass. Plan checked: notes/T-7723-plan.md. Pipeline part world data's, sim halves the trainworld orchestrator's.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
@@ -247,7 +247,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8721 [P3] {L:community} {waits:T-8719: one server change for both, when friends comes back} Take back a sent friend request
   - Context: From T-8718's builder: the server's DELETE (twFriendDrop, shonei-server trainworld_friends.go) refuses a person you asked, so a request sent by mistake stays 30 days. Goes with the next server deploy.
   - Goal: A Request sent row can be taken back.
-- T-8769 [P2] {L:community} Taking turns covers other games, leaving and signing out (taking, 2027-01-01, agent turnends)
+- T-8769 [P2] {L:community} Taking turns covers other games, leaving and signing out
   - Context: Landing 4 of notes/T-5138-A5-plan.md, after T-8720 (landing 3). Start menu, leaving and closing, map gone, sharing stopped, sign-out, deleted account, second tab, rename and delete. Shared maps stay switched off. Plan: notes/T-8769-plan.md
   - Goal: However a shared game is left or taken away, every edit is in the newest version or in an own copy
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
@@ -373,7 +373,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8317 [P3] {L:buses} {waits:T-8318 on master, its table of bus types} A clearer rule for how fast buses run
   - Context: Anita 12-29, for a bus update after 0.6: 'look at making a better / more transparent system for bus speed'. Today: 85% of a car's speed on that road, never under 25 km/h, 28 s a stop, local streets near stops and line ends (wiki/buses.md, sim/src/track/streets.rs).
   - Goal: A player can see why a bus line is as fast as it is and what would make it faster
-- T-8318 [P3] {L:buses} {waits:T-8607 and T-8769 on master, same files} Double decker buses
+- T-8318 [P3] {L:buses} Double decker buses (taking, 2027-01-01, agent doubledeck)
   - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Real figures, articulated too: research/bus-types.md; her reference is Mexico City. All bus types at one speed is fine (hers, 12-31). She sees prices and sizes first.
   - Goal: A bus line can run double deckers, better on busy lines with few stops
 - T-8319 [P3] {L:buses} {waits:T-8317 on master, the speed rule} Coaches for long bus lines
