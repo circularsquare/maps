@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8752 [P1] {L:map-look} Edits no longer leave straight lines across the map (2027-01-01): closed without code: Done: on master (2acf5a18c); game run on 0.6's code: 448 edits, 0 wrong segments. Players get it with 0.6.1 (T-8758)
+- T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform (2027-01-01): closed without code: Done: on master (990c49b5d); edit work on both saves the same in all 93 steps, full Rust passed on the evening round.
+- T-8716 [P3] {L:track-rework} Turn back signs where trains turn past a Terminal (2027-01-01): Turn back signs also show at a Terminal where trains stop on the way out and turn around farther on (a4013a626)
+- T-8762 [P2] {L:checks} A builder started in a release tree keeps its commit (2027-01-01): A tree made at a named commit stays there through every launch. Close check (Neon): done.
+- T-8761 [P4] {L:track-rework} Pasted track gets bundle ids of its own (2027-01-01): closed without code: Same function as T-8731, fixed there in tree copycrash.
+- T-8672 [P4] {L:demand-ideas} An opened city counts trips from unopened neighbors (2027-01-01): closed without code: Same task as T-8644, which keeps it.
 - T-8531 [P2] {L:releases} The credits name every source and its right licence (2027-01-01): The about page's corrected credits went live with 0.6 on 01-01 (website 74a9b0c); the satellite credit in the game is right on master and comes with the next update.
 - T-8687 [P2] {L:demand-ideas} Commuters who can't ride home don't count as rail trips (2027-01-01): closed without code: done. Landing 2 in b7d36e98b; riders on typical equal to the bit..
 - T-8292 [P4] {L:edit-speed} Leaving through tracks searches only as far as useful (2027-01-01): closed without code: done. Landed 40d358639; game-day-324 opens with a peak of 476 MB instead of 1,109, 42 held saves the same bytes..

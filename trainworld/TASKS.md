@@ -54,9 +54,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8743 [P3] {L:releases} Each release keeps what its error lines need
   - Context: Error lines from players name minified functions (Manila 12-19: RangeError in StartLogo), and the old build is gone. Keep each release's source maps here, never on the site, and count uncaught page errors like the other crash counts.
   - Goal: An error line from a live version leads to the line of code
-- T-8758 [P1] {L:releases} {waits:T-8752's game run, then Anita's yes to publish} Repair 0.6.0.1 is ready to go out
-  - Context: Only T-8752's straight line repair on the released commit 4728fa1f8, in tree rel0601 (branch tw/rel0601), with its changelog entry in 16 languages. Built on freeze 20261231-152131, no data upload. Publishing waits for Anita's yes.
-  - Goal: Players on the live game get the straight line repair
+- T-8758 [P1] {L:releases} {waits:Anita 01-01 19:50: a refresh clears it, so it waits for the next update (0.6.1); tree rel601fix stays ready} Repair 0.6.0.1 is ready to go out
+  - Context: Tree rel601fix, branch tw/rel601fix, cut from 4728fa1f8 with the changelog entry (9845a2530). Not tree rel0601: a launch moved that one to master (T-8762). Next: T-8752's commit cherry-picked in, its game run there, real times in the entry, typecheck, build on freeze 20261231-152131, smoke, then Anita's yes.
+  - Goal: Live players no longer get straight lines all over the map after editing
 
 ## Demand
 
@@ -99,9 +99,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
-- T-4242 [P2] {L:timetables} {waits:a plan, being written} Weekend riders follow weekend trains
-  - Context: Anita 01-01: 'we can maybe unblock weekend demand recalc', maybe as a setting. Recalculate only around lines that run on one kind of day; 2 of 40 saves have such lines. Design notes/T-4242-design.md option b, measured in T-4242-measured.md. First a fresh plan: memory measured, and whether the whole weekend as a setting is worth it.
-  - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
+- T-8767 [P3] {L:small-fixes} Build toolbars keep their layout as the modes picked change (taking, 2027-01-01, agent steadybars)
+  - Context: Max Xiong, Discord bug-reports 01-01 19:47, on 0.6: the layout of some construction tool bars is not stable when the number of modes selected changes. Modes are picked in the New game window and Modes panel since 0.6. Find which bars: buttons that move, wrap or change width as modes are switched on or off.
+  - Goal: A tool stays in the same place whichever modes are in the game
+- T-4242 [P2] {L:timetables} {waits:T-8763 and T-8764 on master} Weekend riders follow weekend trains
+  - Context: Her yes 01-01 19:33. A setting, off by default, not on phones. Plan notes/T-4242-plan.md: landings 1 (T-8764) and 2 (T-8763) first; 3, weekend riders calculated on weekend trains (Opus, 280 min), and 4, the control in Settings, are this task.
+  - Goal: With the setting on, weekend riders follow each line's weekend trains; off, every figure is today's
   - Other: also from T-3346: weekend rows with their own hours, weekend-only lines and the board's weekday/weekend tabs (half built, notes/T-3346.md and artifacts/trainworld/tt2-unported-2026-11-19.patch), reusing GabrielMoraez's PR 13, credited
 
 ## Interface
@@ -270,9 +273,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8751 [P3] {L:map-look} {after:T-8729} Trip explorer and Random rider follow the passages
   - Context: Anita 01-01: 'yea sure'. Both draw a change between stations as a straight dashed line; T-8729 makes riders walk along passages and platforms, and its path is reused here.
   - Goal: The dashed line of a change stays inside the station, along the way riders walk
-- T-8752 [P1] {L:map-look} {waits:the one game run, then the 0.6.0.1 repair with her yes} Edits no longer leave straight lines across the map (taking, 2027-01-01, agent strokefix)
-  - Context: Live since 0.4.7, two players hit it in 0.6 on 01-01. strokeSlots.ts planPatch remembers only the last stretch it laid out again, so a third can cut into the first; the edit throws and stale copies draw straight lines. Repair: top section of notes/stray-lines-plan.md. T-8733 is the guard and the count.
-  - Goal: Stretches laid out again never overlap; the same seeds give no fault, here and in a small 0.6 repair
 - T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
@@ -313,7 +313,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 12-04: do after v0.5 and post-0.5/beta bug fixing. Keep on disk at maps\trainworld as its own repo with nested trainworld\private\ (private GitHub repo backup), continue existing public repo history, rename public main -> master. Opus estimate: ~19-30 h (3-5 days, medium risk).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
-- T-3377 [P3] {L:open-source} Mod support beyond forks (taking, 2027-01-01, agent modbox)
+- T-3377 [P3] {L:open-source} Mod support beyond forks
   - Context: Level 1 (data open to any site) and level 2 (mods as a settings file) are on master. Levels 3 and 4 are open: a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
@@ -471,9 +471,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8607 [P2] {L:track-rework} Some tracks of a bundle can become any type (taking, 2027-01-01, agent sometracks)
   - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
   - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
-- T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform
-  - Context: Was T-7669, folded into T-8065 and taken out again 12-28, since it changes where trains stop. No player report. Section 5 of notes/T-8065-plan.md has what was tried, notes/T-7661-check.md point 6 the gaps. First put the lap right in edited_stops_in, where a loop against a one-sided platform comes out several laps long. Needs a plan by the track lead
-  - Goal: One rule says where each lap of a loop stops, and no loop comes out longer than drawn
 - T-8304 [P4] {L:track-rework} {goal:T4} {waits:Anita: a new rule needs her OK} Branch from a station whose platform splits over a fork
   - Context: Was T-7418, closed 12-26 as unreported; drawing from the arm works. Drawing a branch from the marker or trunk is refused. Anita kept a nearby refusal (a-2026-12-20-21); a new rule needs her OK.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
@@ -484,30 +481,24 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8682 [P3] {L:track-rework} {waits:T-8607 on master, same test file edit_table_tests.rs} A Rust test for cables run through lone stations
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
-- T-8716 [P3] {L:track-rework} {waits:built and reviewed, its last checks are running} Turn back signs where trains turn past a Terminal
-  - Context: Release review 0.6, can wait 4; notes/T-8714-plan.md, Number 4: trains that stop on the way out and turn beyond a Terminal get no signs.
-  - Goal: The signs show there, the platform the trains stop at stays recognisable, and a click on a sign turns them there.
 - T-8728 [P4] {L:track-rework} {waits:T-8713 and T-8203 on master, same file runs.rs} Opening a loop keeps each lap's stops
   - Context: From T-8165 (its notes, Opening, left out): opening an exact ring with one-way stops repeats one and loses the other; on an automatic line a one-way stop can change to the other way. Stops vanish or the route gets longer.
   - Goal: Opening a loop gives each way the stops its lap made, as both laps are cut at a place on the path
-- T-8729 [P3] {L:track-rework} People change stations along passages, inside the station (taking, 2027-01-01, agent walkways)
+- T-8729 [P3] {L:track-rework} People change stations along passages, inside the station
   - Context: Anita 01-01: in a station complex, people changing stations move as a grey bubble in a straight line. She wants them to go along the passageways and platforms and never leave the white station area.
   - Goal: Every change inside a complex is drawn along passages and platforms, with no frame rate loss on the big save
 - T-8731 [P2] {L:track-rework} Copying track a planned branch starts from no longer crashes (taking, 2027-01-01, agent copycrash)
   - Context: Found 01-01 by random edits on the shipped 0.6 model: ops_for in track/wasm/copy.rs keeps the branch point's old id, then edit.rs:75 is out of bounds. Four copies in a minute stop the track model for good. Repeat: scratch/died06/cliprep.mjs with clip-pre.twt.
   - Goal: Copying such a piece works, without the planned branch, and a test covers it
-- T-8738 [P3] {L:track-rework} {after:T-8716} platforms.rs is split in two so new rules fit
+- T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8759 [P3] {L:track-rework} A New York save opens with the red I8 banner
+- T-8759 [P3] {L:track-rework} {waits:T-8757's browser run on that save; then close it, harmless (notes/T-8759-plan.md)} A New York save opens with the red I8 banner
   - Context: ttcm's save (artifacts/trainworld/scratch/stray-lines/saves/rateast.save) opens on 0.6's code with I8, 2 places, worst node 1112: a platform's pushed rail has a 3 m kink on piece 938. Dev builds show the banner, players only see the kink. Earlier case T-8365, an old platform that fills its piece.
   - Goal: The save opens without the banner, or the kink is straightened when it loads
-- T-8760 [P1] {L:track-rework} Maglev and monorail track snaps to built track
+- T-8760 [P1] {L:track-rework} {waits:T-8607 on master (issues and text files), and the joins run on 0.6} Maglev and monorail track snaps to built track
   - Context: Discord 01-01 19:02, 0.6. No fault by reading: own type snaps like rail, other types are passed over by rule R109 without a word. First one game run: join a double monorail's and maglev's end and middle with the same type; if it fails it's a real bug. Else a tag over track that can't be joined. notes/maglev-snap-2027-01-01.md.
   - Goal: The track tool says why it doesn't snap to track of another type, and joins its own type at ends and middles
-- T-8761 [P4] {L:track-rework} Pasted track gets bundle ids of its own
-  - Context: Read by T-8731's builder, not reproduced: copy.rs ops_for copies EdgeData's bundle unchanged, so pasted track may count as parallel track of the source's bundle. First say from the code what reads a bundle id across distance, and what a player would see.
-  - Goal: A change to pasted track never moves or changes the track it was copied from, or the task is closed as harmless
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -526,12 +517,21 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8750 [P3] {L:timetables} {after:T-8665} Slower trains count their own later waits when giving way
   - Context: From T-8665 (notes/T-8665.md): train_waits uses the run time without the train's own later waits, so it thinks it can stay ahead. Explains about 83 of the 886 times a faster train still gets stuck in the test saves (Korea 55, 2zx44bbq 17).
   - Goal: The local lets the middle train by in the 15/15/10 test, and trips stay within 1%
+- T-8763 [P2] {L:timetables} {waits:T-8680 and T-8607 on master (boardstop holds clockDemand.ts, sometracks holds wasm.rs)} Demand can be told each line's weekend trains
+  - Context: Second of T-4242's four landings. The network sent to demand carries weekend trains and hours, also for lines whose way back has other stops. A parameter, off everywhere, decides whether they are read. Plan: notes/T-8763-plan.md.
+  - Goal: Weekend trains an hour and hours of service reach the demand workers' message, and with the parameter off nothing sent changes
+- T-8764 [P2] {L:timetables} City and outing populations solve on a second train set (taking, 2027-01-01, agent twinpops)
+  - Context: First of T-4242's four landings, Rust only, no figure moves. What an opened zone reads from its pack moves into one shared struct, so a second set costs 37 MB on the typical save, not 95. Plan: notes/T-8764-plan.md.
+  - Goal: A second set of a zone's populations gives the same riders as a freshly opened one and leaves the first untouched
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
   - Context: Deployed 12-25 18:16: the server counts automatic backups over 30 days old once a day and deletes nothing (TRAINWORLD_EXPIRE). Deadline: 23.1 GB on 12-25 (+767 MB/day), 32 GiB alert about Jan 6, players refused at 40 GiB about Jan 17. Her yes 12-28; deleting is on since 12-28 19:52 (setting before it: /root/shonei.env.before-expire). The count: 35,573 backups of 17,505 games, 2.65 GB, about three days of growth, so the bigger disk is needed too (T-3821-plan.md): bring Anita the exact price and steps before about January 5.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md, notes/T-3821-plan.md section 2 (if deleting frees too little, packing is designed there); the account's backups are a server landing of their own. After T-7593
+- T-8765 [P1] {L:accounts-server} A game opened from the menu reaches the account (taking, 2027-01-01, agent earlyaccount)
+  - Context: 01-01: t988-cloud fails on master and on takingturns: a game opened from the start menu while signed in isn't claimed by that device, and uploads nothing for over two minutes until a reload. Live uploads per hour are as before 0.6. Cause unknown, maybe only the scene. Notes: notes/t988-menu-open-2027-01-01.md.
+  - Goal: A signed-in player's game is claimed and uploaded however it was opened, and t988-cloud passes on master
 - T-7697 [P3] {L:cleanup} {waits:T-8438 and T-8651 on master, same docs} The reference docs are a third shorter, easier to search
   - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file
@@ -542,6 +542,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} {waits:2027-01-03, the week's count} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
+- T-8766 [P3] {L:checks} Each release checks a signed-in start from the menu
+  - Context: T-8765 (01-01): since the faster start menu, account games weren't claimed on master, and only t988-cloud saw it, run by chance for another tree. Smoke never signs in. Weigh about 12 minutes of t988-cloud once per release, from the release tree, in publish.md's checks, and beside any landing that changes main.ts's start order.
+  - Goal: A release can't go out with account saves broken, without a check on every landing
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working

@@ -53,7 +53,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 - schematic | Better schematic | The schematic map as a whole: layout on big maps, city centres, buses and ferries, settings.
 - schematic-rivers | Schematic rivers and water | Rivers drawn as one course on the right side of stations, and sea where it really is. Paused by her.
-- schematic-layout | Schematic layout fixes | Smaller layout faults: crossings and parallel lines lost, stations on the wrong side, names at busy stations.
+- schematic-layout | Schematic layout fixes | Smaller layout faults: crossings and parallel lines lost, stations on the wrong side, names at busy stations. | done:2027-01-01
 - schematic-speed | Schematic speed | How long the schematic takes to draw on big maps like all of Japan. | done:2026-12-01
 
 ## Community and accounts {area:community}
@@ -68,7 +68,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 ## Interface {area:interface}
 
-- translations | Translations | The game in more languages, and place names in the player's language.
+- translations | Translations | The game in more languages, and place names in the player's language. | done:2027-01-01
 - help-tutorial | Help and tutorial | Help panels and tutorial hovers that explain demand and the game's words.
 - map-look | Map look | How the map looks: day and night, station faces, zones not loaded yet, sounds, small drawing faults.
 - world-map | World map | The zoomed-out world map: start cameras, labels, the real rail layer at far zooms. | done:2026-12-01
@@ -76,7 +76,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 ## Performance {area:performance}
 
-- memory | Memory | Memory use of big games, sharing zone data between demand workers, phones and 32-bit browsers.
+- memory | Memory | Memory use of big games, sharing zone data between demand workers, phones and 32-bit browsers. | done:2027-01-01
 - edit-speed | Edit speed | How long an edit takes on big networks like London, all of Japan and North America.
 - solve-speed | Demand solve speed | How fast the demand answer comes back after an edit or a click.
 - solve-consistency | Same answer every time | The demand answer should not depend on load order or history. | done:2026-12-21
@@ -87,7 +87,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 - board | Anita's board | This board, and her answers reaching the orchestrator. | done:2026-12-26
 - landings | Landings and worker tools | How trees land on master, and what the orchestrator's and workers' tools commit on the way.
-- code-health | Code health | Findings of the fortnightly code health review (docs/code-health.md) worth fixing.
+- code-health | Code health | Findings of the fortnightly code health review (docs/code-health.md) worth fixing. | done:2027-01-01
 - cleanup | Code and docs cleanup | Splitting big files, removing old paths, shorter agent docs.
 - checks | Checks and agent tools | Standing checks that fail or test the wrong thing, and agent tool fixes.
 - workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs. | done:2027-01-01
