@@ -1,5 +1,7 @@
 # T-8760 plan: track that the tool in hand can't use says so
 
+**Call made mid-build, 01-02 01:02 (orchestrator, to whynot):** Opus reviewed your work (artifacts/trainworld/review/whynot-T-8760-final-20270102010032084415-opus.md, read it whole): two findings, both to fix as it says. 1: the station tag compares the build level with the track's height at the picked point, not with the piece's level range, and the height counts while the nearest piece is chosen; the same in the red refusal in toolMarks.ts; add ramp rows to pointerWork.test.ts (silent at the far level's end, text at the matching level). 2: wrongTrack looks on tk.snapMap: let trackPoint take the map, today's map as the default for lineTool.ts and trackReach.ts; add a row with moved blueprint track. Then typecheck, pointerWork.test.ts, gates, and one game look at a ramp. Report in at most 8 lines.
+
 Written 2027-01-01 against master, by reading only. Diagnosis: `notes/maglev-snap-2027-01-01.md`. Check: `notes/T-8760-check.md`
 (pass with fixes, made before stations were added; its gaps are taken in below). A Discord player on 0.6 says maglev and monorail cannot
 snap to built tracks. By reading, each joins its own type as ordinary rail does; over another type the tools show nothing.
