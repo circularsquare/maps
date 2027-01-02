@@ -263,7 +263,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P3] {L:map-look} {waits:a player meeting it, or the next data run after 0.6 (second plan in report r-aca4235f, about 15 files)} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8733 [P1] {L:map-look} {waits:T-8752 then T-8743 on master} The game notices stray lines and reports them
+- T-8733 [P1] {L:map-look} {waits:its own short plan from landing 1, being written 01-02} The game notices stray lines and reports them
   - Context: The cause is found and repaired in T-8752. Left is landing 1 of notes/stray-lines-plan.md, cut down 01-01: a catch in setNetwork that frees both sets and draws once more, one count through T-8743's thrownLine, and a stray-line check when a player sends a report.
   - Goal: A failed map update draws itself again, is counted, and a player's report says if stray lines are on the map
 - T-8742 [P3] {L:map-look} {after:T-8733} Track on Adreno phones without spikes, second try
@@ -272,7 +272,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8751 [P3] {L:map-look} Trip explorer and Random rider follow the passages
   - Context: Anita 01-01: 'yea sure'. Both draw a change between stations as a straight dashed line; T-8729 makes riders walk along passages and platforms, and its path is reused here.
   - Goal: The dashed line of a change stays inside the station, along the way riders walk
-- T-8788 [P3] {L:map-look} {waits:being planned anew: the first diagnosis was wrong (notes/T-8788.md)} Stop click check fails on the rateast save
+- T-8788 [P3] {L:map-look} Stop click check fails on the rateast save
   - Context: On master, t4153-net.mjs 2 12 rateast.save fails at once: after a stop click line 0's run 1 matches no drawn stroke (-1), run 0 ends on piece 1499 but matches a stroke of piece 4024. Not known if a player sees it. T-6974 mended this fault once. Both lines are in notes/T-8784.md.
   - Goal: The cause is known, trains keep to their track after a stop click on that save, and the check passes
 - T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once
@@ -320,7 +320,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-mods-plan.md (landing 1, the locked box; mods as a settings file, notes/T-3377-plan.md, is on master)
-- T-8724 [P3] {L:open-source} A player opens a mod from a file (taking, 2027-01-02, agent modfile)
+- T-8724 [P3] {L:open-source} A player opens a mod from a file
   - Context: notes/T-8724-plan.md (landing A of T-3377-mods-plan-2.md, checked). The locked box is on master. Hidden behind ?mods=1 until T-8725.
   - Goal: A player opens a mod an AI wrote, switches it on, and sees its panel; a broken one shows its error
 - T-8725 [P3] {L:open-source} {waits:T-8724 on master} Three example mods and a page for an AI
@@ -483,7 +483,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8633 [P4] {L:track-rework} {waits:a player who meets it} A waypoint's dot stays right while a track move waits
   - Context: Plan: notes/T-8633-plan.md, medium, needs a new save level. While a move of built track waits for Construct, a waiting line's waypoint dot stays on the old track, and a click on the line where it is drawn misses. Dot and click have to land together.
   - Goal: A waiting line's waypoint is shown and clicked where Construct puts it
-- T-8682 [P3] {L:track-rework} A Rust test for cables run through lone stations
+- T-8682 [P3] {L:track-rework} A Rust test for cables run through lone stations (taking, 2027-01-02, agent cabletests)
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
 - T-8728 [P4] {L:track-rework} {waits:T-8713 and T-8203 on master, same file runs.rs} Opening a loop keeps each lap's stops
@@ -501,9 +501,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8782 [P3] {L:track-rework} {waits:a talk with Anita, later (hers 01-01)} Trains wait at a waypoint past their last station
   - Context: Demi and Qiufen, 01-01: trains turn on tail tracks but wait at the platform, one track only. Anita: 'so like a waypoint thats kinda like a station', then 'can be on multiple tracks seems like a new feature tbh that we can file and talk about later'. Options: notes/T-8782-plan.md
   - Goal: Anita has decided whether trains wait where they turn, and whether a waypoint can cover several tracks
-- T-8783 [P3] {L:track-rework} {after:T-8234} Trains in a ring of waits on single track
-  - Context: Left by T-8234: two branches at each end of a shared middle still trap two trains, and rings of three or more trap more. A pair test for trains already inside was built and made new rings, so it came out (figures on 1,000 random layouts in notes/T-8234.md). Needs a plan that looks at the whole ring.
-  - Goal: No ring of trains, of any length, waits for each other on single track, and no layout gets worse
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -522,6 +519,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8763 [P2] {L:timetables} Demand can be told each line's weekend trains
   - Context: Second of T-4242's four landings. The network sent to demand carries weekend trains and hours, also for lines whose way back has other stops. A parameter, off everywhere, decides whether they are read. Plan: notes/T-8763-plan.md.
   - Goal: Weekend trains an hour and hours of service reach the demand workers' message, and with the parameter off nothing sent changes
+- T-8797 [P2] {L:trains-drawn} Trains leaving service wait outside a full line end
+  - Context: When a line cuts its trains, the one arriving goes out of service while the one waiting keeps the platform. It stands outside up to 20 minutes, then vanishes: 48 of 1,772 trips on the big save at 17:00. Likely mend, in hand_over: swap the two. Counted in notes/T-8783-signals.md.
+  - Goal: No train going out of service waits outside an end its own line's next train holds
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
@@ -589,7 +589,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: 01-01: about 4.6M people in 60 places are in no zone though the planner's rules read wrong there (scratch/norow/report.md). Its density test counts empty desert, and its distance test starts from the district's middle, not its people. What it leaves out stands in world_plan.json. The clear ones join batches 6 to 8 by hand.
   - Goal: A run's start lists each district over 20,000 people in no zone whose people live close together or near enough, and each one a zone holds without naming it
   - Other: world_plan.py, notes/T-5059.md
-- T-8755 [P2] {L:borders} The plan follows towns the border step moves (taking, 2027-01-02, agent rowsfollow)
+- T-8755 [P2] {L:borders} The plan follows towns the border step moves
   - Context: 01-01: the detached-piece rule (T-6033) gave whole towns to the zone around them, but the plan rows kept them, so Dhaka, Chattogram and Kishoreganj failed the gate. Moved by hand that night (scratch/bgdparked/edit.py). China's batch had none: its pieces were parts of big districts.
   - Goal: When the border step gives 90 percent or more of a district to a neighbor, its plan row names it, before batch 6 builds
   - Other: zone_borders.py prepare, world_run.py, gate_record.py
