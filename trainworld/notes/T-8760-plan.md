@@ -1,48 +1,52 @@
-# T-8760 plan: maglev and monorail join their own track, and track that can't be joined says so
+# T-8760 plan: track that the tool in hand can't use says so
 
-Written 2027-01-01 against master, by reading only. Diagnosis: `notes/maglev-snap-2027-01-01.md`. A Discord player on 0.6
-says maglev and monorail cannot snap to built tracks. By reading, each joins its own type as ordinary rail does; over another type the
-track tool shows nothing. Not for the live repair (T-8758). One landing, two steps.
+Written 2027-01-01 against master, by reading only. Diagnosis: `notes/maglev-snap-2027-01-01.md`. Check: `notes/T-8760-check.md`
+(pass with fixes, made before stations were added; its gaps are taken in below). A Discord player on 0.6 says maglev and monorail cannot
+snap to built tracks. By reading, each joins its own type as ordinary rail does; over another type the tools show nothing.
 
-**Step 2 adds a tag nobody has approved.** It waits for Anita's yes ("Not asked for"). Step 1 doesn't.
+**Approved.** Anita, 2027-01-01 19:33, asked about the track tag: "yeah sure, can do the same for stations that people are putting on
+incompatible types of track".
 
-## Step 1: one game run, before any code
+**Not in this plan:** the game run that shows whether maglev and monorail join their own track. It is done in the tree rel601fix. If it
+finds a fault, that goes to the live repair; this plan stands either way.
 
-Shows whether the bug is real. In the builder's tree, with `checks/play.mjs` on a new sandbox city, on open ground:
+## The rule, as a player meets it
 
-1. Tick Monorail and Maglev in the Modes window (the gray plus in the track bar).
-2. Draw a double monorail and a double maglev, 2 km each and well apart, on the ground. Construct both.
-3. With the same type picked, at each track's end and then its middle: hover, read `state.snapAt()` and `see.feedback()`,
-   then click it as the start and draw 1 km away on a gentle angle.
+Rest the pointer with the track or station tool on track it can't use, and the tag says why. Exceptions: none.
 
-Each of the four must show a dot (yellow at the end, red in the middle), and the new piece must share a node with the built
-track (`state.edgesFrom()`), with no refusal. A typo or setup slip may be repeated once.
+**Shared by both tools:**
+- The pointer has rested `REST_MS` (250 ms) since it last moved. Moving hides it at once, so drawing across other track never shows it.
+- The tool found nothing to snap to there, and Ctrl isn't held.
+- The nearest drawn track within the tool's own snap reach (8 px for track, 15 px for stations, which is the "right beside") is of a type
+  the tool can't use: `joins()` refuses it for track, its family differs for a station. Hidden track doesn't count.
 
-**If one of the four fails: stop and report**, with the type, end or middle, what `snapAt` gave, the tag or refusal text and
-a screenshot. Don't look for a fix and don't start step 2: the bug is then real and goes back to the orchestrator for the live repair.
-A curve refusal at a sharp angle is not a failure (maglev needs 100 m): draw that one straighter, once.
+**Track tool only:** also no spot beside track, and no real or road route or ring. Each of those is something a click would use.
+**Station tool, after its first click on open ground:** the second click only sets the direction, so the spot that counts is the first
+end. If the sim refuses the station and its first end is on such track, the red tag gets the reason as a second row, with no
+rest needed. This is also how a phone shows it, since there the first tap places the first end.
 
-**If all four pass**, save the results in `notes/T-8760.md` and go on to step 2 if Anita has said yes, else report.
+## Stations today (by reading)
 
-## Step 2: the tag
+| Station picked | On or beside | Today | With this plan |
+|---|---|---|---|
+| any kind on track | its own family's track | snaps, or a red refusal with its reason | same |
+| train | tram, monorail, rubber-tired, maglev, cable, busway | as open ground (below) | tag |
+| tram stop | train, high speed, monorail, rubber-tired, maglev, cable, busway | as open ground | tag |
+| monorail, rubber-tired, maglev, cable | any other type | as open ground | tag |
+| bus | any track but a busway | goes by roads, bus routes and busways; red "Place bus stations beside a road" if none | same |
+| port | any track | goes by the shore, with its own texts | same |
+| Auto | any track | picks the kind that fits; a mode the game has track of is always offered | same |
 
-**Rule, as a player meets it:** rest the pointer with the track tool on track you can't join, and a tag says what that track joins.
-Exceptions: none.
+**As open ground** means: a ring and "Click to start a station here". Two clicks lay a station with its own new piece of track. Crossing
+the old track on the level is refused with "Another track crosses the platform here."; along it, "The new track would run on top of existing
+track."; clear of it in height or to the side, it is built as a second station. None of these says the types don't fit. All stay as they are.
 
-**When it shows.** All of these, for every track type:
-- The pointer has rested `REST_MS` (250 ms, the select tool's resting hover) since it last moved. Drawing across other track never
-  shows it, as the pointer is moving. Any move hides it at once.
-- Nothing else takes the spot: the snap is open ground, there is no spot beside track (`hoverBeside`), no real-network or
-  road route or ring, and Ctrl isn't held for a free click.
-- The pointer is on drawn track, by the reach that would snap it if it could be joined (`railAt`), of a type
-  `joins()` refuses. Hidden track doesn't count. A track's end is covered, since its piece is drawn up to there.
+Auto never starts an open-ground station, and no station is placed while drawing track, so neither needs anything.
 
-**Starts and ends need no rule of their own.** Track is drawn click by click, and a click doesn't move the pointer. So a start
-or end clicked on such track shows the tag 250 ms after the pointer stopped, and keeps it until the pointer moves.
-A tap on a phone counts as a rest. Height isn't looked at, as it isn't when track snaps.
+## Which text
 
-**Which text.** The type with the higher join group, as the sim picks for the same pair (`check_node_with`), so a pair has one
-text everywhere. Through `describeIssues` with `JoinsOwnOnly:<Kind>`. All five texts exist:
+**Track tool:** the type with the higher join group names the text, as the sim picks for the same pair (`check_node_with`). Through the
+exported `describeIssues` with `JoinsOwnOnly:<Kind>`. All exist:
 
 | Pair | Text (reused) |
 |---|---|
@@ -51,77 +55,79 @@ text everywhere. Through `describeIssues` with `JoinsOwnOnly:<Kind>`. All five t
 | rubber-tired with train, high speed, tram, busway, monorail | Rubber-tired metro track can only join other rubber-tired metro track. |
 | monorail with train, high speed, tram, busway | Monorail track can only join other monorail track. |
 | busway with train, high speed, tram | Busways can only join other busways. |
-| train, high speed, tram with one another | none: they join |
 
-**Look.** One more row in the tag by the pointer: after the price while drawing, alone before the first click. Not red and
-no dot, since the click is still allowed.
+**Station tool:** `stopMarkers.otherTrack` with the picked kind's mode, the text the stop tool already shows: "Trains can't run here.",
+"Trams...", "Monorails...", "Rubber-tired metros...", "Maglevs...", "Cable cars can't run here." One case needs a **new string**,
+since trams may run on train track (R26):
+- `tools.tramStopTrack`, a tram stop on train or high-speed track: **"Tram stops can only go on tram track."**
 
-### Model and invariant
+**Look.** One row, not red. Track tool: after the price while drawing, alone before the first click. Station tool: in the place of "Click to
+start a station here", so the tag doesn't say two opposite things; the ring and the trips rows stay and the click still works. The "too
+far" refusal and the real-route texts keep the tag to themselves.
 
-The tool keeps one fact, `rested`: the pointer hasn't moved for `REST_MS`. The text is worked out when the tag is
-drawn, from the map as it is then. **Invariant: the tag names track that is under a resting pointer now.** Keeping the found
-type instead would need clearing after every edit, undo and type change. Finding it in `snap()` would run on every move, over the
-whole network on the views that have no near-pointer lookup. Showing it with no rest flickers.
+## Model and invariant
 
-### Changes
+One fact is kept, `restedAt`: the pointer's screen point when the timer last ran out. The pointer rests while it is still there. Nothing
+clears it, so no Stop, tool switch, reach mode or map exit can leave it stale. **Invariant: the tag is worked out when drawn,
+from the track at the spot now.** Keeping the found type would need clearing after each edit, undo and type change. Finding it in
+`snap()` would run on every move.
 
-- `app/src/map/trackSnap.ts`: new `cantJoinAt(tk, px, py)`: the nearest piece under the pointer that `joins()` refuses, as
-  the type to name, else null. Uses `edgesNear` and `railAt`; null where `pointerLocal` gives no spot, as `besideAt` does.
-- `app/src/map/tools.ts`: `rested` and its timer. `move` clears both and, for the track tool, starts the timer, which
-  sets `rested` and repaints. The leave-map handler clears both. `reset` does not: a run ending moves no pointer.
-- `app/src/map/toolMarks.ts` `placeMarks`: when `rested` and nothing takes the spot, ask `cantJoinAt`. Add the row to
-  the drawing tag, or show it alone where the tag would be hidden. One place works out the row, both branches use it.
-- `app/src/game/issues.ts`: new `cantJoinText(a, b)`, the text for two specs or empty. The only place in the app that picks it.
-- `docs/ui-building.md`, "Drawing track", **Joining track**: one sentence with the rule.
+## Changes
 
-### Stops and waypoints: no change
+- `app/src/map/wrongTrack.ts` (new): `wrongTrack(tk, px, py)` gives the text or null for the tool in hand. It asks the existing
+  `trackPoint` (lineTool.ts) for the nearest piece, then the tool's own test, then the text. If the nearest piece is usable: null.
+- `lineTool.ts` `trackPoint` and `trackSnap.ts` `railAt`: an optional reach in px, 8 as now when left out.
+- `tools.ts`: `restedAt`; `move` starts the timer after its early returns, for the track and station tools. When it runs out it keeps the
+  point and repaints.
+- `toolMarks.ts` `placeMarks`: the row, in the track branches, the open-ground branch and the red `freeGhost` tag.
+- `toolTouch.ts` `touchStop`: for track, clear `hover` with the `reset`, as `touchBack` does. Without it the tag (and today's ring) stays
+  after Stop on a phone.
+- `app/src/i18n/messages/en.json` and `context.json`: the new string with its note; the note of `stopMarkers.otherTrack` also names stations.
+- `docs/ui-building.md`: one sentence in **Joining track**, one in "Placing stations", **On open ground**.
 
-Adding a stop or waypoint on track the line can't run on already says so ("Monorails can't run here."). It stays
-different on purpose: that click is refused, so the text shows at once, and it is about running, not joining (a tram line
-may use train track, R26).
+**`game/issues.ts` isn't touched.** sometracks also holds `en.json`, `context.json` and `docs/ui-building.md`: one or two lines each here,
+in other places, so they merge. Of the map files above it holds none.
 
 ## Readers
 
 | What | Where | Owner after |
 |---|---|---|
-| `joins` | trackSnap.ts:77, :129, :204; trackKinds.ts:45 | unchanged; `cantJoinAt` is a new reader |
-| `railAt` | trackSnap.ts `snap`; xoDrop.ts, toolDelete.ts, lineTool.ts | unchanged |
+| `trackPoint` | lineTool.ts:147, :151; trackReach.ts:40 | lineTool.ts; wrongTrack.ts is a new reader |
+| `railAt` | trackSnap.ts:205; lineTool.ts:166; toolDelete.ts:74; xoDrop.ts:69 | trackSnap.ts |
 | `REST_MS` | hoverRest.ts:152; travelTime.ts:178, :218 | hoverRest.ts; tools.ts is a new reader |
-| `hoverBeside` | tools.ts:207, :209, :536, :570; toolMarks.ts:323; trackDraw.ts, toolTouch.ts, trackReach.ts | tools.ts `move` |
-| `JoinsOwnOnly:*` | issues.ts:56, :129-134; issueTexts.test.ts:25 | issues.ts |
-| `snap` | tools.ts:443, :566; trackDraw.ts:41; toolTouch.ts:51; stationAuto.ts:22; stationTool.ts:206 | not changed |
+| `stopMarkers.otherTrack` | stopMarkers.ts:871 | i18n; wrongTrack.ts is a new reader |
+| `JoinsOwnOnly:*` | issues.ts:56, :129-134; issueTexts.test.ts:25 | issues.ts, unchanged |
+| `joins` | trackSnap.ts:77, :129, :204; trackKinds.ts:45 | unchanged; wrongTrack.ts is a new reader |
+| `freeFirst` | toolTouch.ts:164 | stationFree.ts, unchanged; toolMarks.ts is a new reader |
 
 ## Deletes
 
-Nothing is replaced. The comment on `TrackNode.kind` in `app/src/game/types.ts` ("where it is a tram's (2 or 3)") is wrong since
-monorail: correct it in the same landing, and its copy in `app/src/workers/protocolState.ts`.
+Nothing is replaced. The comment on `TrackNode.kind` in `app/src/game/types.ts` ("where it is a tram's (2 or 3)") is wrong since monorail:
+correct it here. Its copy in `workers/protocolState.ts` is held by sometracks: leave it, and say so in the report.
 
 ## What the player will see
 
-With the monorail tool, resting on ordinary track shows "Monorail track can only join other monorail track." Moving on
-hides it. Nothing changes in what snaps, what a click lays, or what is refused.
-
-## Not asked for
-
-- The tag itself. Ask Anita: when a player rests the track tool on track it can't join (monorail on ordinary track, say), should a small
-  tag say "Monorail track can only join other monorail track."? Today nothing is shown, and a player took that for a bug.
+With the monorail tool, resting on ordinary track shows "Monorail track can only join other monorail track." With a monorail station,
+"Monorails can't run here." With a tram stop on train track, "Tram stops can only go on tram track." Nothing changes in what snaps, what
+a click lays, or what is refused. **Not asked for:** nothing.
 
 ## Edit time, derived state, rules, goals
 
-- **Edit time:** none. No edit, preview or snap does more work. A pointer move clears and sets a timer. The lookup runs
-  only at rest, each time the tag is drawn, over pieces near the pointer.
-- **Derived state:** none.
-- **Track rules:** 0 rows added, 0 removed. R109 already says it.
+- **Edit time:** none. A move sets a timer. The lookup runs when the tag is drawn at rest, over pieces near the pointer.
+- **Derived state:** none. **Track rules:** 0 rows added, 0 removed (R26 and R109 already say it).
 - **Goals:** no refusal, rollback or undone edit is added.
 
 ## Production files
 
-- `trainworld/app/src/map/trackSnap.ts#cantJoinAt` (new function)
+- `trainworld/app/src/map/wrongTrack.ts#wrongTrack` (new file)
+- `trainworld/app/src/map/lineTool.ts#trackPoint`
+- `trainworld/app/src/map/trackSnap.ts#railAt`
 - `trainworld/app/src/map/tools.ts#Tools#move`
 - `trainworld/app/src/map/toolMarks.ts#placeMarks`
-- `trainworld/app/src/game/issues.ts#cantJoinText` (new function)
+- `trainworld/app/src/map/toolTouch.ts#touchStop`
 - `trainworld/app/src/game/types.ts#TrackNode`
-- `trainworld/app/src/workers/protocolState.ts#ClockNode`
+- `trainworld/app/src/i18n/messages/en.json`
+- `trainworld/app/src/i18n/context.json`
 - `trainworld/app/src/map/pointerWork.test.ts#game#moves`
 - `trainworld/docs/ui-building.md`
 - `trainworld/notes/T-8760.md` (new)
@@ -130,21 +136,37 @@ hides it. Nothing changes in what snaps, what a click lays, or what is refused.
 
 - **First, on the untouched tree:** `npm run test:ts --prefix trainworld/app src/map/pointerWork.test.ts`. This plan ran nothing, so
   master's result isn't known. If it fails there, report that and go on.
-- **Unit test:** rows in the `moves` table of `pointerWork.test.ts`, citing docs/ui-building.md "Drawing track". They must show:
-  - `cantJoinAt` names monorail for the train tool on monorail track and for the monorail tool on train track, and maglev for monorail with maglev
-  - null for tram on train track, for a type on its own track, on open ground and on hidden track
-  - distant track adds no work, which the table already counts for each row
-- **Typecheck:** `tsc --noEmit` in `trainworld/app`.
-- **Game run, in step 1's open game** (reload after the edits), with one train track added:
-  - monorail tool resting on the train track, before the first click and while drawing: `see.tags()` has the text both times; one screenshot
-  - a pointer drawn across that track without stopping: no such tag
-  - the same spot with "Snap beside track" on: no tag, the blue ring as before
-- **Done:** all of the above pass and the docs sentence is in. No Rust, WASM interface, benchmark or standing check.
-- **Strings:** 0 new, 5 reused. **Changelog:** one item, area `track`, for step 2 only.
+- **Unit test:** rows in `moves` of that test, citing docs/ui-building.md "Drawing track" and "Placing stations". Each compares the whole
+  text, so a wrong key can't pass as the fallback text:
+  - track tool: train on monorail and monorail on train give the monorail text, rubber-tired on train the rubber-tired one; tram on train,
+    own type, open ground and hidden track give null
+  - station tool: monorail station on train track, train station on tram track, tram stop on train track (the new string); own family gives
+    null; 12 px beside the track the station tool answers and the track tool doesn't
+  - distant track adds no work, which the table counts for each row
+  - If `wrongTrack.ts` can't be imported in that test because of `lineTool.ts`, move `trackPoint` as it is to `trackSnap.ts`.
+- **Typecheck:** `npx --prefix trainworld/app tsc --noEmit`, or by the runner's own route where that is refused.
+- **Game run** (`checks/play.mjs`, new sandbox city, one built train track and one monorail track), by `see.tags()`:
+  - monorail tool resting on the train track, before the first click and while drawing: the text both times; one screenshot
+  - a pointer drawn across without stopping: no text; "Snap beside track" on: the blue ring, no text
+  - monorail station resting on the train track: the text in place of "Click to start a station here"; after the first click there, on the
+    level, the red tag has both rows; one screenshot. Auto at the same spot: a train station's ghost, no text
+  - touch: tap the train track with the monorail tool, wait, tap Stop: the tag goes
+- **Done:** all of the above pass and the docs sentences are in. No Rust, WASM interface, benchmark or standing check.
+- **Strings:** 1 new, 6 reused. **Changelog:** one raw item, area `track`; the orchestrator decides if a tag is worth a line.
 
 ## Estimate
 
-An estimate from the size of the work, not from a matching landed task: step 1 about 15 minutes, step 2 about 45, so about 60 in
-all, with about 15 minutes of game checks. Builder: Gemini Neon.
+From the size of the work, not a matching landed task: about 70 minutes, about 15 of them game checks. Builder: Gemini Neon.
 
 VERDICT: simplest
+
+## Decided after the second check (T-8760-check2.md, 01-01)
+- `restedAt` is cleared on `move()`, camera moves included, before the timer starts; the timer does nothing unless the track or station tool is
+  on and reach mode is off.
+- On a phone the first tap with the track tool shows the tag too: the lone tag is the fallback whenever no other tag is shown, also with
+  `tk.start` set.
+- **Stations: the tag never shows where a click would work.** Track on another level than the one being built is skipped; a refused first end
+  gets the reason only when the track it is on is on the same level.
+- `wrongTrack` gives nothing when `edgesNear` gives null (zoomed far out), so it never scans the whole network.
+- The new key goes in its alphabetical place in en.json and context.json; run checks/i18n.mjs.
+- The monorail and maglev joins (step 1) are run on 0.6's code apart from this task; start only when that run has reported.
