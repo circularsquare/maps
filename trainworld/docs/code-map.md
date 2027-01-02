@@ -560,6 +560,7 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 - `release/builds.py` maps build ids to releases. `release/new_zones_map.py` is the only release script workers may run. It writes to the worker's scratch folder by default. Gemini workers must omit `--out`.
 - `corridor_file.mjs`, `inter_trips.mjs`, `fare_bits.mjs`, `country_table.mjs`, `flags.mjs`, `place_names.mjs`, `place_names_rules.mjs`, `place_names_check.py`: generated tables, flags, localized place names
 - `wiki_build.py`, `wiki_site.py`: wiki figure fill and website build
+- `satellite_look.py`, `satellite.py`, `test_satellite.py`: Earth Genome satellite compositing rule, offline tile builder/checker/world estimator and tests (T-8741)
 - `analytics/index.html`, `analytics/make_countries.py`, `feedback-inbox/index.html`, `sharepreview/worker.js`, `opensource/export.py`: analytics, inbox, share preview worker, OSS export
 
 ### ops/, aws/ and country/
