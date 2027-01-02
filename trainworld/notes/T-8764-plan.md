@@ -10,4 +10,4 @@ VERDICT: simplest
 - trainworld/sim/src/demand/everyday.rs#EverydayApi#EverydayPack(new)#twin(new)#beside#mem_into
 - trainworld/sim/src/demand/api.rs#DemandApi#twin(new)
 
-The twin's own bytes are counted in `everyday.rs#mem_into`; `demand/mem.rs` is held by tree boardstop and stays as it is.
+The bytes of the twin are counted in `everyday.rs#mem_into`, in no other file (another tree holds the memory table).

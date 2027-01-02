@@ -2,7 +2,7 @@
 
 Written 2027-01-01 against master 9ece37a6b. Design and older counts: `T-4242-design.md`, `T-4242-measured.md` (this plan replaces
 the design's ten period slots). Anita decided on 01-01 that it is a setting; it is **off by default**. Paths are from `trainworld/`.
-Second version, 01-01: the gaps of `T-4242-check.md` are worked in and the open questions are decided.
+Third version, 01-01: the gaps of `T-4242-check.md` and `T-4242-check2.md` are worked in. Anita said yes to the setting and to the line for games that are too big.
 No goal in GOALS.md becomes less true: with it off nothing changes, and Performance 2 is judged with it off.
 
 ## Pick
@@ -113,12 +113,17 @@ so the 100% row is what ticking the box does to them as they are.
   `tabLimited()`). The three callers of `serviceFromSnapshot` in the app pass it.
 - New `demandWorkerRest.ts`: `solveRest(r)`. For each cluster: twins, `setUpPops` on the weekend network (the job's with the two arrays replaced, cut by
   the same `splitClusters`), then per period free flow, the crowding rounds and the hold, as `step` does, with each population's loads times its rail
-  riders' mean weekend factor before they are added. Then `figures`, as a whole solve's. Ends at once when `state.pending` is set, the twins freed in a
-  `finally`. It never writes `state`, `trail`, `held`, `cities` or `roundsHeld`, so map questions are answered meanwhile, and it counts no work units.
+  riders' mean weekend factor before they are added. Then `figures`, as a whole solve's. The twins are freed in a `finally`. It never writes `state`, `trail`, `held`, `cities` or `roundsHeld`, so map questions are answered meanwhile, and it counts no work units.
 - **It doesn't run** without `job.weekend`, in the aux worker, for one zone's rough solve (`job.only`), or where a city edit ended at its
   local result (`r.endHere`).
-- It also ends when a zone waits to open again at another level (`reopenLater`, which waits while the worker is busy), or a zone's finer detail would wait out the
-  stage, minutes on a big save. The solve that follows the opening ends the stage in the other workers.
+- **Only the page ends the stage, and always in every solving worker at once.** A worker never leaves by itself: one that did would leave the workers waiting
+  for its loads in `partners()` for ever, `done` never sent. Two things end it, read by one test `restStops(version)` in every loop and wait of the
+  stage: a newer solve (`state.pending`), or the new message `endRest` with this version (`state.restEndGo`, which wakes the worker, and which a
+  worker that hasn't reached the stage yet finds set). `partners()` gets its stop test as an argument, so the weekday's waits are as now.
+  A worker that dies ends it too: the solve is sent again to all.
+  - The one sender now is `relevel` (`demandLodState.ts`): a zone in the solve that opens again at another level waits while its worker is busy
+    (`reopenLater`), minutes on a big save. It calls new `endRest()`, which posts to all solving workers and sets the solve's `weekend` to false, so
+    parts still on their way are dropped and the weekend counts as owed again. `dispatch` doesn't ask for a weekend while a zone is opening again.
 - **`done` is sent after the weekend, not before**: `run` calls `solveRest(r)` and then `finishJob(r)`, also when an edit stopped the stage. Chosen over a second
   `restDone` message because it needs no new state. Everything that reads `done` then means "this worker is idle": its memory includes the weekend's
   peak, so `overNeed` doesn't take that for waste and restart it; `solving()` and `quietIn()` hold `memCheck` back; and `solveDone`'s re-deal comes after
@@ -134,18 +139,30 @@ so the 100% row is what ticking the box does to them as they are.
 - **Kept over a reload by `writeCache`** (not `cacheSolved`, which only ends a load's card). The weekday's final is written as now, so leaving the page
   during the stage loses nothing, and `publishRest` writes again. `writeFinal` skips a network it has already kept, so it gets `cachedRest`, read as
   `cachedModes` is: skip only if `cachedRest` or these days have no weekend. The load's own weekday final then can't overwrite kept weekend figures.
+  `dropEarly` and `applyCache` set it to false, with `cachedModes`.
+- **Left as it is: the weekend between a load's final and its quiet refresh.** For those 2 minutes and the stage, a Saturday or Sunday is fed and paid by the old rule,
+  though the kept file had the right weekend for the same network. Keeping it takes more than a line or two: the file doesn't say whether its days had a weekend, so that is a new
+  field; `publish` would take three days from the kept result and give them this solve's version, which `writeFinal` and every question check; and
+  `refreshDays` would have no `rest` to make them from. Weekdays and leaderboards are not touched. If players notice, the cheap step is no 2-minute
+  wait in `refreshSoon` when only the weekend is owed, which leaves only the stage.
 - **Room: `weekendRoom()` in `demandClientMemory.ts`**, asked by `dispatch` each time; the message gets `weekend` only on true.
   - null until this page has solved the whole network once (`solvedHeld()`): before that the workers haven't grown yet, and any answer would be a guess. So a
     load never asks for the weekend itself; `refreshOwed()` also counts "wanted, not asked for, and there is room", and the quiet refresh does it.
   - false once `ranOut`, so a worker that ran out of memory in the stage is solved again without it, once, never in a loop.
   - else `memHeld()` (the workers **and the rest of the page**) plus a quarter of the solving workers' WASM against 0.85 of `memBudget()`, the line the
-    Cores row turns red at, as one shared constant. Measured growth is 10-22%. The quarter is left out once a solve of this page has had its weekend,
-    since the memory then already holds it; otherwise a game near the line would switch back and forth.
+    Cores row turns red at, as one shared constant. Measured growth is 10-22%. The quarter is left out once the memory already holds a weekend;
+    otherwise a game near the line would switch back and forth. That is one number, `restHad`: the version of the last solve whose weekend came in
+    (`publishRest`), counted only if newer than `versionBeforeGame`, so another game in the same tab starts without it, and set to -1 by `spawn`, so a
+    restarted or added worker does too.
   - Worked out, not measured: on a computer with 8 GB or more the limit is 6.8 GB. The typical and the big save fit, a 7,000-station one may not.
 - Tests: `purposeRows.test.ts`: no `rest` gives today's views to the bit, and `rest` equal to the weekday gives today's Saturday and Sunday to the
   bit. `demandKept.test.ts`: an edit during the stage frees the twins and is solved as now; memory isn't checked before `done`; `refreshDays` keeps the
-  weekend; the second write isn't skipped and a later weekday final doesn't replace it; after `ranOut` no weekend is asked for. The whole file
+  weekend; the second write isn't skipped and a later weekday final doesn't replace it; after `ranOut` no weekend is asked for;
+  a new game and a restarted worker each bring the quarter back. The whole file
   passes once with the setting on.
+- Test for the hang, in two halves. `demandKept.test.ts`: with two solving workers, a zone opening again during the stage sends `endRest` to both, parts that come
+  later are dropped, and the weekend is owed. `demandWorkerQuery.test.ts`, which runs worker code: a wait in `partners()` for loads that never come
+  returns on `endRest`, and returns at once when `endRest` came first.
 - Stop rule: with the setting off, `figure-net` and `edit-work.mjs --saves typical` equal master in the same run. If not, stop.
 
 **4. The control, docs and wiki.**
@@ -178,7 +195,7 @@ the stage runs only after a whole solve and stops between two populations, where
 
 ## Derived state
 `SolveGot.rest`, its copy in `settled`, and the twins. All belong to one solve: replaced with it, freed with it, never patched. `cachedRest` says what the
-kept file holds and is set where `cachedHash` is.
+kept file holds and is set where `cachedHash` is. `restHad` and `restEndGo` are solve versions, so an older one never counts.
 
 ## Readers (grep of app/src, sim/src, checks, tools)
 - `demand_tph`: wasm/schedule.rs:384 (owner of the export), hours_tests.rs:93, :111. Export read by clockDemand.ts:558, frontier.rs:284, edit_fuzz.rs:543, daily.rs:563.
@@ -188,6 +205,7 @@ kept file holds and is set where `cachedHash` is.
   at :334, :485, :524, :676, :722, :788, :796 and demandAside.ts:339, :343, :376 don't pass it.
 - `settled`: demandClientPublish.ts:100, :104, :144, :287, demandClient.ts:311. `writeCache`: demandClientPublish.ts:410, :573 (local results only), demandKept.test.ts.
 - `done`: demandClientSolve.ts:562. What it drives: `doneBy` (demandClientMemory.ts:430, demandClientPublish.ts:159), `solveDone`, `staleDone`, `respawn`, `memSoon`.
+- `partners`: demandWorkerSolve.ts:109, :230 (both the weekday's) and the new stage. `relevel`: demandLodState.ts.
 - `memHeld`: demandClientMemory.ts:412, :498. `ranOut`: demandAside.ts:130, :134, demandClientMemory.ts:192, :341. `refreshOwed`: demandClientPublish.ts, `solveDone`, `refreshSoon`, `refreshNow`.
 - `serviceFromSnapshot`: demandClient.ts:624, demandClientCache.ts:427, :449 (these three pass the setting from landing 3); checks/figure-net.mjs:74,
   cityBubbles.test.ts:683, demandKept.test.ts:1138 keep the default.
@@ -212,13 +230,16 @@ Nothing old stays beside the new: the weekday rule is the fallback and is still 
 - trainworld/app/src/workers/demandCache.ts#canonical
 - trainworld/app/src/workers/demandProtocol.ts#ToDemand#FromDemand
 - trainworld/app/src/workers/demandWorkerRest.ts#*(new file)
-- trainworld/app/src/workers/demandWorkerSolve.ts#run
+- trainworld/app/src/workers/demandWorkerSolve.ts#run#partners
+- trainworld/app/src/workers/demandWorkerState.ts#state#restStops(new)
+- trainworld/app/src/workers/demand.worker.ts#endRest(new message)
+- trainworld/app/src/workers/demandLodState.ts#relevel
 - trainworld/app/src/workers/demandWorkerTools.ts#sumAll#jobTools
 - trainworld/app/src/workers/solveGot.ts#SolveGot
 - trainworld/app/src/workers/demandClientSolve.ts#dispatch#receive
-- trainworld/app/src/workers/demandClientPublish.ts#daysOf#settle#refreshDays#publish#publishRest(new)#refreshOwed#refreshNow
-- trainworld/app/src/workers/demandClientCache.ts#writeFinal#cachedRest(new)
-- trainworld/app/src/workers/demandClientMemory.ts#weekendRoom(new)
+- trainworld/app/src/workers/demandClientPublish.ts#daysOf#settle#refreshDays#publish#publishRest(new)#endRest(new)#refreshOwed#refreshNow
+- trainworld/app/src/workers/demandClientCache.ts#writeFinal#applyCache#dropEarly#cachedRest(new)
+- trainworld/app/src/workers/demandClientMemory.ts#weekendRoom(new)#restHad(new)#spawn
 - trainworld/app/src/workers/demandSums.ts#DayInput#dayViews#dayResults(new)#blendDays(new)
 - trainworld/app/src/workers/demandClient.ts#constructor
 - trainworld/app/src/game/ui.ts#DisplaySettings#weekendTrips(new)
@@ -258,3 +279,6 @@ its first half would show nothing that can be checked.
 - Goal: Players can have weekend riders follow weekend trains, and are told when their game is too big for it.
 
 VERDICT: simplest
+
+## Decided 01-01 (orchestrator)
+Landing 3 takes the cheaper step: when only the weekend is owed, the quiet refresh skips its 2-minute wait.
