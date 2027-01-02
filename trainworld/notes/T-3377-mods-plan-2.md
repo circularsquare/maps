@@ -240,3 +240,12 @@ The rows don't promise "no internet": in Chrome a mod can still make the browser
 Building at normal prices, once someone asks for more than Map Sketch does. Changes to fares and rules, with the save marked, taking in the settings file that is now hidden. Phones. A list of other people's mods.
 
 VERDICT: simplest
+
+## After the plan check (orchestrator, 01-02 04:10; these win over the text above)
+Check: notes/T-3377-check-2.md, passed with fixes.
+- **A mod always looks like a mod.** The panel's bar and every error of a mod start with a fixed "Mod" tag the mod can't change, and the error names the mod. Errors are shown at most once a second per mod, the last one wins.
+- **The start guard:** the note is cleared only after the mod has run for 10 seconds, never by closing the page; so the test closes the page after 1 second and finds the mod off.
+- Calls are allowed one by one, by name (`can(page)`), never by group. Never on the start menu: a game has to be open.
+- `docs/modding.md` joins landing A's Production files; the new rules go under "Mods that are a web page", and `mods.test.ts` cites that.
+- `mod-examples.mjs` also runs when `types.ts` or `clockSaves.ts` change.
+- Landing B comes before C as planned. `radio.html` stays out; `getTimetable`'s sample is checked all the same.
