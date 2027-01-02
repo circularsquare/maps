@@ -7,6 +7,7 @@ const path = require('node:path');
 
 /** Players' saves are kept under this address: changing it hides every one of them. */
 const PAGE = 'app://trainsworld/';
+const DESKTOP = 'https://anita.garden/trainsworld/desktop.json';
 const INNER = PAGE + 'net/';
 /** The web addresses the game's files come from. The hills' bucket is named, since anyone can have one on that host. */
 const WEB_FILES = [
@@ -31,7 +32,7 @@ const isWebFile = (url) => WEB_FILES.some((start) => url.href.startsWith(start))
 /** Whether the page may ask for `address` at all. */
 function mayAsk(address) {
   const url = parsed(address);
-  return !!url && (url.protocol === 'blob:' || url.protocol === 'data:' || url.href.startsWith(PAGE) || isWebFile(url));
+  return !!url && (address === DESKTOP || url.protocol === 'blob:' || url.protocol === 'data:' || url.href.startsWith(PAGE) || isWebFile(url));
 }
 /** Whether the window may go to `address`: only the game's own page, never a file fetched for it. */
 function isPage(address) {
@@ -134,4 +135,25 @@ function answers({ dist, files, fetchWeb }) {
   };
 }
 
-module.exports = { PAGE, INNER, mayAsk, isPage, opensOutside, answers };
+const parts = (s) => typeof s === 'string' && /^\d+(\.\d+)+$/.test(s) && s.split('.').map(Number);
+function isNewer(version, current) {
+  const a = parts(version), b = parts(current);
+  if (!a || !b) return false;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+
+function latest(manifest) {
+  const valid = (d) => parts(d?.version) && typeof d.dataVersion === 'string'
+    && /^(?:v\d+(?:\.\d+)+|\d{4}-\d\d-\d\d[a-z]?)$/.test(d.dataVersion)
+    && Array.isArray(d.files) && d.files.length && d.files.every((f) =>
+      typeof f?.url === 'string' && /^https:\/\/[^/\s]+\/\S+$/.test(f.url) && Number.isSafeInteger(f.size)
+      && f.size > 0 && typeof f.sha256 === 'string' && /^[a-f0-9]{64}$/.test(f.sha256));
+  const list = manifest?.downloads;
+  return Array.isArray(list) && list.every(valid) ? list[0]?.version : undefined;
+}
+
+module.exports = { DESKTOP, isNewer, latest, PAGE, INNER, mayAsk, isPage, opensOutside, answers };

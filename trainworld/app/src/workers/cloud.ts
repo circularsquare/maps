@@ -9,7 +9,7 @@
 import { t, tNumber, type MessageKey } from "../i18n";
 import { workerText } from "../game/loadText";
 import { confirmed, copyOf, decide, type Sent, type TurnAnswer, type TurnState } from "./turn";
-import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type SharedTie, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
+import { newerKey, backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type SharedTie, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
 import { adoptShared, changeShared, closeShared, copyToOwn, readShared } from "./sharedSlot";
 export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, tieOf, withoutForkTime } from "./versions";
@@ -99,7 +99,7 @@ export function whyText(why: string): string {
     case WHY_FULL: return t("cloud.full");
     case WHY_TOO_BIG: return t("cloud.tooBigLimit", { limit: t("accountPanel.megabytes", { size: tNumber(MAX_SAVE / 1048576) }) });
     case WHY_DAMAGED: return t("cloud.damaged");
-    case WHY_NEWER: return t("clockWorker.newer");
+    case WHY_NEWER: return t(newerKey());
     default: return workerText(why);
   }
 }

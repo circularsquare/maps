@@ -7,6 +7,19 @@ import { after, beforeEach, test } from 'node:test';
 import files from './files.cjs';
 
 const { INNER, PAGE, answers, isPage, mayAsk, opensOutside } = files;
+test('the exact release address is allowed directly and refused by the file proxy', async () => {
+  assert.ok(mayAsk(files.DESKTOP));
+  assert.ok(!mayAsk(files.DESKTOP + '?version=1'));
+  assert.equal((await get(INNER + files.DESKTOP.slice(8))).status, 404);
+});
+
+test('only a complete release list can announce an update', () => {
+  const d = { version: '0.10', dataVersion: 'v0.6', files: [{ url: 'https://example.org/a.zip', size: 1, sha256: 'a'.repeat(64) }] };
+  assert.ok(files.isNewer(files.latest({ downloads: [d] }), '0.9'));
+  for (const v of ['0.9', '0.9.0', '0.8', 'broken', undefined]) assert.ok(!files.isNewer(v, '0.9'));
+  for (const bad of [null, {}, { downloads: [d, {}] }, { downloads: [{ ...d, files: [] }] }]) assert.equal(files.latest(bad), undefined);
+});
+
 const root = mkdtempSync(join(tmpdir(), 'tw-desktop-'));
 after(() => rmSync(root, { recursive: true, force: true }));
 const put = (at, text) => { mkdirSync(join(root, at, '..'), { recursive: true }); writeFileSync(join(root, at), text); };

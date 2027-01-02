@@ -42,7 +42,8 @@ def load(root, now):
     m = os.path.join(root, MANIFEST)
     if not os.path.exists(m):
         return now, {rel: now for rel in present(root)}
-    data = json.load(open(m, encoding="utf-8"))
+    with open(m, encoding="utf-8") as manifest:
+        data = json.load(manifest)
     if isinstance(data, list):
         built = int(os.path.getmtime(m))
         return built, {rel: built for rel in data}

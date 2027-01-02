@@ -1,3 +1,4 @@
+import { isNewerError, newerKey } from "../workers/saveFile";
 import { t, type MessageKey } from "../i18n";
 import { addressLimited, mobileDevice } from "../workers/deviceMemory";
 // T-2545: what a load that fails says. A memory failure says so; any other or unknown one says it
@@ -26,7 +27,7 @@ export function workerText(s: string | undefined): string | undefined {
 export const isMemoryFailure = (why: string) => /out of memory|could not allocate|allocation failed|WebAssembly\.Memory|Array buffer allocation/i.test(why);
 
 /** The sentence for a load that failed with `why`; T-3948: a save from a newer version says so (`SAVE_NEWER`). */
-export const loadFailKey = (why: string): MessageKey => (why.includes("clockWorker.newer") ? "clockWorker.newer" : isMemoryFailure(why) ? outOfMemoryKey() : "loadText.failed");
+export const loadFailKey = (why: string): MessageKey => (isNewerError(why) ? newerKey() : isMemoryFailure(why) ? outOfMemoryKey() : "loadText.failed");
 /** T-4744: a failure with a sentence of its own for the screen: a load the memory check stopped once its network was in,
  * a tab older than the published game */
 const REFUSED = "refused: ";

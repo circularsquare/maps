@@ -9,6 +9,7 @@ import { choosing } from "./loading";
 import { fetchShared, isOtherChannelGame, newGameId, stampAll, writeShared, type GameFacts, type SharedLists, type SharedWithMe } from "../workers/cloud";
 import { slotOfMap, withMap } from "../workers/sharedSlot";
 import { tieOf, type Copy } from "../workers/versions";
+import { newerKey } from "../workers/saveFile";
 import { t, tList } from "../i18n";
 
 /** Only against a test server until friends can take turns (T-5138-A5 to A7): a page that shares but cannot save a
@@ -88,7 +89,7 @@ export async function fetchSharedGame(r: SharedRow) {
   const facts: Partial<GameFacts> = { day: r.day, cities: r.cities, lines: r.lines, stations: r.stations, cash: r.cash, mode: r.sandbox ? "sandbox" : undefined };
   const got = await fetchShared(ctx, r.map, { name: r.name, facts });
   if ("end" in got) return t("clockWorker.mapClosed");
-  if ("failed" in got) return t(got.failed === "damaged" ? "clockWorker.saveDamaged" : got.failed === "newer" ? "clockWorker.newer" : "startMenu.downloadFailed");
+  if ("failed" in got) return t(got.failed === "damaged" ? "clockWorker.saveDamaged" : got.failed === "newer" ? newerKey() : "startMenu.downloadFailed");
   return { got, acct: ctx.acct };
 }
 /** Its slot, found or made: another tab may have opened it meanwhile. */

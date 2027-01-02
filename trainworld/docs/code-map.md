@@ -495,7 +495,8 @@ An Electron window on the built page, plain JavaScript with no build step. `pack
 
 - `main.cjs`: the window, its locks (what the page may ask for, where links open) and closing, which waits for the page's save through `twClosing` (`app/src/main.ts`). A crashed page is loaded again. Saves live in `trainsworld` under the user's app data.
 - `files.cjs`: answers every `app://` request: the built game's files, and the web's files under `net/<host>/` from `files/<host>/` in the app's data folder, else from the web. It holds the one list of web hosts.
-- `trial.mjs`: runs the app on a hidden desktop against Chrome on the same build. `files.test.mjs`: the answers and the lists, in Node.
+- After the menu or game opens, `main.cjs` checks the first release in `desktop.json` once without cookies. `files.cjs` admits that exact address outside the file proxy and compares numeric versions. The last version offered is kept in `last-update` with the saves. A `store` file beside the program disables the check.
+- `trial.mjs` runs the app on a hidden desktop against Chrome on the same build. With `--packed` and `--packs` it checks save survival across two extractions of the Windows zip and the update question, using a scratch profile and local data. `files.test.mjs` checks file answers, allowed addresses and release comparisons in Node.
 
 ## checks/: standing checks
 
@@ -560,7 +561,9 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 - `diag_report.mjs`: reads player diagnostics downloads and ranks slow frames (`--dist` for source locations)
 - `error_line.mjs <version or build id> '<line>'`: an error line from a release (a report's positions or a failure count's function names) to file, line and code
 - `frontier.py`, `frontier_chart.py`, `frontier_fares.ts`, `frontier_shim.js`: mode frontier runner and chart
-- `deploy.py`, `packzip.py`, `keep_assets.py`, `r2_purge.py`: R2/website publish, pack gzip, asset retention, R2 cleanup
+- `deploy.py`, `packzip.py`, `keep_assets.py`: R2/website publish, pack gzip, asset retention
+- `desktop_pack.py` builds one unsigned Windows folder and its zip from the live page, the pinned Electron runtime and the approved files and licences. It strips the website front matter. A clean build writes `desktop.json` beside the zip for publication with the website before offering the download. `--allow-dirty` marks the version and omits the manifest. `test_desktop_pack.py` checks the contents and refusals.
+- `r2_purge.py` protects the data folders named in either the local or live `desktop.json`, in addition to live, beta and recent data. A missing local file or HTTP 404 means no list yet. A failed read or malformed list stops the purge. `test_r2_purge.py` uses local fixtures and simulated replies.
 - `release/builds.py` maps build ids to releases. `release/new_zones_map.py` is the only release script workers may run. It writes to the worker's scratch folder by default. Gemini workers must omit `--out`.
 - `corridor_file.mjs`, `inter_trips.mjs`, `fare_bits.mjs`, `country_table.mjs`, `flags.mjs`, `place_names.mjs`, `place_names_rules.mjs`, `place_names_check.py`: generated tables, flags, localized place names
 - `wiki_build.py`, `wiki_site.py`: wiki figure fill and website build

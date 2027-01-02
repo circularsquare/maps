@@ -9,7 +9,7 @@ import { afterStopEdits, say, stopsQueued, world } from "../game/world";
 import type { WorldView } from "../game/types";
 import type { FromClock, ToClock } from "./protocol";
 import { loadFailText } from "../game/loadText";
-import { hasGameContent, decodeSave, dropPending, isDamagedError, isNewerError, isUncheckedError, newPending, readStored, writePending, type NewGameSpec, type Pending, type SaveSlot } from "./saveFile";
+import { newerKey, hasGameContent, decodeSave, dropPending, isDamagedError, isNewerError, isUncheckedError, newPending, readStored, writePending, type NewGameSpec, type Pending, type SaveSlot } from "./saveFile";
 import { markDownloaded } from "../game/keepState";
 import { memoryRefusal, saveRefusal, zonesOf } from "../game/memoryCheck";
 import { stepBack } from "../game/lighter";
@@ -268,7 +268,7 @@ export async function filePending(file: File, version?: FileVersion, menu = fals
     return { pending: newPending({ kind: "import", bytes, name: file.name.replace(/\.save$/i, ""), ...version }), warn: why?.text };
   } catch (err) {
     if (isDamagedError(err)) return t("clockWorker.saveDamaged");
-    if (isNewerError(err)) return t(menu ? "clockWorker.newer" : "savesPanel.releaseNewer");
+    if (isNewerError(err)) return t(menu ? newerKey() : "savesPanel.releaseNewer");
     if (isUncheckedError(err)) return menu ? loadFailText(String(err)) : readFailed(false);
     return t("clockClient.notSave");
   }

@@ -1,0 +1,14 @@
+Additional data credits for trainsworld
+
+The database is offered under the Open Database License. Individual sources
+keep their own licences. See NOTICE.md for the data address and credits.
+
+Public holidays from holidays for Python. See holidays.txt.
+Student figures from the UNESCO Institute for Statistics.
+Seoul Metro and KRIC.
+Created by editing the 2015 Metropolitan Transportation Census (MLIT).
+National Land Numerical Information N02, edited.
+Contains information licensed under the Open Government Licence - Ontario - Metrolinx.
+Map services and data available from U.S. Geological Survey, National Geospatial Program.
+See terrain-tiles-attribution.md for Terrain Tiles credits and
+positron-licence.md for the Positron map style licence.

@@ -1,6 +1,6 @@
 // docs/code-map.md "URL switches"
 import { channelFor } from "./trackBuild";
-import { isNewerSave, SAVE_FORMAT, SAVE_LEVEL, type SaveHeader } from "../workers/saveFile";
+import { newerKey, isNewerSave, SAVE_FORMAT, SAVE_LEVEL, type SaveHeader } from "../workers/saveFile";
 
 function check(ok: boolean, message: string): void {
   if (!ok) throw new Error(message);
@@ -20,6 +20,9 @@ for (const [host, dev, preview] of [
   check(choose("?beta") === (preview ? "beta" : "live"), host);
 }
 check(channelFor("anita.garden", "?channel=next", false, true) === "beta", "published beta");
+
+check(newerKey("save", "app:") === "clockWorker.newerApp" && newerKey("save", "https:") === "clockWorker.newer", "newer save");
+check(newerKey("clip", "app:") === "clips.newerApp" && newerKey("clip", "https:") === "clips.newer", "newer blueprint");
 
 // a save made on the 0.6 preview page
 const header = { format: SAVE_FORMAT, level: SAVE_LEVEL, rules: "next" } as SaveHeader;

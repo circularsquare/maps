@@ -4,7 +4,7 @@
 // thread sends the checks (game/turnCheck.ts), as a long edit blocks this worker.
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys
-import { deleteClips, leaseSlot, readStored, readSync, slotName, SlotTakenError, type SlotLease, type StoredSave } from "./saveFile";
+import { newerKey, deleteClips, leaseSlot, readStored, readSync, slotName, SlotTakenError, type SlotLease, type StoredSave } from "./saveFile";
 import { adoptShared, ownCopy, readShared, shareSlot, unshareSlot } from "./sharedSlot";
 import { confirmShared, fetchShared, GAP_MS, newTurn, saveShared, writeShared, type SharedSave, type TurnNews } from "./cloud";
 import { confirmed, copyOf, decide, owed, unsent, type Facts, type MapCopy, type Side, type TurnShown, type Wanting } from "./turn";
@@ -602,7 +602,7 @@ async function loadNewest(h: Hand, from: Side | "server", before: Promise<unknow
     const ctx = saves.cloudCtx, rec = await readSync(h.key), name = slotName(h.key, await readStored(h.key));
     const got = from === "server" ? ctx ? await fetchShared(ctx, h.map, { name }) : { failed: "failed" as const } : null;
     if (got && "end" in got) return ended(h);
-    if (got && "failed" in got) return giveUp(got.failed === "newer" ? "clockWorker.newer" : got.failed === "damaged" ? "clockWorker.saveDamaged" : undefined);
+    if (got && "failed" in got) return giveUp(got.failed === "newer" ? newerKey() : got.failed === "damaged" ? "clockWorker.saveDamaged" : undefined);
     if (!rec) return giveUp();
     await host.inQueue(async () => {
       while (saves.saveInFlight) await saves.saveInFlight;

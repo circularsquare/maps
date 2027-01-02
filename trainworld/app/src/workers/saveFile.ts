@@ -652,6 +652,10 @@ export const isUncheckedError = (err: unknown): boolean => errorText(err).includ
 const NOT_SAVE = "This file is not a trainsworld save."; // i18n-ignore: internal error, shown through loadFailKey
 /** T-3948, T-4014: the message key a save from a newer build throws (`isNewerSave`): it does not open here. */
 export const SAVE_NEWER = "clockWorker.newer";
+export function newerKey(kind: "save" | "clip" = "save", protocol = globalThis.location?.protocol) {
+  if (kind === "clip") return protocol === "app:" ? "clips.newerApp" : "clips.newer";
+  return protocol === "app:" ? "clockWorker.newerApp" : SAVE_NEWER;
+}
 /** T-3948: whether an error is `SAVE_NEWER`'s. */
 export const isNewerError = (err: unknown): boolean => errorText(err).includes(SAVE_NEWER);
 

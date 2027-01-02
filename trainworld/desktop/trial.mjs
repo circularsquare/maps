@@ -1,5 +1,6 @@
 // The downloadable game's one check: the real app, hidden and silent, against Chrome on the same build (about 8 minutes).
 //   node trainworld/desktop/trial.mjs [--dist <built folder>] [--only start,disk,same,move,close,crash,web]
+//   node trainworld/desktop/trial.mjs --packed <desktop_pack output directory> --packs <local packs>
 // Steps: `start` the start menu opens, and closes at once; `disk` a file kept on disk is served with its host cut off; `same`
 // the typical save opens with the street map from the web and Chrome's figures; `move` saves go in and out as
 // files; `close` nothing is lost on closing (a build since T-8736); `crash` a page that
@@ -9,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
@@ -20,17 +21,25 @@ import { corePlan, pythonExe } from '../checks/cores.mjs';
 import { playerSave } from '../checks/lib/player-saves.mjs';
 import { serveStatic } from '../checks/static-serve.mjs';
 import { maps } from '../checks/twpaths.mjs';
+import { progress } from '../checks/lib/progress.mjs';
 
 const require = createRequire(import.meta.url);
 const { INNER, PAGE } = require('./files.cjs'), { devDependencies } = require('./package.json');
 const option = (name) => { const at = process.argv.indexOf('--' + name); return at < 0 ? undefined : process.argv[at + 1]; };
-const ELECTRON = join(maps(), `artifacts/trainworld/electron/v${devDependencies.electron}-win32-x64/electron.exe`);
-const DIST = resolve(option('dist') ?? join(maps(), 'artifacts/trainworld/publish/v0.6-page/dist'));
+const packed = option('packed'), packs = option('packs');
+if (packed && (!packs || !existsSync(packs) || option('only'))) throw new Error('the packed trial needs --packs and runs as a whole');
+const DIST = packed ? join(packed, 'trainsworld/resources/app/dist') : resolve(option('dist') ?? join(maps(), 'artifacts/trainworld/publish/v0.6-page/dist'));
 const ONLY = option('only')?.split(',');
-const OUT = join(SHOTS, 'desktop-trial');
-const HERE = dirname(fileURLToPath(import.meta.url)), MAIN = join(HERE, 'main.cjs'), HIDDEN = join(HERE, '../tools/hidden_desktop.py');
-for (const needed of [ELECTRON, MAIN, HIDDEN, join(DIST, 'index.html')]) if (!existsSync(needed)) { console.error('missing: ' + needed); process.exit(1); }
-execFileSync(process.execPath, ['--check', MAIN], { windowsHide: true }); // before any start, since Electron answers a broken one with a box
+const HERE = dirname(fileURLToPath(import.meta.url)), HIDDEN = join(HERE, '../tools/hidden_desktop.py');
+const archive = packed && join(packed, 'trainsworld-0.6-dirty-windows-x64.zip');
+let program = join(maps(), `artifacts/trainworld/electron/v${devDependencies.electron}-win32-x64/electron.exe`);
+for (const needed of [archive || program, HIDDEN, join(DIST, 'index.html')]) if (!existsSync(needed)) { console.error('missing: ' + needed); process.exit(1); }
+
+function unpack(name) {
+  const folder = join(OUT, name);
+  execFileSync(pythonExe(), ['-m', 'zipfile', '-e', archive, folder], { windowsHide: true });
+  program = join(folder, 'trainsworld/trainsworld.exe');
+}
 
 const index = readFileSync(join(DIST, 'index.html'), 'utf8'), published = index.includes('name="tw-data"');
 const closes = readdirSync(join(DIST, 'assets')).some((f) => /^index-.*\.js$/.test(f) && readFileSync(join(DIST, 'assets', f), 'utf8').includes('twClosing'));
@@ -40,7 +49,10 @@ const { workers } = corePlan() ?? { workers: 2 };
 const QUERY = `?lang=en&debug=1&acct=off&demandWorkers=${workers}`;
 const SAVE = { name: 'typical.save', file: playerSave('typical') };
 const QUESTION = "This game isn't saved. Close anyway?", FAILED = 'Failed to load :( Try reloading the page.';
-rmSync(OUT, { recursive: true, force: true });
+mkdirSync(SHOTS, { recursive: true });
+const OUT = packed ? mkdtempSync(join(SHOTS, 'zip-')) : join(SHOTS, 'desktop-trial');
+const status = progress('desktop trial');
+if (!packed) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 let starts = 0;
 const say = (...words) => console.log(new Date().toISOString().slice(11, 19), ...words);
@@ -68,15 +80,19 @@ function watch(page) {
 
 /** The app on `data`, a folder in OUT that holds its saves from one start to the next. Through tools/hidden_desktop.py, so
  * not even an error box of Electron's own can show; never through Playwright's launcher, whose shell can garble a path. */
-async function startApp(data, switches = []) {
+async function startApp(data, switches = [], manifest) {
+  const main = packed ? join(dirname(program), 'resources/app/main.cjs') : join(HERE, 'main.cjs');
+  execFileSync(process.execPath, ['--check', main], { windowsHide: true }); // Electron answers a broken one with a box
   const own = join(OUT, data), downloads = join(OUT, 'downloads'), pipe = `\\\\.\\pipe\\tw-trial-${process.pid}-${++starts}`;
   mkdirSync(downloads, { recursive: true });
-  const env = { ...process.env, TW_APP_TRIAL: JSON.stringify({ data: own, downloads, pipe }) };
+  const base = (name) => index.match(new RegExp('name="' + name + '" content="([^"]+)"'))[1];
+  const bases = packed && { [base('tw-data')]: '', [base('tw-terrain')]: 'terrain-world/' };
+  const env = { ...process.env, TW_APP_TRIAL: JSON.stringify({ data: own, downloads, pipe, manifest, packs, bases }) };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.NODE_OPTIONS;
   const server = createServer().listen(pipe), connected = once(server, 'connection');
   await once(server, 'listening');
-  const child = spawn(pythonExe(), [HIDDEN, ELECTRON, '--remote-debugging-port=0', ...switches, `--dist=${DIST}`, HERE], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(pythonExe(), [HIDDEN, program, '--remote-debugging-port=0', ...switches, ...(packed ? [] : [`--dist=${DIST}`, HERE])], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   const ended = new Promise((done) => { child.once('exit', done); child.once('error', done); }).then(() => server.close());
   const windows = [];
   createInterface({ input: child.stdout }).on('line', (line) => { const said = JSON.parse(line); if (said.window) windows.push(said.window); if (said.exit) say('the app ended with', said.exit); });
@@ -121,13 +137,12 @@ async function startApp(data, switches = []) {
     cross: () => tell({ close: true }),
     /** whether the app ends within `ms` */
     ends: (ms) => Promise.race([ended.then(() => true), new Promise((done) => setTimeout(done, ms, false))]),
-    /** closes it, which must ask nothing */
-    async quit() {
+    async quit(expected = []) {
       const { shown, asked, permissions } = await tell();
       say('permissions asked', JSON.stringify(permissions));
       await this.cross();
       assert.ok(await this.ends(20000), 'the app did not close');
-      assert.deepEqual([shown, asked], [0, []], 'the window showed, or the app asked something');
+      assert.deepEqual([shown, asked], [0, expected], 'the window showed, or the app asked something');
     },
     /** ends it if it still runs, and says so if any window showed on its desktop */
     async kill() { child.kill(); await ended; assert.deepEqual(windows, [], 'a window opened'); },
@@ -331,10 +346,55 @@ const STEPS = {
     });
   },
 };
+if (packed) {
+  STEPS.replace = async () => {
+    unpack('first');
+    await inApp('packed', async ({ page }) => {
+      await loadFile(page, SAVE);
+      await rename(page, 'Windows zip trial');
+    });
+    rmSync(join(OUT, 'first'), { recursive: true, maxRetries: 10, retryDelay: 200 });
+    unpack('second');
+    await inApp('packed', async ({ page }) => {
+      await openKept(page);
+      assert.ok(await named(page, 'Windows zip trial'), 'lost the save after replacing the folder');
+    });
+  };
+  STEPS.updates = async () => {
+    const newer = { downloads: [{ version: '0.7', dataVersion: 'v0.7', files: [{ url: 'https://example.org/a.zip', size: 1, sha256: 'a'.repeat(64) }] }] };
+    const check = async (name, manifest, expected) => {
+      const app = await startApp(name, [], manifest);
+      try {
+        await atMenu(app.page);
+        const { headers, opened } = await Promise.race([app.tell({ waitForUpdate: true }), new Promise((_, fail) => {
+          setTimeout(fail, 30000, new Error('no update check after opening')).unref();
+        })]);
+        if (name === 'store') assert.equal(headers, undefined);
+        else {
+          assert.ok(headers, 'no release request');
+          assert.equal(new Headers(headers).get('user-agent'), 'trainsworld');
+          assert.equal(new Headers(headers).get('cookie'), null);
+        }
+        assert.deepEqual(opened, []);
+        await app.quit(expected);
+        say(name, expected.length ? 'Later' : 'no question');
+      } finally { await app.kill(); }
+    };
+    await check('updates', newer, ['trainsworld 0.7 is out! You have 0.6.']);
+    await check('updates', newer, []);
+    await check('offline', undefined, []);
+    mkdirSync(join(OUT, 'places/files'), { recursive: true });
+    writeFileSync(join(OUT, 'places/files/place'), 'kept');
+    await check('places', newer, ['trainsworld 0.7 is out! your downloads are for 0.6.']);
+    writeFileSync(join(dirname(program), 'store'), '', { flag: 'wx' });
+    await check('store', newer, []);
+  };
+}
 const OPEN = { close: !closes && 'the build has no save for closing (T-8736)', web: !published && 'the page names no web address for its data' };
 
 let failed = 0;
 for (const [name, step] of Object.entries(STEPS)) {
+  if (packed && !['replace', 'updates'].includes(name)) continue;
   if (ONLY && !ONLY.includes(name)) continue;
   if (OPEN[name]) { say('OPEN', name + ':', OPEN[name]); continue; }
   say('step', name);
@@ -342,12 +402,14 @@ for (const [name, step] of Object.entries(STEPS)) {
   catch (err) {
     failed++;
     say('FAIL', name + ':', err.message, err.stack);
-    if (err.startFailed || name === 'start') break; // the next start would fail the same way
+    if (packed || err.startFailed || name === 'start') break; // the next start would fail the same way
   }
 }
-const left = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "(Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\").CommandLine"], { windowsHide: true, encoding: 'utf8' })
+const left = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "(Get-CimInstance Win32_Process -Filter \"Name='electron.exe' OR Name='trainsworld.exe'\").CommandLine"], { windowsHide: true, encoding: 'utf8' })
   .split('\n').filter((line) => line.includes(OUT) || line.includes(HERE));
 if (left.length) { failed++; say('FAIL processes left:', left.join('\n')); }
-for (const data of ['start', 'same', 'move', 'disk', 'close', 'crash', 'web']) rmSync(join(OUT, data), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+if (packed) rmSync(OUT, { recursive: true, maxRetries: 10, retryDelay: 200 });
+else for (const data of ['start', 'same', 'move', 'disk', 'close', 'crash', 'web']) rmSync(join(OUT, data), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+status.done();
 say(failed ? 'desktop trial: FAILED' : 'desktop trial: PASSED');
 process.exit(failed ? 1 : 0);

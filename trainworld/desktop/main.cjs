@@ -9,7 +9,9 @@ const { app, BrowserWindow, Menu, dialog, net, protocol, screen, session, shell 
 const trial = process.env.TW_APP_TRIAL ? { ...JSON.parse(process.env.TW_APP_TRIAL), shown: 0, answers: [], asked: [], opened: [], permissions: {} } : null;
 if (trial) startTrial(); // ahead of everything that can fail: Electron shows a box for an error nobody caught
 const path = require('node:path');
-const { PAGE, answers, isPage, mayAsk, opensOutside } = require('./files.cjs');
+const fs = require('node:fs');
+const DOWNLOAD = 'https://anita.garden/trainsworld/download/';
+const { DESKTOP, isNewer, latest, PAGE, answers, isPage, mayAsk, opensOutside } = require('./files.cjs');
 
 /** how long a closing game may take to save before the player is asked; the page's own limit (clockClient.ts) */
 const SAVE_WAIT_MS = 10_000;
@@ -42,7 +44,15 @@ function open() {
   s.webRequest.onBeforeRequest((ask, answer) => answer({ cancel: !mayAsk(ask.url) }));
   s.setPermissionRequestHandler((_page, name, answer) => answer(allowed(name)));
   s.setPermissionCheckHandler((_page, name) => allowed(name));
-  protocol.handle('app', answers({ dist: DIST, files: path.join(DATA, 'files'), fetchWeb: (url, init) => net.fetch(url, init) }));
+  const files = path.join(DATA, 'files');
+  const local = trial?.packs && answers({ dist: trial.packs, files });
+  protocol.handle('app', answers({ dist: DIST, files, fetchWeb: (url, init) => {
+    if (!local) return net.fetch(url, init);
+    for (const [base, folder] of Object.entries(trial.bases)) {
+      if (url.startsWith(base)) return local(new Request(PAGE + folder + url.slice(base.length), init));
+    }
+    throw new Error('offline trial');
+  } }));
   if (trial) s.on('will-download', (_e, item) => item.setSavePath(path.join(trial.downloads, item.getFilename())));
 
   Menu.setApplicationMenu(null); // Electron's own has links and commands that aren't the game's
@@ -150,8 +160,14 @@ const OPENED = `new Promise((done) => {
  * (oomRetry.ts). One that crashes again before anything is open isn't, or it could go on for ever: the player decides. */
 function reopenCrashed() {
   const page = win.webContents;
-  let crashed = false;
-  page.on('dom-ready', () => { page.mainFrame.executeJavaScript(OPENED).then(() => { crashed = false; }, () => {}); });
+  let crashed = false, checked = false;
+  page.on('dom-ready', () => { page.mainFrame.executeJavaScript(OPENED).then(() => {
+    crashed = false;
+    if (!checked) {
+      checked = true;
+      void newerVersion().catch(() => {}).finally(() => { if (trial) trial.finish(); });
+    }
+  }, () => {}); });
   page.on('render-process-gone', () => setImmediate(() => {
     if (asking || leaving || win.isDestroyed()) return;
     if (crashed && ask('Failed to load :( Try reloading the page.', 'Reload page', 'Close') === 'Close') {
@@ -164,14 +180,43 @@ function reopenCrashed() {
   }));
 }
 
+async function newerVersion() {
+  if (!app.isPackaged || fs.existsSync(path.join(path.dirname(process.execPath), 'store'))) return;
+  const current = app.getVersion().replace(/-dirty$/, '');
+  const last = path.join(DATA, 'last-update');
+  if (trial) {
+    const s = session.defaultSession;
+    await s.cookies.set({ url: DESKTOP, name: 'trial', value: 'private' });
+    s.webRequest.onBeforeSendHeaders({ urls: [DESKTOP] }, (req, answer) => {
+      trial.headers = req.requestHeaders;
+      answer({ cancel: true });
+    });
+  }
+  const response = await net.fetch(DESKTOP, {
+    credentials: 'omit', redirect: 'error', cache: 'no-store', headers: { 'User-Agent': 'trainsworld' },
+  }).catch(() => trial?.headers && trial.manifest ? Response.json(trial.manifest) : null);
+  if (!response?.ok) return;
+  const version = latest(await response.json());
+  if (!isNewer(version, current) || (fs.existsSync(last) && fs.readFileSync(last, 'utf8') === version)) return;
+  const folder = path.join(DATA, 'files');
+  const places = fs.existsSync(folder) && fs.readdirSync(folder).length > 0;
+  if (asking || leaving || win.isDestroyed()) return;
+  const message = 'trainsworld ' + version + ' is out! ' + (places ? 'your downloads are for ' : 'You have ') + current + '.';
+  const answer = ask(message, 'Open download page', 'Later');
+  if (answer === 'Open download page') openOutside(DOWNLOAD);
+  fs.writeFileSync(last, version);
+}
+
 /** Nothing may show or sound, error boxes included, and no trial outlives the script that started it. */
 function startTrial() {
   process.on('uncaughtException', (err) => { console.error(err); app.exit(3); });
+  trial.update = new Promise((done) => { trial.finish = done; });
   const pipe = require('node:net').connect(trial.pipe).on('error', () => {}).on('close', () => app.exit(4));
-  require('node:readline').createInterface({ input: pipe }).on('line', (line) => {
-    const { id, close, answer, crash } = JSON.parse(line), { shown, asked, opened, permissions } = trial;
+  require('node:readline').createInterface({ input: pipe }).on('line', async (line) => {
+    const { id, close, answer, crash, waitForUpdate } = JSON.parse(line), { shown, asked, opened, permissions } = trial;
+    if (waitForUpdate) await trial.update;
     if (answer) trial.answers.push(answer);
-    pipe.write(JSON.stringify({ id, shown, asked, opened, permissions }) + '\n');
+    pipe.write(JSON.stringify({ id, shown, asked, opened, permissions, headers: trial.headers }) + '\n');
     if (close) win.close();
     if (crash) win.webContents.forcefullyCrashRenderer();
   });

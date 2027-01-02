@@ -8,7 +8,7 @@ import { gameReady } from "./loading";
 import { edit, say, world } from "./world";
 import { copyTo, gameStamp, saveSlotsState } from "../workers/clockClient";
 import type { Copied } from "../workers/clockSaves";
-import { listClips } from "../workers/saveFile";
+import { newerKey, listClips } from "../workers/saveFile";
 import { slotOrigins } from "../workers/versions";
 import { locateNodes } from "../ui/locate";
 import { t } from "../i18n";
@@ -36,7 +36,7 @@ async function pasteWaiting(origin: string) {
       stations.push(...p.slice(2 + ne, 2 + ne + ns));
       // (a test page's game has no name to give)
       say(!c.from ? t("tools.blueprint") : left ? t("clips.addedLeft", { name: c.from, count: left }) : t("clips.added", { name: c.from }));
-    } else if (why === "ClipNewer") say(t("clips.newer"));
+    } else if (why === "ClipNewer") say(t(newerKey("clip")));
     else if (why === "ClipUnreadable") say(t("clips.unreadable"), true);
     else if (why !== "ClipGone" && why !== "ClipNotHere") say(t("clips.noneAdded", { name: c.from }), true);
   }
