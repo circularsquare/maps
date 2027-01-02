@@ -1,4 +1,7 @@
 # T-8775 plan: the lost graphics box above open windows, and the window's name in the loss line
+
+**Call made mid-build, 01-01 22:49 (orchestrator, to lostbox):** Opus reviewed your work: the model is right, two regressions to fix (artifacts/trainworld/review/lostbox-T-8775-final-20270101224742694570-opus.md, read both findings whole). 1: keep z-index 101 on .loading-screen for browsers without showModal, and give the feedback form a place above it there (this changes the plan's line, approved; write it in the plan). 2: the page note 'sent! thank you for feedback' must show above the box: put it in the top layer with the existing showTag helper (tip.ts), its popover margin, border and inset reset, and let it read failureScreenUp instead of startup being failed, which also covers graphics lost mid-game. Then typecheck, gates, one screenshot of the note above the box in a game with lost graphics. No other change. Report in at most 8 lines.
+
 By reading master, 2027-01-01. Nothing was run. Diagnosis: notes/T-7628-leaderboard.md, section 3.
 **Differs from the task's goal:** open windows don't close. They stay under the box with what was typed in them, and are there again if the graphics return.
 
