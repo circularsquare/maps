@@ -359,15 +359,15 @@ export function TransitSegs({ train, shares }: { train: number; shares: TransitS
   return <>{transitParts(train, shares).map((p) => <i key={p.mode} class="seg" style={{ width: p.n + "%", background: p.colour }} />)}</>;
 }
 
-/** The elevation buttons in the level colours, `value` on; `tip` words each hover; `levels`, only those (the
- * levels Settings offers, T-3691); none under `lowest`. T-4711: with Settings' Any level, `LevelStepper`. `close`:
+/** The elevation buttons in the level colours (the levels Settings offers, T-3691), `value` on; `tip` words each
+ * hover; those under `lowest` keep their places, hidden. T-4711: with Settings' Any level, `LevelStepper`. `close`:
  * after a button's pick (a pop-up that closes then). */
-export function LevelButtons({ value, onPick, tip, levels, lowest = -LEVEL_CAP, close }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; levels?: readonly Level[]; lowest?: number; close?: () => void }) {
-  if (!levels && display.value.trackLevels === "any") return <LevelStepper value={value} onPick={onPick} tip={tip} lowest={lowest} />;
+export function LevelButtons({ value, onPick, tip, lowest = -LEVEL_CAP, close }: { value: Level | null; onPick: (l: Level) => void; tip: (l: Level) => string; lowest?: number; close?: () => void }) {
+  if (display.value.trackLevels === "any") return <LevelStepper value={value} onPick={onPick} tip={tip} lowest={lowest} />;
   return (
     <div class="group levels">
-      {(levels ?? pickLevels.value).filter((l) => l >= lowest).map((l) => (
-        <button class={"btn lv" + (l === value ? " on" : "")} style={{ "--lc": levelColour(l), "--lk": inkOn(levelColour(l)) }}
+      {pickLevels.value.map((l) => (
+        <button class={"btn lv" + (l === value ? " on" : "") + (l < lowest ? " slot-off" : "")} style={{ "--lc": levelColour(l), "--lk": inkOn(levelColour(l)) }}
           data-tip={tip(l)} aria-label={t("widgets.level", { level: levelLabel(l) })} aria-pressed={l === value} onClick={() => { onPick(l); close?.(); }}>
           {levelLabel(l)}
         </button>

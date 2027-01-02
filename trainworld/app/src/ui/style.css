@@ -131,6 +131,10 @@ option, optgroup { background-color: var(--bg); color: var(--text); }
 .swap-label { display: inline-grid; }
 .swap-label > * { grid-area: 1 / 1; text-align: center; }
 .swap-label > .off { visibility: hidden; }
+/* T-8767: a control the picked type doesn't offer keeps its place, so the others stay put.
+   `.slot` wraps several such controls without making a box of its own. */
+.slot-off { visibility: hidden; }
+.slot { display: contents; }
 .group { display: inline-flex; }
 .group > .btn { white-space: nowrap; flex: none; }
 .group > .btn + .btn { margin-left: -1px; }

@@ -104,6 +104,9 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
 The track and station tools' options are in a bar on the map while the tool is on, in the
 [selection bar's](#the-select-tool) box and place. Only one of the three bars shows at a time. The track and station
 bars have a 2 px top edge in their mode's colour.
+A mode the game doesn't have takes no room: its track type or station kind isn't there, and the Build tab's Bus
+and Ferry row goes only with both off (one alone keeps its half). What the picked type doesn't take (count
+buttons, snaps, speed, low levels, station length and platforms) is hidden in its place (`.slot-off`).
 
 - **The track bar**, two rows. First the seven level buttons (eleven, or with Any level the level between arrows, a
   step past -30 or +30 refused with a knock, by Settings' Track levels), tinted in their Level colours, the chosen

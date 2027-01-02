@@ -15,6 +15,8 @@ import { live } from "../map/live";
 /** The building tools, then the blueprint's quote and construction. */
 export function BuildTab() {
   const cur = tool.value;
+  // T-4481: a tool stays while active even if its mode is unticked
+  const bus = cur === "bus" || modeShown("bus"), ferry = cur === "ferry" || modeShown("ferry");
   return (
     <>
       <div class="build-options">
@@ -26,26 +28,22 @@ export function BuildTab() {
               <span class="key muted">{key}</span>
             </button>
           ))}
-          <div class="tool-modes">
-            {/* T-1514: the bus tool; T-4481: stays while active even if Bus is unticked */}
-            {(cur === "bus" || modeShown("bus")) && (
-              <button class={"btn text tool-bus" + (cur === "bus" ? " on" : "")} style={{ "--icon": iconInk(MODE_BY_ID.bus.colour) }} data-tip={tipKeys(t("buildTab.busTip", { key: BUS_KEY.toUpperCase() }))}
-                onClick={() => (cur === "bus" ? live.tools?.exit() : newBusLine())}>
-                <Icon.bus />
-                <span class="tool-label">{t("buildTab.bus")}</span>
-                <span class="key muted">{BUS_KEY.toUpperCase()}</span>
-              </button>
-            )}
+          {(bus || ferry) && <div class="tool-modes">
+            {/* T-1514: the bus tool */}
+            <button class={"btn text tool-bus" + (cur === "bus" ? " on" : "") + (bus ? "" : " slot-off")} style={{ "--icon": iconInk(MODE_BY_ID.bus.colour) }} data-tip={tipKeys(t("buildTab.busTip", { key: BUS_KEY.toUpperCase() }))}
+              onClick={() => (cur === "bus" ? live.tools?.exit() : newBusLine())}>
+              <Icon.bus />
+              <span class="tool-label">{t("buildTab.bus")}</span>
+              <span class="key muted">{BUS_KEY.toUpperCase()}</span>
+            </button>
             {/* T-2194: the ferry tool beside it, placing ports */}
-            {(cur === "ferry" || modeShown("ferry")) && (
-              <button class={"btn text tool-ferry" + (cur === "ferry" ? " on" : "")} style={{ "--icon": iconInk(MODE_BY_ID.ferry.colour) }} data-tip={tipKeys(t("buildTab.ferryTip", { key: FERRY_KEY.toUpperCase() }))}
-                onClick={() => (cur === "ferry" ? live.tools?.exit() : newFerryLine())}>
-                <Icon.ferry />
-                <span class="tool-label">{t("buildTab.ferry")}</span>
-                <span class="key muted">{FERRY_KEY.toUpperCase()}</span>
-              </button>
-            )}
-          </div>
+            <button class={"btn text tool-ferry" + (cur === "ferry" ? " on" : "") + (ferry ? "" : " slot-off")} style={{ "--icon": iconInk(MODE_BY_ID.ferry.colour) }} data-tip={tipKeys(t("buildTab.ferryTip", { key: FERRY_KEY.toUpperCase() }))}
+              onClick={() => (cur === "ferry" ? live.tools?.exit() : newFerryLine())}>
+              <Icon.ferry />
+              <span class="tool-label">{t("buildTab.ferry")}</span>
+              <span class="key muted">{FERRY_KEY.toUpperCase()}</span>
+            </button>
+          </div>}
         </div>
       </div>
       <BlueprintControls />

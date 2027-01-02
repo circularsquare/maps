@@ -358,7 +358,7 @@
     gap: var(--bar-gap-x); overflow-x: auto; scrollbar-width: none; padding: var(--bar-gap-y) 6px; }
   /* T-2282: the level, track type and target speed one button each, opening their choices above the bar */
   .tool-bar .tb-row, .tool-bar-pop .tb-row, .blueprint-bar .bp-row { display: contents; }
-  .tool-bar .tb-row > *, .tool-bar .build-toggles { flex: none; }
+  .tool-bar .tb-row > *, .tool-bar .slot > *, .tool-bar .build-toggles { flex: none; }
   .tool-bar .tb-wide { display: none; }
   .tool-bar .btn.tb-narrow { display: inline-grid; place-items: center; }
   .tool-bar .btn, .tool-bar .btn.icon { height: calc(36px / var(--ui, 1)); min-width: calc(36px / var(--ui, 1)); }
