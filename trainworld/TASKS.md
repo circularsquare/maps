@@ -21,7 +21,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: The data run, after 0.6's release branch, together with T-8634's and T-8642's. Every download is approved and the map reading tool is installed. Then attractions.json, the doc counts and the changelog item.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
 - T-7723 [P3] {L:world-tooling} {waits:the bus planner's own plan for the first step, asked 01-01 22:10} Driving in the hills inside a zone is too fast
-  - Context: Settled by Anita 01-01: main roads and highways take 1.5 times as long in high hills and 2.5 times in mountains, by the map's classes round both ends, buses too. Goes with the bus update after 0.6, its data as the last data pass. Plan checked: notes/T-7723-plan.md. Pipeline part world data's, sim halves the trainworld orchestrator's.
+  - Context: The packs' half is in (zone_terrain.hills, routes.py --stage hills). Left: the sim halves T-8777 and T-8778, and the stage's run on the packs.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
 - T-8259 [P2] {L:world-tooling} {waits:0.6's release branch: the first data run after it} Onslow County gets its official student counts
@@ -31,13 +31,9 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
   - Context: The data run with T-7201's, after 0.6's release branch, then attractions.json, the wiki text and the changelog item.
   - Goal: Big natural sights draw about their real visitors, at the spots where people go to see them, by one rule for the whole world.
 - T-8722 [P2] {L:world-tooling} Attractions list gets what its first run showed wrong
-  - Context: Built 01-01 in tree t8722, 771 pipeline tests pass; in review, lands in the gap of India's run. Then the list is made once, with T-7201's, T-8634's and T-8642's data step, when Anita has downloaded the page view file.
+  - Context: Nothing left, close it: built and reviewed, pipeline tests pass. The list itself is made once Anita has the page view file.
   - Goal: Places that stand and can be visited are listed, and the biggest sights have their published counts
   - Other: notes/T-7201.md, notes/T-8634.md
-- T-8749 [P2] {L:world-tooling} Zone builds ask QLever for Wikidata's figures
-  - Context: 01-01: query.wikidata.org refuses our scripts (403), so zones with a university not asked about before fail. QLever's public copy, which attractions_json.py already asks, gave the same student counts for 399 of 400 universities. Plan: notes/T-8749-plan.md.
-  - Goal: A zone build gets student and airport figures without asking Wikidata's own server, before batch 6
-  - Other: tier0.py, enrich_airports.py, netget.py
 - T-3764 [P3] {L:new-countries} {goal:D1} {waits:the population tile server, down until January 4} Fill the country gaps, Libya and Senegal, Mauritania, Mali next
   - Context: Nepal and Bhutan are in. Next, after 4 January 2027 (the population tile server is down): Libya, Senegal, the Gambia, Cape Verde, Guinea-Bissau, Guinea, Mauritania, Mali and Sri Lanka (you, 12-24). Then the rest of Africa, Yemen, Papua New Guinea, the Pacific. GRID3 is a source to look at for the African batches and Nigeria, which isn't a priority.
   - Goal: Each batch built and joined, next the Sahel countries, Libya and Sri Lanka.
@@ -51,9 +47,6 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8732 [P2] {L:releases} Crash counts say why the track model stopped (taking, 2027-01-02, agent whystop)
   - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
   - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
-- T-8743 [P3] {L:releases} Each release keeps what its error lines need
-  - Context: Error lines from players name minified functions (Manila 12-19: RangeError in StartLogo), and the old build is gone. Keep each release's source maps here, never on the site, and count uncaught page errors like the other crash counts.
-  - Goal: An error line from a live version leads to the line of code
 - T-8758 [P1] {L:releases} {waits:Anita 01-01 19:50: a refresh clears it, so it waits for the next update (0.6.1); tree rel601fix stays ready} Repair 0.6.0.1 is ready to go out
   - Context: Tree rel601fix, branch tw/rel601fix, cut from 4728fa1f8 with the changelog entry (9845a2530). Not tree rel0601: a launch moved that one to master (T-8762). Next: T-8752's commit cherry-picked in, its game run there, real times in the entry, typecheck, build on freeze 20261231-152131, smoke, then Anita's yes.
   - Goal: Live players no longer get straight lines all over the map after editing
@@ -121,11 +114,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8740 [P3] {L:steam} Real railways packed per country for the download
   - Context: notes/T-8740-plan.md, landing 1: tools/offline_layers.py plan, rails and check, from noritetsu's held files, no download. Only OpenStreetMap's names and places go in.
   - Goal: A country's real railways are packed from held files, with only OpenStreetMap's names and places
-- T-8741 [P3] {L:steam} Free satellite pictures are made for one country (taking, 2027-01-02, agent satellite)
-  - Context: Hong Kong first (at most 442 MB from Earth Genome, polite pace), then Puerto Rico. A worker builds the program and downloads nothing; the orchestrator runs it after landing. The whole world needs a rented machine (her own yes, 14-32 dollars) and Earth Genome's answer. Plan: notes/T-8741-plan.md
+- T-8741 [P3] {L:steam} Free satellite pictures are made for one country
+  - Context: Hong Kong is made and looked at, then Puerto Rico
   - Goal: One country's tiles to zoom 14 look like the samples, with size and time measured
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
-- T-8753 [P3] {L:steam} The downloadable game is packed into an installer for Windows (taking, 2027-01-02, agent winpack)
+- T-8753 [P3] {L:steam} The downloadable game is packed into an installer for Windows
   - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list. The page put in desktop/dist/ must be without the lines deploy.py puts ahead of the doctype, or the app refuses it. Plan: notes/T-8753-plan.md
   - Goal: One file a player downloads, installs and plays with
 - T-8772 [P3] {L:steam} {after:T-8740} Offline play window picks and downloads places
@@ -140,6 +133,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8792 [P3] {L:steam} {after:T-8753} Downloaded game reads packed hills and railways from disk
   - Context: notes/T-8740-plan.md, section 4: one lookup in desktop/files.cjs for the tile files of hills, later the satellite's too. Try Electron's built-in SQLite and the exact heights first. After the hills task and T-8753. Claude builder.
   - Goal: With Toronto on disk and every web host refused, its hills, real track, stations and snapping work
+- T-8793 [P3] {L:steam} {after:T-8740} Street map packed per zone for the download
+  - Context: notes/T-8772-plan.md. OpenFreeMap's tiles, only the layers the game reads, zoom 0 to 14, in the tile file of T-8740, 40 km around a zone where no other zone lies, a world file to about zoom 6. Singapore first, about 14 MB in 660 tiles: needs Anita's yes. Neon, one Opus review of the layers.
+  - Goal: Singapore's streets, water and names are in one checked file, and the game draws and routes as online
+- T-8794 [P3] {L:steam} {after:T-8741} Satellite pictures cut per zone for the download
+  - Context: notes/T-8772-plan.md, end. tools/satellite.py makes a whole country; the download wants a file a zone, with sizes the list of places reads. Neon.
+  - Goal: Each zone of Hong Kong and Puerto Rico has its satellite file, and no tile on a shared edge is missing
+- T-8795 [P3] {L:steam} {after:T-8793 and T-8792} Downloaded game reads the street map from disk
+  - Context: notes/T-8772-plan.md, end. One more row in T-8792's lookup. The map's index comes from the web first and from disk when that fails; the lookup ignores the date in a tile's address, since OpenFreeMap changes it with every edition. Astra.
+  - Goal: With Singapore on disk and every web host refused, the map, a bus route, a ferry and a road crossing's price work
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
 - T-2714 [P3] {L:census-totals} {waits:the world data orchestrator} Census check for the countries still on GHSL
   - Context: Configs, units and plan_edit specs landed for PE, CL, SA, OM, EG (notes/T-2714.md); Korea done in T-6793. Left: rebuild-queue jobs applying the specs and rebuilding the rows, Egypt on its replan (T-2969), then pop_vs_plan on sa fas and om wik.
@@ -270,14 +272,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8751 [P3] {L:map-look} Trip explorer and Random rider follow the passages
   - Context: Anita 01-01: 'yea sure'. Both draw a change between stations as a straight dashed line; T-8729 makes riders walk along passages and platforms, and its path is reused here.
   - Goal: The dashed line of a change stays inside the station, along the way riders walk
-- T-8788 [P3] {L:map-look} Stop click check fails on the rateast save
+- T-8788 [P3] {L:map-look} {waits:being planned anew: the first diagnosis was wrong (notes/T-8788.md)} Stop click check fails on the rateast save
   - Context: On master, t4153-net.mjs 2 12 rateast.save fails at once: after a stop click line 0's run 1 matches no drawn stroke (-1), run 0 ends on piece 1499 but matches a stroke of piece 4024. Not known if a player sees it. T-6974 mended this fault once. Both lines are in notes/T-8784.md.
   - Goal: The cause is known, trains keep to their track after a stop click on that save, and the check passes
 - T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
   - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
   - Goal: A player sees which regions of a country draw visitors and why
 - T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once
-  - Context: After 0.6: share a sight's visits between the zones near it. Every open zone within 3 km counts them in full, so sights near a zone border count twice; giving each to one zone took Jerusalem's visitors from the Western Wall. Plan: notes/T-8614-3-plan.md or scratch/t8614.
+  - Context: The code is in. Left for the next freeze: the shares themselves, the game run with the hover, demand_mem with and without shares on both saves, and the changelog item.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
 - T-263 [P4] {L:attractions} {waits:an event system} Stadium events
   - Context: Attractions' stage 3, your 2026-10-24 call. Stadiums and arenas are left out of attractions on purpose. A player asked 12-19 for team home grounds (Hanshin Koshien Stadium, Tokyo Dome, Es Con Field Hokkaido). Your 12-19: seasonal, so events; hold until events exist.
@@ -321,12 +323,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-mods-plan.md (landing 1, the locked box; mods as a settings file, notes/T-3377-plan.md, is on master)
-- T-8724 [P3] {L:open-source} {waits:T-3377's locked box on master} Mods list in Settings, paste or open a mod
-  - Context: Landing 2 of mods, plan notes/T-8724-plan.md. After T-3377's locked box.
-  - Goal: A player pastes a mod an AI wrote, switches it on, and sees its panel; a broken one shows its error.
+- T-8724 [P3] {L:open-source} A player opens a mod from a file (taking, 2027-01-02, agent modfile)
+  - Context: notes/T-8724-plan.md (landing A of T-3377-mods-plan-2.md, checked). The locked box is on master. Hidden behind ?mods=1 until T-8725.
+  - Goal: A player opens a mod an AI wrote, switches it on, and sees its panel; a broken one shows its error
 - T-8725 [P3] {L:open-source} {waits:T-8724 on master} Three example mods and a page for an AI
   - Context: Landing 3 of mods, plan notes/T-8725-plan.md. After landing 2.
   - Goal: The list starts with three examples, switched off, and a button copies the instructions an AI needs.
+- T-8796 [P3] {L:open-source} {after:T-8724} Mods draw on the map, keep data, hear clicks
+  - Context: Landing B of notes/T-3377-mods-plan-2.md, checked; cut it into its own plan file before the launch. Astra, an Opus review of the box.
+  - Goal: A mod draws dots, lines and labels, keeps 100 KB of its own, and hears a click on a station or line
 - T-5456 [P4] {L:track-simplify} {waits:Anita: a someday idea (her 12-25)} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
   - Goal: Branches and short trips of one line show and run as one line
@@ -456,9 +461,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8638 [P3] {L:real-networks} {waits:T-8653, T-8661 and T-8744 on master, same file} Suburban lines without a mapped frequency share their railway's trains
   - Context: From T-8573: each pattern gets about 7 trains an hour by default, so the 11 out of Saint Petersburg's Vitebsky station ask for 80 on one double track, and extra track is laid for them. It changes trains in many cities: Anita sees the counts first.
   - Goal: A railway without mapped frequencies asks for no more trains than its mapped tracks carry
-- T-8653 [P4] {L:real-networks} {waits:0.6's release branch, as it changes sim/ (built, reviewed, ready)} Rings mapped one way run one way
-  - Context: Split off T-8571 (its plan names the lines): Berlin S41 and S42, Hong Kong 705 and 706, Istanbul T3, Lisbon 12E, Melbourne City Circle. In the starting networks each runs both ways round, so Berlin's ring has twice its trains. Touches realsave.rs, so after T-8572. A game already has one-way rings.
-  - Goal: In a rebuilt starting network these lines run the way the map says, each with its own trains
 - T-8657 [P4] {L:real-networks} {waits:T-8653 and T-8661 on master; the newest plan is in tree t8572's notes} Real lines get the train that still fits
   - Context: Counted 01-01 (notes/T-8657.md): 227 lines in 28 cities could have more, 169 trains an hour, 0.9 percent of all; 186 lines lose theirs to rounding where lines share a place, 28 alone on their track aren't explained (Tokyo). Plan: notes/T-8657-plan.md, lines rounded one at a time, smallest loss first. About 90 minutes, in the next rebuild.
   - Goal: No line in the starting networks loses a train its track has room for
@@ -496,7 +498,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8770 [P2] {L:track-rework} Monorail can go underground (taking, 2027-01-02, agent monodeep)
+- T-8770 [P2] {L:track-rework} Monorail can go underground
   - Context: Anita 01-01 ~22:00: 'we should probably let monorail go underground oops. turns out they do that a lot irl', then 'actually maybe same cost as normal trains would be fine'. A player asked too (Discord 21:16). Levels as trains, full train price and hill surcharge below ground. Plan: notes/T-8770-plan.md
   - Goal: Monorail track and stations can be built below ground at the price of normal train track there
 - T-8781 [P2] {L:track-rework} {after:T-8234} A train reversing partway stands fully on its platform
@@ -517,13 +519,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
-- T-8748 [P3] {L:timetables} A weekend timetable no longer stops weekday waits (taking, 2027-01-02, agent weekwaits)
+- T-8748 [P3] {L:timetables} A weekend timetable no longer stops weekday waits
   - Context: If one faster line has its own weekend, a slow line loses all its timed waits, weekdays too (save 54wwcscq: lines 2, 3, 25, 33, 62, 63, 64, 67; typical 17, 26). Waits go by both lines' weekday timetables; four skips go. Before T-8704. Plan: notes/T-8748-plan.md
   - Goal: Those lines get timed trains, and line 33's 418 stuck passes a day fall
 - T-8750 [P3] {L:timetables} {waits:T-8704 landings 1 and 2; its first step then counts again (notes/T-8750-plan.md, covers T-8671)} Slower trains count their own later waits when giving way
   - Context: From T-8665 (notes/T-8665.md): train_waits uses the run time without the train's own later waits, so it thinks it can stay ahead. Explains about 83 of the 886 times a faster train still gets stuck in the test saves (Korea 55, 2zx44bbq 17).
   - Goal: The local lets the middle train by in the 15/15/10 test, and trips stay within 1%
-- T-8763 [P2] {L:timetables} Demand can be told each line's weekend trains (taking, 2027-01-02, agent restsnap)
+- T-8763 [P2] {L:timetables} Demand can be told each line's weekend trains
   - Context: Second of T-4242's four landings. The network sent to demand carries weekend trains and hours, also for lines whose way back has other stops. A parameter, off everywhere, decides whether they are read. Plan: notes/T-8763-plan.md.
   - Goal: Weekend trains an hour and hours of service reach the demand workers' message, and with the parameter off nothing sent changes
 
@@ -552,8 +554,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
-- T-8785 [P3] {L:edit-speed} Find why the T-4149 samples check speaks after bursts
-  - Context: Split from T-8784 (notes/T-8784-plan.md): 5 times in 60 bursts on ttcm's save, never in the replay, seems to pass by itself. The old explanation, asking too early, no longer fits since T-8348. T-8784 makes its message name the distance in metres and whether services are owed; start from that.
+- T-8785 [P3] {L:edit-speed} Find why the T-4149 samples check speaks after bursts (taking, 2027-01-02, agent whysamples)
+  - Context: notes/T-8785.md. Ruled out by reading: clicks between a state's pieces, price questions, Construct's layout. Left: the check's message names which samples differ and how far (about 15 lines), then one 60-burst run on ttcm's save, then the mend. One gap is known: a run's first stretch also hangs on the other run.
   - Goal: The cause is known, and mended if a train can be drawn off its track
 
 ## Waits on a rebuild
@@ -589,10 +591,6 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: The code is in and the line file is proven equal. Left, world data's: bfb's missing unit, the map file links, India's batch 5 run with the added zones, then check.py after (notes/T-7722.md).
   - Goal: Every town in Nepal and Bhutan belongs to its own country
   - Other: After T-7721; notes/T-3764-himalaya.md 'Land already inside shipped packs'
-- T-8745 [P2] {L:borders} Land between zones over 50 km2 is in no zone
-  - Context: Samarkand's southwest: 98,750 people in no zone (report 1797256029). Gaps between zones are filled only up to 50 km2 (PIECE_MAX_KM2 in zone_borders.py), and a unit's leftover is kept only from 10% or 200 km2. Isfahan's north edge (141 km2) and Formosa in Argentina look the same, untested. Table: scratch/batchready/ready.md.
-  - Goal: People between two zones belong to one of them, before Uzbekistan's turn in batch 6
-  - Other: zone_borders.py, osm_units.py
 - T-8747 [P3] {L:borders} List populated districts no zone takes before each run
   - Context: 01-01: about 4.6M people in 60 places are in no zone though the planner's rules read wrong there (scratch/norow/report.md). Its density test counts empty desert, and its distance test starts from the district's middle, not its people. What it leaves out stands in world_plan.json. The clear ones join batches 6 to 8 by hand.
   - Goal: A run's start lists each district over 20,000 people in no zone whose people live close together or near enough, and each one a zone holds without naming it

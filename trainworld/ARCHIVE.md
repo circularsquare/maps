@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8653 [P4] {L:real-networks} Rings mapped one way run one way (2027-01-02): closed without code: On master, 4631f623b: in a rebuilt starting network a ring mapped one way runs one way. Berlin's trains at 14.7 and 16.0 accepted.
+- T-8745 [P2] {L:borders} Land between zones over 50 km2 is in no zone (2027-01-02): zone_borders.py gives land with zones and sea around 90% of it to the zone whose units hold most of it, also over 50 km2; tests pass. Close check (Neon): done.
+- T-8749 [P2] {L:world-tooling} Zone builds ask QLever for Wikidata's figures (2027-01-02): Every pipeline question goes through netget.wikidata, which asks QLever; the proof in notes/T-8749.md compares both services. Close check (Neon): done.
+- T-8743 [P3] {L:releases} Each release keeps what its error lines need (2027-01-02): A release keeps its source maps and error_line.mjs reads a player's error line against them; tests pass. Close check (Neon): done.
+- T-8771 [P2] {L:track-rework} The greyed Tram button names a wrong list (2027-01-02): The hover says only to select all tracks; its second line is gone in every language. Close check (Neon): done.
+- T-8784 [P2] {L:edit-speed} Trains stay on their drawn line after quick edits (2027-01-02): Kept bands carry a hash of their sample places (networkLines.ts); t4153-net covers bursts, app suite and edit-work pass. Close check (Neon): done.
 - T-8790 [P3] {L:checks} Repair standing check smoke.mjs (2027-01-02): closed without code: no fault of its own: smoke's 34 other checks pass, its text check fails only on tripInspector.noRail, which T-8789 translates together with the 50 English texts added since.
 - T-8729 [P3] {L:track-rework} People change stations along passages, inside the station (2027-01-02): closed without code: landed fd802ed6c; measured against the commit before: map drawing 2.2-3.0 ms a frame in Midtown and 2.0-2.8 over Cairo, the same as before; the walks' load step is at most 6% (typical) and 4% (big) of the last network piece.
 - T-8760 [P1] {L:track-rework} Tell players why track or stations can't go there (2027-01-02): wrongTrack.ts finds the track under the pointer and toolMarks.ts shows the reason, never where a click would work; app suite passes. Close check (Neon): done.
