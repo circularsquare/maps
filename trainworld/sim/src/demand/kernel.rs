@@ -604,31 +604,39 @@ impl Params {
     pub fn access_cost_min(&self, t: f32) -> f32 {
         t.min(self.walk_easy_min) * self.w_walk + (t - self.walk_easy_min).max(0.0) * self.w_walk_far
     }
-    /// Minutes a km at a place with `dens` homes and jobs per km² of land: on its local streets,
-    /// and on the main roads near it. Both fall from the open-country speeds (`road_town_kmh`,
-    /// `road_far_kmh`) towards `road_city_kmh` as it gets dense, half way at `road_dens50`.
-    pub fn place_min_per_km(&self, dens: f32) -> (f32, f32) {
+    /// The car's speeds at a place with `dens` homes and jobs per km² of land. Both fall from the
+    /// open-country speeds (`road_town_kmh`, `road_far_kmh`) towards `road_city_kmh` as it gets
+    /// dense, half way at `road_dens50`.
+    pub fn place_min_per_km(&self, dens: f32) -> DriveEnd {
         let f = 1.0 / (1.0 + dens / self.road_dens50.max(1e-6));
         let c = self.road_city_kmh;
-        (60.0 / (c + (self.road_town_kmh - c) * f), 60.0 / (c + (self.road_far_kmh - c) * f))
+        DriveEnd { local: 60.0 / (c + (self.road_town_kmh - c) * f), main: 60.0 / (c + (self.road_far_kmh - c) * f) }
     }
-    /// Real minutes to drive `d_m` metres (straight line) between places a and b
-    /// (`place_min_per_km` of each): the first and last `road_local_km` of road (at most half
+    /// The car's end of a trip in zone `i`.
+    pub fn drive_end(&self, z: &Zones, i: usize) -> DriveEnd {
+        self.place_min_per_km(z.density_at(i))
+    }
+    /// `drive_end` of every zone.
+    pub fn drive_ends(&self, z: &Zones) -> Vec<DriveEnd> {
+        (0..z.n).map(|i| self.drive_end(z, i)).collect()
+    }
+    /// Real minutes to drive `d_m` metres (straight line) between ends a and b: the first and
+    /// last `road_local_km` of road (at most half
     /// each) on each end's local streets, then up to `road_end_km` (at most half the rest) on
     /// each end's main roads, and any middle beyond at `road_open_kmh`.
     #[inline]
-    pub fn drive_min(&self, d_m: f32, a: (f32, f32), b: (f32, f32)) -> f32 {
+    pub fn drive_min(&self, d_m: f32, a: DriveEnd, b: DriveEnd) -> f32 {
         self.drive_min_f(d_m, self.road_detour, a, b)
     }
     /// `drive_min` with the road `f` x the straight line (T-275: the zones' routed factor,
     /// `drive_factor`).
     #[inline]
-    pub fn drive_min_f(&self, d_m: f32, f: f32, a: (f32, f32), b: (f32, f32)) -> f32 {
+    pub fn drive_min_f(&self, d_m: f32, f: f32, a: DriveEnd, b: DriveEnd) -> f32 {
         let road = d_m * 0.001 * f;
         let e = (0.5 * road).min(self.road_local_km);
         let main = road - 2.0 * e;
         let k = (0.5 * main).min(self.road_end_km);
-        e * (a.0 + b.0) + k * (a.1 + b.1) + (main - 2.0 * k) * 60.0 / self.road_open_kmh
+        e * (a.local + b.local) + k * (a.main + b.main) +(main - 2.0 * k) * 60.0 / self.road_open_kmh
     }
     /// The road's length over the straight line between zones i and j: the pack's routed factor
     /// (T-275), else `road_detour`.
@@ -889,11 +897,18 @@ impl Params {
     }
 }
 
+/// How fast a car drives at one end of a trip: minutes a km on local streets and on main roads.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct DriveEnd {
+    pub local: f32,
+    pub main: f32,
+}
+
 /// What the zone pairs' choice with no rail reads (`Gravity::no_rail_by_zone`, T-558): per zone
-/// its streets' and main roads' minutes a km, its parking (`Params::park_parts`) and the home
+/// its `DriveEnd`, its parking (`Params::park_parts`) and the home
 /// end's parking.
 pub struct NoRail {
-    place: Vec<(f32, f32)>,
+    place: Vec<DriveEnd>,
     park: Vec<(f32, f32, f32)>,
     /// parking at the home end, by home zone (T-854)
     home: Vec<f32>,
@@ -906,7 +921,7 @@ impl NoRail {
         vb(&self.place) + vb(&self.park) + vb(&self.home)
     }
     pub fn new(z: &Zones, p: &Params) -> NoRail {
-        let place = z.density().iter().map(|&d| p.place_min_per_km(d)).collect();
+        let place = p.drive_ends(z);
         let park = (0..z.n).map(|j| p.park_parts(z, j)).collect();
         let mut home = vec![0f32; z.n];
         for (c, &zi) in z.cell_zone.iter().enumerate() {

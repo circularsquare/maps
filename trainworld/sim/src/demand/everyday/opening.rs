@@ -8,9 +8,9 @@ pub(crate) struct EverydayPack {
     pub(super) destinations: Vec<u32>,
     pub(crate) sums: Sums,
     /// The everyday layer's parameters as at opening (`Params::everyday`), and per zone its
-    /// streets' and main roads' minutes a km and its parking: the samples' choice with no rail.
+    /// `DriveEnd` and its parking: the samples' choice with no rail.
     pub(super) ep: Params,
-    pub(super) wplace: Vec<(f32, f32)>,
+    pub(super) wplace: Vec<DriveEnd>,
     pub(super) wpark: Vec<(f32, f32, f32)>,
     /// Optional enrollment budgets: school generation samples homes FROM each activity site.
     pub(super) school_enrollment: Vec<f32>,
@@ -322,7 +322,7 @@ impl EverydayApi {
             .map(|k| pack::zone_shares(header, bin, &format!("everyday_kept_{}", KINDS[k]), nz).map(Option::unwrap_or_default))
             .collect::<Result<Vec<_>, _>>()?;
         let ep = engine.base.everyday();
-        let wplace = engine.z.density().iter().map(|&d| ep.place_min_per_km(d)).collect();
+        let wplace = ep.drive_ends(&engine.z);
         let wpark = (0..engine.z.n).map(|j| ep.park_parts(&engine.z, j)).collect();
         let mut api = Self::on(engine, Arc::new(EverydayPack {
             ep,

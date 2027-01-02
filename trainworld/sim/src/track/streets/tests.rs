@@ -43,7 +43,7 @@ fn main_roads_follow_the_local_streets_density() {
 fn the_car_speed_is_demands() {
     let p = crate::demand::kernel::Params::default();
     for d in [0.0f32, 500.0, 2000.0, 5000.0, 12_000.0, 30_000.0, 90_000.0] {
-        let want = 60.0 / p.place_min_per_km(d).0 as f64;
+        let want = 60.0 / p.place_min_per_km(d).local as f64;
         assert!((car_street_kmh(d as f64) - want).abs() < 1e-3, "{d}: {} {want}", car_street_kmh(d as f64));
     }
     assert_eq!(CELL_KM2 as f32, crate::demand::kernel::CELL_KM2);

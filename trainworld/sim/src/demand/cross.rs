@@ -14,7 +14,7 @@
 use super::{
     everyday::{fade_to, local_share, AIRPORT_CLEAR_M, CENTRAL_DECAY_M, CENTRAL_SHARE},
     intercity::E_AIRPORT,
-    kernel::{zones_from_pack, Params, Zones, CELL_KM2},
+    kernel::{zones_from_pack, DriveEnd, Params, Zones, CELL_KM2},
     pack,
     purpose::{count_crossing, ev, kinds_crossing, Cross, ERRANDS, KINDS, MEDICAL, SCHOOL, SOCIAL, UNIVERSITY},
 };
@@ -110,7 +110,7 @@ pub struct CrossPack {
     py: Vec<f64>,
     wx: Vec<f64>,
     wy: Vec<f64>,
-    place: Vec<(f32, f32)>,
+    place: Vec<DriveEnd>,
     park: Vec<(f32, f32, f32)>,
     home_dens: Vec<f32>,
     /// per cell, its position in the unit's frame and its 6 km square's index in the unit's list
@@ -216,7 +216,7 @@ impl CrossPack {
         // T-2278: paid parking by the country's income, as the local layers have it
         p.park_income = super::kernel::park_income_of(super::api::country_gdp_usd(&country));
         let ep = p.everyday();
-        let place = z.density().iter().map(|&d| ep.place_min_per_km(d)).collect();
+        let place = ep.drive_ends(&z);
         let park = (0..nz).map(|j| ep.park_parts(&z, j)).collect();
         let home_dens = z.home_density(&pop);
         let mut members = vec![vec![]; nz];

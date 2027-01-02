@@ -3046,16 +3046,16 @@ fn commutes_and_outings_across_a_zone_line_take_the_local_car() {
     let land = (9. * 0.36 / CELL_KM2).round() * CELL_KM2;
     let streets = |dens: f32| p.place_min_per_km(dens / land);
     // a mean of the ends' minutes a km over the blocks, by weight
-    let mean = |ends: &[(f32, (f32, f32))]| {
+    let mean = |ends: &[(f32, DriveEnd)]| {
         let w: f32 = ends.iter().map(|e| e.0).sum();
-        (ends.iter().map(|e| e.0 * e.1 .0).sum::<f32>() / w, ends.iter().map(|e| e.0 * e.1 .1).sum::<f32>() / w)
+        DriveEnd { local: ends.iter().map(|e| e.0 * e.1.local).sum::<f32>() / w, main: ends.iter().map(|e| e.0 * e.1.main).sum::<f32>() / w }
     };
     let home = streets(9. * 1100.);
     let (jobs_block, homes_block) = (streets(9. * 3050.), streets(9. * 2020.));
     let work = mean(&[(9. * 3000., jobs_block), (9. * 20., homes_block)]);
     let visit = mean(&[(9. * 6050., jobs_block), (9. * 2040., homes_block)]);
     let zw = &a.m.zones[w];
-    let car = |end: (f32, f32)| p.car_drive(p.drive_min_f(km * 1000., ROAD_DETOUR, home, end), km * ROAD_DETOUR) + zw.park + p.car_own_min();
+    let car = |end: DriveEnd| p.car_drive(p.drive_min_f(km * 1000., ROAD_DETOUR, home, end), km * ROAD_DETOUR) + zw.park + p.car_own_min();
     for (got, want) in [(a.cpairs[0].trip.car, car(work)), (a.epairs[0].trip.car, car(visit))] {
         assert!((got - want).abs() < 1e-3 * want, "car {got} against the local car's {want}");
     }

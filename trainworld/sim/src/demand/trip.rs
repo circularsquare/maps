@@ -95,11 +95,6 @@ pub(crate) struct PairChoice {
     pub apart: bool,
 }
 
-/// Homes and jobs per km² of land in zone `i`, as `Zones::density`.
-pub(super) fn zone_density(z: &Zones, i: usize) -> f32 {
-    ((z.pop[i] + z.jobs[i]) / (z.ncell[i].max(1) as f64 * CELL_KM2 as f64)) as f32
-}
-
 /// The cost of walking the whole way between zones `i` and `j` (`Gravity::walk_c`; `NO_WALK`
 /// before it is set).
 fn walk_cost(api: &DemandApi, i: usize, j: usize) -> f32 {
@@ -209,7 +204,7 @@ fn choice(api: &DemandApi, sz: &Subzones, p: &Params, sk: &Skims, u: usize, v: u
     // there (straight x `road_detour`), rail's bound
     let apart = sz.apart(u, v);
     let f = if apart { p.road_detour } else { p.drive_factor(i, j) };
-    let drive_min = p.drive_min_f(t.d, f, p.place_min_per_km(zone_density(z, i)), p.place_min_per_km(zone_density(z, j)));
+    let drive_min = p.drive_min_f(t.d, f, p.drive_end(z, i), p.drive_end(z, j));
     let car = p.car_drive(drive_min, t.d * 0.001 * f);
     let (fixed, paid, free) = p.park_parts(z, j);
     // T-854: and parking at the home end
@@ -735,7 +730,7 @@ impl DemandApi {
             // no rail: the drive between the two cells, as the model would price it
             let (i, j) = (self.z.cell_zone[o] as usize, self.z.cell_zone[d] as usize);
             let dm = h[6] as f32;
-            let drive = p.drive_min_f(dm, p.drive_factor(i, j), p.place_min_per_km(zone_density(&self.z, i)), p.place_min_per_km(zone_density(&self.z, j)));
+            let drive = p.drive_min_f(dm, p.drive_factor(i, j), p.drive_end(&self.z, i), p.drive_end(&self.z, j));
             let hp = self.cell_home_park(p, o);
             let park = p.park_mean(&self.z, j) + hp;
             let rk = dm * 0.001 * p.drive_factor(i, j);

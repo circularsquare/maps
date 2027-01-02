@@ -242,8 +242,8 @@ pub fn access_options(zones: &Zones, net: &Network, p: &Params, places: &[(usize
     if p.ride_lines == 0 || net.n_stations() == 0 {
         return (off, out);
     }
-    let dens = zones.density();
-    let place = |z: Option<usize>| p.place_min_per_km(z.map_or(0.0, |z| dens[z]));
+    let (ends, open) = (p.drive_ends(zones), p.place_min_per_km(0.0));
+    let place = |z: Option<usize>| z.map_or(open, |z| ends[z]);
     let station_end = |z: Option<usize>| p.ride_station_end(zones, z, end).0;
     let own = |road_km: f32| p.ride_own(road_km, end);
     let sq = zones.by_square();

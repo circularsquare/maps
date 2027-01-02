@@ -137,7 +137,7 @@ fn t1056() {
     {
         let (z, gr, p) = (&*api.z, &*api.gr, &api.base);
         let (_, dtab) = decay_tables(z, Curve { km: 1.0, pow: 0.0, flat_km: 0.0 });
-        let place: Vec<(f32, f32)> = z.density().iter().map(|&x| p.place_min_per_km(x)).collect();
+        let place = p.drive_ends(z);
         let park: Vec<(f32, f32, f32)> = (0..z.n).map(|j| p.park_parts(z, j)).collect();
         let dres = zone_dens(z, &pop);
         let homes: Vec<f32> = dres.iter().map(|&d| p.home_park_at(d)).collect();
@@ -167,7 +167,7 @@ fn t1056() {
     {
         let pz = &*ev.engine.z;
         let p = ev.ep.clone();
-        let place: Vec<(f32, f32)> = pz.density().iter().map(|&x| p.place_min_per_km(x)).collect();
+        let place = p.drive_ends(pz);
         let park: Vec<(f32, f32, f32)> = (0..pz.n).map(|j| p.park_parts(pz, j)).collect();
         let dres = zone_dens(pz, &pop);
         let homes: Vec<f32> = dres.iter().map(|&d| p.home_park_at(d)).collect();

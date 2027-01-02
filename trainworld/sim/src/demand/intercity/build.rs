@@ -692,16 +692,16 @@ fn zone_streets(groups: &[Group], cell_zone: &[usize], n: usize, p: &Params) -> 
     // per zone and end (home, work, visit): the weight, then the weighted local and main-road minutes
     let mut s = vec![[0f64; 9]; n];
     for g in groups {
-        let dens = g.kz.density();
+        let ends = p.drive_ends(&g.kz);
         for c in 0..g.city.len() {
-            let (l, m) = p.place_min_per_km(dens[g.kz.cell_zone[c] as usize]);
+            let DriveEnd { local, main } = ends[g.kz.cell_zone[c] as usize];
             // (a group's `jobs` are attractions)
             let (pop, attr) = (g.city.pop[c] as f64, g.city.jobs[c] as f64);
             let e = &mut s[cell_zone[g.lo + c]];
             for (k, w) in [pop, ((attr - pop) / 2.).max(0.), attr].into_iter().enumerate() {
                 e[3 * k] += w;
-                e[3 * k + 1] += w * l as f64;
-                e[3 * k + 2] += w * m as f64;
+                e[3 * k + 1] += w * local as f64;
+                e[3 * k + 2] += w * main as f64;
             }
         }
     }
@@ -709,7 +709,7 @@ fn zone_streets(groups: &[Group], cell_zone: &[usize], n: usize, p: &Params) -> 
     s.iter()
         .map(|e| {
             // an end with no weight (a zone with no jobs) takes the attraction's; a zone with no one, open country's
-            let at = |k: usize| (e[3 * k] > 0.).then(|| ((e[3 * k + 1] / e[3 * k]) as f32, (e[3 * k + 2] / e[3 * k]) as f32));
+            let at = |k: usize| (e[3 * k] > 0.).then(|| DriveEnd { local: (e[3 * k + 1] / e[3 * k]) as f32, main: (e[3 * k + 2] / e[3 * k]) as f32 });
             let end = |k: usize| at(k).or(at(2)).unwrap_or(open);
             Streets { home: end(0), work: end(1), visit: end(2) }
         })

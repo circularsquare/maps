@@ -3138,7 +3138,7 @@ fn access_and_drive_costs() {
     // 13 real minutes a straight km at 6 km/h on 1.3x the line
     assert!((p.walk_min(1000.0) - 13.0).abs() < 1e-3);
     let (dense, open) = (p.place_min_per_km(50_000.0), p.place_min_per_km(100.0));
-    assert!(dense.0 > open.0 && dense.1 > open.1);
+    assert!(dense.local > open.local && dense.main > open.main);
     // 30 km between open places is much quicker a km than 3 km
     assert!(p.drive_min(30_000.0, open, open) / 30.0 < 0.6 * p.drive_min(3_000.0, open, open) / 3.0);
     assert!(p.drive_min(10_000.0, dense, dense) > 2.0 * p.drive_min(10_000.0, open, open));
@@ -3154,11 +3154,11 @@ fn long_drive_slow_only_near_its_ends() {
     let t = p.drive_min(60_000.0, suburb, city);
     assert!((60.0..90.0).contains(&t), "60 km into a 30,000/km² place: {t} min");
     let road = 60.0 * p.road_detour;
-    let t_end = p.road_local_km * (suburb.0 + city.0) + p.road_end_km * (suburb.1 + city.1);
+    let t_end = p.road_local_km * (suburb.local + city.local) + p.road_end_km * (suburb.main + city.main);
     let open = (road - 2.0 * (p.road_local_km + p.road_end_km)) * 60.0 / p.road_open_kmh;
     assert!((t - t_end - open).abs() < 1e-3);
     let road = 15.0 * p.road_detour;
-    let short = p.road_local_km * (suburb.0 + city.0) + (road - 2.0 * p.road_local_km) * 0.5 * (suburb.1 + city.1);
+    let short = p.road_local_km * (suburb.local + city.local) + (road - 2.0 * p.road_local_km) * 0.5 * (suburb.main + city.main);
     assert!((p.drive_min(15_000.0, suburb, city) - short).abs() < 1e-3);
 }
 

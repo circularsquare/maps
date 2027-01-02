@@ -89,7 +89,7 @@ fn render_ts() -> String {
     // the window names these together in one row
     assert_eq!(p.ends_min(LineKind::Tram), p.ends_min(LineKind::Train));
     assert_eq!(p.ends_min(LineKind::Ferry), p.ends_min(LineKind::Bus));
-    let bus_kmh = streets::bus_kmh_at(60.0 / f64::from(p.place_min_per_km(HOME.commuters).0), streets::lane_kmh(false));
+    let bus_kmh = streets::bus_kmh_at(60.0 / f64::from(p.place_min_per_km(HOME.commuters).local),streets::lane_kmh(false));
     let bands: Vec<f64> = (0..p.n_bands()).map(|b| p.band(b).0.into()).collect();
 
     let mut out = String::from("// Written by sim/src/demand/kernel/effective_table.rs from the demand rules and the trains' speeds. Update with\n\

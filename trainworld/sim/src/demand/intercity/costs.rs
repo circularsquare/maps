@@ -109,14 +109,14 @@ pub(super) fn routed_car(d: f32, park: f32, rt: f32, rk: f32, usd_km: f32) -> Co
 /// straight line. Real minutes and road km. The routed minutes ratio stays the longer trips': it holds
 /// the routed drive's fitted 24 minutes at the ends against the rule's 15 (pipeline/market_drives.py),
 /// which the ends' street speeds stand for here.
-pub(super) fn local_drive(p: &Params, km: f32, rk: f32, a: (f32, f32), b: (f32, f32)) -> (f32, f32) {
+pub(super) fn local_drive(p: &Params, km: f32, rk: f32, a: DriveEnd, b: DriveEnd) -> (f32, f32) {
     let f = ROAD_DETOUR * rk;
     (p.drive_min_f(km * 1000., f, a, b), km * f)
 }
 impl LineTrip {
     /// From home zone `h` to zone `z`, whose streets at that end are `end`; `walk` gives the walk's
     /// cost from the km between the zones' centres and the car's cost.
-    pub(super) fn new(p: &Params, m: &Market, h: &Zone, z: &Zone, end: (f32, f32), walk: impl FnOnce(f32, f32) -> f32) -> LineTrip {
+    pub(super) fn new(p: &Params, m: &Market, h: &Zone, z: &Zone, end: DriveEnd, walk: impl FnOnce(f32, f32) -> f32) -> LineTrip {
         let km = m.zone_km(h, z) as f32;
         let r = m.zone_rule(h, z);
         let (drive, road) = local_drive(p, km, m.zone_ratios(&r, h, z).1, h.streets.home, end);

@@ -103,9 +103,9 @@ impl Zones {
         };
         first(gx, gy, false).or_else(|| if self.mixed() { first(gx - 1, gy, true).or_else(|| first(gx, gy - 1, true)).or_else(|| first(gx - 1, gy - 1, true)) } else { None })
     }
-    /// Homes and jobs per km² of land, per zone (the drive's local street speed).
-    pub fn density(&self) -> Vec<f32> {
-        (0..self.n).map(|i| ((self.pop[i] + self.jobs[i]) / (self.ncell[i].max(1) as f64 * CELL_KM2 as f64)) as f32).collect()
+    /// Homes and jobs per km² of land in zone `i` (the drive's speeds, `Params::drive_end`).
+    pub fn density_at(&self, i: usize) -> f32 {
+        ((self.pop[i] + self.jobs[i]) / (self.ncell[i].max(1) as f64 * CELL_KM2 as f64)) as f32
     }
     /// Per cell, its zone's residents (`pop`, people per cell) per km² of land, measured as
     /// `Params::park_parts` measures jobs (`Params::home_dens`, T-854).

@@ -867,7 +867,7 @@ impl EverydayApi {
                     rule_to[u] = rule_to[u].max(acc_walk[k]);
                 }
             }
-            let density = self.engine.z.density();
+            let ends = p.drive_ends(&self.engine.z);
             let park: Vec<(f32, f32, f32)> = (0..self.engine.z.n).map(|j| p.park_parts(&self.engine.z, j)).collect();
             // T-2196: the ferry fans' costs, only while any line is a ferry
             let fan_costs = if ferry.is_empty() { None } else { FanCosts::new(g, p, sk, ferry, &pl, |x| sk.slot[x] != u32::MAX) };
@@ -912,7 +912,7 @@ impl EverydayApi {
                     let (fixed, paid, free) = park[sz.zone[v] as usize];
                     let f = if apart { p.road_detour } else { p.drive_factor(sz.zone[u] as usize, sz.zone[v] as usize) };
                     let road = p.car_drive(
-                        p.drive_min_f(pair.distance, f, p.place_min_per_km(density[sz.zone[u] as usize]), p.place_min_per_km(density[sz.zone[v] as usize])),
+                        p.drive_min_f(pair.distance, f, ends[sz.zone[u] as usize], ends[sz.zone[v] as usize]),
                         pair.distance * 0.001 * f,
                     ) + fixed
                         + sz.home_park[h];

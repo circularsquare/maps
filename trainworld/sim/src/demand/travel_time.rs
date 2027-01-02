@@ -4,7 +4,6 @@
 use super::api::{DemandApi, FareIn, FareInputs, NetIn, Service};
 use super::intercity::MIDDAY;
 use super::kernel::*;
-use super::trip::zone_density;
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 
@@ -132,14 +131,14 @@ impl DemandApi {
             return vec![];
         }
         let j = self.z.cell_zone[d] as usize;
-        let (there, park) = (p.place_min_per_km(zone_density(&self.z, j)), self.travel_park(pin));
+        let (there, park) = (p.drive_end(&self.z, j), self.travel_park(pin));
         cells.iter().map(|&cell| {
             let (distance, _, apart) = self.cell_walk(p, cell as usize, d);
             if apart {
                 return f32::INFINITY;
             }
             let i = self.z.cell_zone[cell as usize] as usize;
-            let here = p.place_min_per_km(zone_density(&self.z, i));
+            let here = p.drive_end(&self.z, i);
             p.drive_min_f(distance, p.drive_factor(i, j), here, there) + park + self.cell_home_park(p, cell as usize)
         }).collect()
     }

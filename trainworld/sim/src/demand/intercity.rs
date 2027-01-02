@@ -977,16 +977,15 @@ impl Zone {
     }
 }
 /// T-4721: a 6 km zone's streets where its commutes and everyday outings across a zone line start or
-/// end, as the local car meets them (`Params::place_min_per_km`: minutes a km on local streets, on
-/// main roads): the mean over its sites, each at its 2 km ride zone's homes and jobs per km² of land
+/// end, as the local car meets them: the mean over its sites, each at its 2 km ride zone's homes and jobs per km² of land
 /// (`ride_zones`), weighted as the access lists weigh the sites (`set_access`): by people at the home
 /// end, by jobs at a commute's work end, by attraction (people plus twice the jobs) at an outing's
 /// activity end.
 #[derive(Clone, Copy, Default, Debug)]
 struct Streets {
-    home: (f32, f32),
-    work: (f32, f32),
-    visit: (f32, f32),
+    home: DriveEnd,
+    work: DriveEnd,
+    visit: DriveEnd,
 }
 /// T-2216: a pack's own island (`local_land`) as a number no other place's island or any world
 /// landmass has.

@@ -151,7 +151,7 @@ pub(super) fn ride_zones(city: &City) -> (Zones, Vec<(usize, f32, f32)>) {
         return (build_zones(&sites, 2000.), vec![]);
     }
     let mut z = build_zones(&sites, 2000.);
-    // a site is a 600 m square, not an H3 cell: its land in cells for `Zones::density`
+    // a site is a 600 m square, not an H3 cell: its land in cells for `Zones::density_at`
     let per_site = (SITE_M / 1000.).powi(2) / CELL_KM2;
     let mut c = vec![(0f64, 0f64, 0f64); z.n];
     for s in 0..sites.len() {

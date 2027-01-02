@@ -357,9 +357,8 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk
             }
         }
     }
-    // per subzone: minutes a km on its local streets and main roads (by its zone's density)
-    let dens = z.density();
-    let local: Vec<(f32, f32)> = (0..sz.n).map(|v| p.place_min_per_km(dens[sz.zone[v] as usize])).collect();
+    // per zone, read by each subzone's
+    let ends = p.drive_ends(z);
     // T-2214: subzones on two land parts have neither car nor walk (`Subzones::apart`)
     let parted = !sz.part.is_empty();
     let mut out = ModeOut {
@@ -465,7 +464,8 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk
             eg_far.push(sz.walk(v).map(|k| sz.acc_d[k]).fold(0.0, f32::max));
             dvz += dv[v];
             let (fixed, paid, free) = park[j];
-            dd.push([[sz.cx[v], sz.cy[v], local[v].0, local[v].1], [fixed, dv[v], acc_m[v], paid], [free, 0.0, 0.0, 0.0]]);
+            let end = ends[sz.zone[v] as usize];
+            dd.push([[sz.cx[v], sz.cy[v], end.local, end.main],[fixed, dv[v], acc_m[v], paid], [free, 0.0, 0.0, 0.0]]);
             dd_sub.push(v as u32);
             if parted {
                 dd_part.push(sz.part[v]);
@@ -625,7 +625,8 @@ fn mode_choice_with<const FANS: bool>(z: &Zones, gr: &Gravity, sz: &Subzones, sk
             till_gen += 1;
             let n_all = ride.end - walk.start;
             debug_assert!(!rule || n_all <= till_w);
-            let (ux8, uy8, lu08, lu18) = (F8::splat(sz.cx[u]), F8::splat(sz.cy[u]), F8::splat(local[u].0), F8::splat(local[u].1));
+            let end = ends[sz.zone[u] as usize];
+            let (ux8, uy8, lu08, lu18) = (F8::splat(sz.cx[u]), F8::splat(sz.cy[u]), F8::splat(end.local), F8::splat(end.main));
             let mut rail_sum = 0.0f32;
             let (mut d_sum, mut dk_sum, mut rk_sum) = (0.0f32, 0.0f32, 0.0f32);
             let mut walk_sum = 0.0f32;
