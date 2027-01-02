@@ -27,3 +27,27 @@ a train doesn't go onto a crossing or single track unless it can stand clear pas
 - **Trains the same way no longer follow each other on two-way single track:** worse than today.
 - **Ends turn into two-way track by themselves:** not needed for any of this.
 - **A full signal system: no.** Hers 2026-10-09: "trains are functions of time, no signals for now". Hers 2026-11-03: waits at crossings only where the player looks closely. His main rule, don't go in unless you can get clear, needs no signals.
+
+## Do trains pass through each other on single track? (Qiufen's posts of 02:40 and 02:55)
+
+Read in code and docs on 2027-01-02, with T-8234's own figures; nothing new was run. The picture of 02:55 isn't saved here either.
+
+- **In the timetable: yes, and it is meant to.** A departure isn't placed so that trains meet at a passing place. The capacity calculation counts them as if they were (`docs/track-and-service.md`, "Delay per train"),
+  so trains an hour are right and ride times a little short: about 3 minutes a round trip in its own example.
+- **On the map, on single track: no, at no zoom.** One train waits for the other (`holdOnSingles`). One that would be more than 20 minutes late is taken off the map, and comes back at a later departure. So what Qiufen takes for passing through
+  is there **a train that vanishes**, after standing for up to 20 minutes of game time. Riders and money don't change.
+- **On the map, at flat crossings: yes.** After 4 minutes of waiting, for a train already 8 minutes late, and always when zoomed out past zoom 14. Hers of 2026-11-03.
+
+**How often trains vanish**
+
+| Save | Trips | Master | With T-8234 |
+|---|---|---|---|
+| Connor's, 40 game minutes | 566 | 6 | 0 |
+| The big save, 2,400 frames | 1,772 | 8 | 8 |
+
+The big save's 8 are the same with both. Why they vanish wasn't looked at; by the code it can also be a faster train that can't get past a slower one going the same way.
+
+**His 02:55 case** (a train goes in behind another that stands in the station ahead and doesn't go on) is the "can it stand clear past it" rule above, the one T-8234 leaves out. It needs no signals placed by the player: a train's timetable
+says whether the one ahead goes on. Max Xiong is right that signals can't decide a fixed timetable; here the map only shows trains late against it.
+
+**Added to the count above:** for each train that vanishes on those saves, what it waited for (single track, crossing, the train ahead, a full end). About 20 minutes more. It says whether T-8783 is worth P3 at all.
