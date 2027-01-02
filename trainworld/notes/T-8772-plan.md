@@ -204,3 +204,10 @@ Later, when each is ready:
 **Title: Satellite pictures cut per zone for the download** (Neon; after T-8741)
 
 VERDICT: simplest
+
+## After the plan check (orchestrator, 01-02 03:55; these win over the text above)
+Check: notes/T-8772-check.md, passed with fixes.
+- **Landing 1:** the checksum is of the unpacked bytes as they lie on the player's disk, the size to fetch is the packed one; a zone's own file is the one from `stage/bin` (`bin_gz`), never `packs/`. Map, hills, satellite and railways aren't in the staged release: each layer's tool writes its own small table of files, sizes and checksums beside its files (T-8740's `report.json` today), and the list reads those; a layer without one is left out. `offline/<data version>.json` is uploaded without `immutable`. `TERRAIN_PREFIX` is read from `deploy.py`. A worker may not run `deploy.py`: its dry run is tested by importing it in `test_offline_list.py`. No flag starting with `--out`.
+- **Landings 2 and 4:** the list, the next list and the picks are written to a second name, flushed and renamed, like every file. A place counts as downloaded only if the list's data version is the app's own.
+- **Landings 5 and 6:** "Offline play" is on the start menu and on New game opened from there, and isn't offered while a game runs, so nothing is removed or changed under a running game. The test is run by its path: `npm run test:ts --prefix trainworld/app src/game/offlinePlaces.test.ts`.
+- **Landing 7:** within one release a changed file is downloaded and checked first, then renamed over the old one; files no longer needed go last. Only for a new release are the old files deleted first, after the player's click.
