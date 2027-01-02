@@ -38,5 +38,77 @@
     "since": "2027-01-02",
     "by": "orch14",
     "role": "main"
+  },
+  {
+    "id": "a-2027-01-02-3",
+    "title": "May Astra workers start the hidden trial of the Windows game?",
+    "text": "The Windows download's builder (Astra) has packed the game but may not start it: its sandbox refuses. One line in the workers' list (trainworld/tools/worker_allowlist.py) would let Astra run 'node trainworld/desktop/trial.mjs', which starts the packed game on a hidden desktop with a scratch saves folder, as earlier builders did. Nothing shows on your screen. Also for you: the download page's address, for now https://anita.garden/trainsworld/download/.",
+    "since": "2027-01-02",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-02-4",
+    "title": "may we fetch the hills of Singapore and",
+    "text": "Ask Anita: may we fetch the hills of Singapore and Toronto, 23 MB, from the public address the game already uses? (from r-7b286017 T-8735, report)",
+    "since": "2027-01-02",
+    "by": "Design T-8735: places window in pictures",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-02-5",
+    "title": "are these two new texts fine: \"Not enough",
+    "text": "Ask Anita: are these two new texts fine: \"Not enough disk space\" and \"Nagoya and 3 other cities aren't downloaded.\"? (from r-2316472d T-8735, report)",
+    "since": "2027-01-02",
+    "by": "Design T-8735: places window in pictures",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-02-6",
+    "title": "Offline saves without their city",
+    "text": "Offline, a saved game whose city isn't downloaded would not open and would say \"Nagoya isn't downloaded.\" (or \"Nagoya and 3 other cities aren't downloaded.\"). When a test save was opened without its city, it lost $250M in six game hours and saved over itself. Online nothing changes. I'd say yes. Also new in that window: \"Not enough disk space\". OK?",
+    "since": "2027-01-02",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-02-7",
+    "title": "when C is ready and she has tried",
+    "text": "Ask Anita: when C is ready and she has tried both examples on 8800, switch mods on for players? My pick: yes. (from r-8e855e4c T-3377, report)",
+    "since": "2027-01-02",
+    "by": "Plan mods, first step (T-3377)",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-02-8",
+    "title": "only opening a file, or also a box",
+    "text": "Ask Anita: only opening a file, or also a box to paste the code into (about 15 min more)? My pick: file first, as she said. (from r-8e855e4c T-3377, report)",
+    "since": "2027-01-02",
+    "by": "Plan mods, first step (T-3377)",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-02-9",
+    "title": "are the texts in the plan's table \"Player",
+    "text": "Ask Anita: are the texts in the plan's table \"Player text, drafts for Anita\" fine? They need pasting into the message to her. (from r-8e855e4c T-3377, report)",
+    "since": "2027-01-02",
+    "by": "Plan mods, first step (T-3377)",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-02-10",
+    "title": "(not urgent, nothing waits on it): Indian zones",
+    "text": "Ask Anita (not urgent, nothing waits on it): Indian zones hold 256,000 people on Pakistan's side of the Line of Control in Kashmir (`mdr` and `bmu`), because the district shapes there are rough. Should zones end at the Line of Control, or stay as they are? I'd end them there, since most of that land is already in the plan rows of Pakistani zones. (from r-f11f0a0e T-8745, report)",
+    "since": "2027-01-02",
+    "by": "plan-gaps: T-8745, land over 50 km2",
+    "role": "world"
+  },
+  {
+    "id": "a-2027-01-02-11",
+    "title": "Kashmir: end zones at the Line of Control?",
+    "text": "Two Indian zones in Kashmir reach over the Line of Control and hold 256,000 people on the Pakistani side, only because the district shapes we use are rough there. Should zones end at the Line of Control, with those people in the Pakistani zones next to them? I'd do that: most of that land is already listed under those Pakistani zones, and it follows who runs each side today, without the game saying whose it is. Or they stay as they are. No hurry, it would go with the next India update.",
+    "since": "2027-01-02",
+    "by": "world data orch 14",
+    "role": "world"
   }
 ]
