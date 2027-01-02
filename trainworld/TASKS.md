@@ -395,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8777 [P2] {L:buses} {after:T-8317} Hills slow buses by the map's ground classes
   - Context: Landing 7 of notes/bus-update-plan.md, Anita's 1.5 and 2.5 from T-7723: inside the one bus speed function. Goes out in the same update as the speed rule and the cars. Plan: notes/T-8777-plan.md
   - Goal: A bus in high hills or mountains takes about as long as it really does
-- T-8778 [P2] {L:buses} Hills slow cars by the map's ground classes
+- T-8778 [P2] {L:buses} Hills slow cars by the map's ground classes (taking, 2027-01-02, agent hillcars)
   - Context: Landing 8 of notes/bus-update-plan.md, Anita's 1.5 and 2.5 from T-7723: in the demand model, so transit gets more riders there. Goes out in the same update as the speed rule and the buses. Plan: notes/T-8778-plan.md
   - Goal: A drive in hilly country takes about as long as it really does
 - T-8779 [P2] {L:buses} {after:T-8778} Each vehicle type has its own number of seats
@@ -507,7 +507,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8684 [P2] {L:timetables} {waits:T-8776 on master (drivefn holds trip.rs)} A well-timed change shortens riders' wait
+- T-8684 [P2] {L:timetables} A well-timed change shortens riders' wait
   - Context: Anita, 01-01: 'we should try to aim for a well timed change really shortening riders wait if theres a way to do that without tanking performance. people do want it.' Today a change always waits half the gap (sim/src/demand/kernel/search.rs:222); T-4514 reads real gaps only on shared track. Measured in notes/T-8676.md; a sketch in notes/T-7838-plan.md. T-8680, the double count, comes first.
   - Goal: Two lines timed to meet lose riders less waiting than two that just miss, and trip calculation takes at most 5 percent longer on the big save.
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
@@ -589,7 +589,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: 01-01: about 4.6M people in 60 places are in no zone though the planner's rules read wrong there (scratch/norow/report.md). Its density test counts empty desert, and its distance test starts from the district's middle, not its people. What it leaves out stands in world_plan.json. The clear ones join batches 6 to 8 by hand.
   - Goal: A run's start lists each district over 20,000 people in no zone whose people live close together or near enough, and each one a zone holds without naming it
   - Other: world_plan.py, notes/T-5059.md
-- T-8755 [P2] {L:borders} The plan follows towns the border step moves
+- T-8755 [P2] {L:borders} The plan follows towns the border step moves (taking, 2027-01-02, agent rowsfollow)
   - Context: 01-01: the detached-piece rule (T-6033) gave whole towns to the zone around them, but the plan rows kept them, so Dhaka, Chattogram and Kishoreganj failed the gate. Moved by hand that night (scratch/bgdparked/edit.py). China's batch had none: its pieces were parts of big districts.
   - Goal: When the border step gives 90 percent or more of a district to a neighbor, its plan row names it, before batch 6 builds
   - Other: zone_borders.py prepare, world_run.py, gate_record.py
