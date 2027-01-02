@@ -315,6 +315,7 @@ Use `intl.ts` for worker-safe locale data and cached formatters. `places.ts` han
 #### Stations, buses, ferries and buildings
 
 - `stationGeometry.ts`, `stationSide.ts`: platform shapes, annexes, single-track side
+- `stationWalks.ts`, `transferBubbles.ts`: where people walk between a complex's stations, and the bubbles that walk there
 - `facilityPlace.ts`, `shapeGrid.ts`, `parkingLots.ts`: waiting-room/car-park placement and hit test
 - `stationNames.ts`, `stationLabels.ts`, `labelNames.ts`, `labelLayout.ts`: name suggestions, marker names and incremental collision labels
 - `stopCircleLayout.ts`, `stopHeading.ts`, `halfDot.ts`: stop-circle spacing, one-way arrows, half dots

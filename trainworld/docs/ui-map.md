@@ -939,12 +939,18 @@ game second, only while drawn.
 
 **Riders changing trains** [T-1124; `map/transferBubbles.ts`]: with the crowds, from zoom 14, the
 riders who change from a train at one station to a line at another station of its complex leave as
-it stops, as one bubble per train and platform they go to: a disc of the crowd grey (a lighter
-#b8b3ac in the dark theme, `walkers` in game/shadeTable.ts, T-1288) with a rim in the casing's colour, moving in a straight line from the middle of the platform left to the middle
-of the one they go to over demand's walk between the two stations (the boarding account's,
-track-and-service.md 6.6), and joining that platform's crowd at once on arrival. Its radius is the
+it stops, as one bubble per train and platform they go to: a disc of the crowd grey (a
+lighter #b8b3ac in the dark theme, `walkers` in game/shadeTable.ts, T-1288) with a rim in the
+casing's colour, moving from the middle of the platform left to the middle of the one they go to over demand's walk between the two stations (the boarding account's,
+track-and-service.md 6.6), and joining that platform's crowd at once on arrival. Inside a complex its middle
+never leaves the white [T-8729; `map/stationWalks.ts`, worked out in the clock worker beside the passages]: it goes
+along the platforms' centre lines, through the passages drawn (the player's and the ones drawn without being built), across where two boxes touch (at most
+`BOX_TOUCH_M`) and over a building's floor without crossing its outline, by the shortest of those ways from middle to
+middle, whatever the levels. Nobody walks through a blueprint station. It covers that way in the same walking time, so it goes
+faster the longer the way round is. Two stations with no white between them (over the street, a BRT station's dashed
+join, a platform that only touches its building's edge) keep a straight line. Its radius is the
 platform box's white half width times the square root of its riders over 250 (`BUBBLE_RIDERS`),
-held between 0.35 and 1.3 times it. A change at the same station walks nothing and joins at once,
+held between 0.35 and 1.3 times it, in a passage too: one of over about 90 riders is wider than the passage. A change at the same station walks nothing and joins at once,
 with no bubble. Built once a game hour from the account's slice; each frame only sets the time.
 The hover says "40 riders changing to subway A".
 

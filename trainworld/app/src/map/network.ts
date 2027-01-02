@@ -90,7 +90,7 @@ export interface NetCache {
   trains: Map<number, Float32Array>;
   /** per sampled run by its row key (line id times 2, plus 1 for a return run's own way back, trainSlots.ts `rowKey`) */
   samples: Map<number, LineSamples>;
-  /** each complex's drawn passages, by its first member's id (`complexPassages`) */
+  /** each complex's drawn passages and the walks over them, by its first member's id (`complexPassages`) */
   passages: Map<number, PassageEntry>;
   /** T-3803: the waiting rooms' and car parks' placement, per complex */
   facilities: FacilityCache;
@@ -321,6 +321,8 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     ...stationBoxes(sb),
     stationLinkIdx: new Int32Array(srb.linkIdx),
     stationLinks: new Float64Array(srb.linkEnds),
+    stationWalkRows: new Int32Array(srb.walkRows),
+    stationWalkPts: new Float32Array(srb.walkPts),
     lots: srb.lots,
     ...(srb.buildings.length ? { buildings: srb.buildings } : {}),
     junctions: mb.junctions,

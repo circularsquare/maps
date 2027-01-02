@@ -327,6 +327,11 @@ export interface NetworkBuffers<P extends Pts = Float32Array> {
   stationLinkIdx?: Int32Array;
   /** Per link: the bridge's two ends, local units (`bridgeEnds` in stationGeometry.ts). */
   stationLinks?: P;
+  /** Where people walk between two stations of a complex (`complexWalks` in stationWalks.ts): per pair both station ids,
+   * and the walk's first point and count in `stationWalkPts` (x, y from the first station's place, local units). A pair
+   * with no row has no way between them inside the complex's white. */
+  stationWalkRows?: Int32Array;
+  stationWalkPts?: Float32Array;
   /** The complexes' car parks (T-1528, map/facilityPlace.ts), LOT_STRIDE numbers each. */
   lots?: P;
   /** The station buildings as drawn (T-2219, map/buildingNet.ts); their members have ST_BUILDING. */

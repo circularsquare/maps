@@ -965,7 +965,12 @@ function nearestOnSegments(p0x: number, p0y: number, p1x: number, p1y: number, q
 export function bridgeEnds(ax: number, ay: number, sa: PlatformShape, bx: number, by: number, sb: PlatformShape): [number, number, number, number] {
   const inset = BRIDGE_INSET_PX * BOX_UNIT;
   const A = platformLine(ax, ay, sa, Math.min(inset, Math.hypot(sa.ax, sa.ay))), B = platformLine(bx, by, sb, Math.min(inset, Math.hypot(sb.ax, sb.ay)));
-  const seg = (p: number[], i: number) => (p.length > 2 ? [p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]] : [p[0], p[1], p[0], p[1]]);
+  return nearestPoints(A, B);
+}
+
+/** Where two polylines (x, y pairs) come nearest: a point on each. */
+export function nearestPoints(A: readonly number[], B: readonly number[]): [number, number, number, number] {
+  const seg = (p: readonly number[], i: number) => (p.length > 2 ? [p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]] : [p[0], p[1], p[0], p[1]]);
   let best: [number, number, number, number] = [A[0], A[1], B[0], B[1]], bestD = Infinity;
   for (let i = 0; i < Math.max(1, A.length / 2 - 1); i++)
     for (let j = 0; j < Math.max(1, B.length / 2 - 1); j++) {

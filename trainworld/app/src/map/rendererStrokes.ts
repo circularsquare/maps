@@ -19,7 +19,7 @@ const compsOf = (kind: TextureFormat) => (kind === "r32f" ? 1 : kind === "rg32f"
 /** the rows a texture `width` wide needs for `length` values */
 const rowsFor = (length: number, kind: TextureFormat, width: number) => Math.max(1, Math.ceil(length / compsOf(kind) / width));
 
-export function texture(rnd: NetworkRenderer, data: ArrayBufferView, kind: TexKind, width: number, list = rnd.res): WebGLTexture {
+export function texture(rnd: Pick<NetworkRenderer, "gl" | "res">, data: ArrayBufferView, kind: TexKind, width: number, list = rnd.res): WebGLTexture {
   const gl = rnd.gl;
   const comps = compsOf(kind);
   const texels = Math.max(1, Math.ceil((data as Float32Array).length / comps));

@@ -59,12 +59,17 @@ import {
   stationSpans,
   type OneBox,
 } from "./trackStrokes";
+import { complexWalks, type ComplexWalks } from "./stationWalks";
 
 export type NodeRow = ClockState["nodes"][number];
 
 /** a complex's joins as last worked out (`complexPassages`): its members' ids, station pieces and
- * places, its passages' station ids in pairs, and the joins as member positions in pairs */
-export interface PassageEntry { ids: number[]; pieces: object[]; xy: number[]; links: number[]; cut: number[]; joins: number[] }
+ * places, its passages' station ids in pairs, and as member positions in pairs the joins and the members whose boxes
+ * touch. `walks`: where people walk between its members (`complexWalks`), and what they were worked out from besides
+ * (`from`: each member's flags and building, and those buildings' outlines) */
+export interface PassageEntry { ids: number[]; pieces: object[]; xy: number[]; links: number[]; cut: number[]; joins: number[]; touching: number[]; walks?: ComplexWalks & { from: number[] } }
+/** A complex of two stations or more in this build: its members and the player's passages between them, station indices. */
+interface JoinedComplex { members: number[]; links: number[]; entry: PassageEntry }
 
 /** T-4153: the node ids whose rows differ from `was`'s, came or went (null with no `was`), and each id's index in `now`
  * (`wasIdx`: in `was`) */
@@ -112,11 +117,11 @@ export function nodeChanges(was: readonly NodeRow[] | undefined, wasIdx: Int32Ar
 /** The passages drawn without being built (T-1859): a complex's members whose boxes do not touch
  * are joined like the player's passages (T-217), by the shortest joins between platforms that
  * connect the complex, with boxes that touch and the player's own passages (`links`, station index
- * pairs) counting as joined already. Station index pairs. `cache` (T-2403): each complex's joins, kept
+ * pairs) counting as joined already. `cache` (T-2403): each complex's joins, kept
  * while its members, their station pieces (`NetCache.stations`, which hold their platform lines),
  * places and passages stay; a complex's joins depend on those alone, the player's passages joining
  * members of one complex (else everything is worked out again). */
-export function complexPassages(st: readonly { id: number; lat: number }[], stations: Float64Array, stationLine: Float32Array, complexOf: ArrayLike<number>, links: readonly number[], pieces?: readonly object[], cache?: Map<number, PassageEntry>, apartIds: readonly number[] = []): number[] {
+export function complexPassages(st: readonly { id: number; lat: number }[], stations: Float64Array, stationLine: Float32Array, complexOf: ArrayLike<number>, links: readonly number[], pieces: readonly object[], kept: Map<number, PassageEntry>, apartIds: readonly number[] = []): JoinedComplex[] {
   const groups = new Map<number, number[]>();
   st.forEach((n, i) => {
     const c = complexOf[n.id];
@@ -148,7 +153,7 @@ export function complexPassages(st: readonly { id: number; lat: number }[], stat
     if (v) v.push(x, y);
     else cutIn.set(c, [x, y]);
   }
-  if (apart || !pieces || !cache) cache = undefined;
+  const cache = apart ? undefined : kept;
   const parent = Int32Array.from({ length: st.length }, (_, i) => i);
   const find = (i: number) => {
     while (parent[i] !== i) i = parent[i] = parent[parent[i]];
@@ -157,22 +162,20 @@ export function complexPassages(st: readonly { id: number; lat: number }[], stat
   const union = (i: number, j: number) => { parent[find(i)] = find(j); };
   for (let k = 0; k + 1 < links.length; k += 2) union(links[k], links[k + 1]);
   const line = (i: number) => stationLine.subarray(i * 2 * PLATFORM_POINTS, (i + 1) * 2 * PLATFORM_POINTS);
-  const out: number[] = [];
+  const out: JoinedComplex[] = [];
   const seen = new Map<number, PassageEntry>();
   for (const [c, m] of groups) {
     if (m.length < 2) continue;
     const ln = linksIn.get(c) ?? [], ct = cutIn.get(c) ?? [];
-    let hit: PassageEntry | undefined;
     if (cache) {
       const e = cache.get(st[m[0]].id);
-      if (e && e.ids.length === m.length && e.links.length === ln.length && e.cut.length === ct.length && e.cut.every((x, k) => x === ct[k]) && m.every((i, a) => e.ids[a] === st[i].id && e.pieces[a] === pieces![i] && e.xy[a * 2] === stations[i * 3] && e.xy[a * 2 + 1] === stations[i * 3 + 1]) && ln.every((i, k) => e.links[k] === st[i].id)) hit = e;
+      if (e && e.ids.length === m.length && e.links.length === ln.length && e.cut.length === ct.length && e.cut.every((x, k) => x === ct[k]) && m.every((i, a) => e.ids[a] === st[i].id && e.pieces[a] === pieces[i] && e.xy[a * 2] === stations[i * 3] && e.xy[a * 2 + 1] === stations[i * 3 + 1]) && ln.every((i, k) => e.links[k] === st[i].id)) {
+        out.push({ members: m, links: ln, entry: e });
+        seen.set(e.ids[0], e);
+        continue;
+      }
     }
-    if (hit) {
-      for (const a of hit.joins) out.push(m[a]);
-      seen.set(st[m[0]].id, hit);
-      continue;
-    }
-    const from = out.length;
+    const drawn: number[] = [], touching: number[] = [];
     const reach = m.map((i) => offsetsReach(line(i)));
     const joins: [number, number, number][] = [];
     for (let a = 0; a < m.length; a++)
@@ -182,18 +185,17 @@ export function complexPassages(st: readonly { id: number; lat: number }[], stat
         // every pair the complex rule links is nearer than this
         if (Math.hypot(ix - jx, iy - jy) > reach[a] + reach[b] + DEMAND_MERGE_M * perM) continue;
         const gap = polylineGap(ix, iy, line(i), jx, jy, line(j));
-        if (gap <= BOX_TOUCH_M * perM) union(i, j);
-        else if (!cut.has(st[i].id < st[j].id ? `${st[i].id}|${st[j].id}` : `${st[j].id}|${st[i].id}`)) joins.push([gap, i, j]);
+        if (gap <= BOX_TOUCH_M * perM) { union(i, j); touching.push(a, b); }
+        else if (!cut.has(st[i].id < st[j].id ? `${st[i].id}|${st[j].id}` : `${st[j].id}|${st[i].id}`)) joins.push([gap, a, b]);
       }
     joins.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);
-    for (const [, i, j] of joins) if (find(i) !== find(j)) { union(i, j); out.push(i, j); }
-    if (cache) {
-      const pos = new Map(m.map((i, a) => [i, a]));
-      seen.set(st[m[0]].id, {
-        ids: m.map((i) => st[i].id), pieces: m.map((i) => pieces![i]), xy: m.flatMap((i) => [stations[i * 3], stations[i * 3 + 1]]),
-        links: ln.map((i) => st[i].id), cut: ct, joins: out.slice(from).map((i) => pos.get(i)!),
-      });
-    }
+    for (const [, a, b] of joins) if (find(m[a]) !== find(m[b])) { union(m[a], m[b]); drawn.push(a, b); }
+    const entry: PassageEntry = {
+      ids: m.map((i) => st[i].id), pieces: m.map((i) => pieces[i]), xy: m.flatMap((i) => [stations[i * 3], stations[i * 3 + 1]]),
+      links: ln.map((i) => st[i].id), cut: ct, joins: drawn, touching,
+    };
+    out.push({ members: m, links: ln, entry });
+    seen.set(entry.ids[0], entry);
   }
   if (cache) {
     cache.clear();
@@ -700,6 +702,9 @@ export interface StationsRestResult {
   buildings: BuildingDraw<Float64Array>[];
   linkIdx: number[];
   linkEnds: number[];
+  /** per pair of stations people can walk between inside their complex: both ids, and its first point and count in `walkPts` */
+  walkRows: number[];
+  walkPts: number[];
 }
 
 /** Build station buildings, car parks/waiting rooms, and passage bridges (`networkSteps` post-yield rest stage). */
@@ -733,25 +738,62 @@ export function buildStationsRest(
   // the player's links as bridges between the two platforms' nearest points (T-217)
   const stationIndex = stIndex;
   const shapeAt = (i: number) => platformShapeAt({ stationShape, stationAxis, stationLine }, i);
-  const linkIdx: number[] = [], linkEnds: number[] = [];
+  const linkIdx: number[] = [], linkEnds: number[] = [], walkRows: number[] = [], walkPts: number[] = [];
+  const passage = (i: number, j: number) => bridgeEnds(stations[i * 3], stations[i * 3 + 1], shapeAt(i), stations[j * 3], stations[j * 3 + 1], shapeAt(j));
+  const draw = (i: number, j: number) => { linkIdx.push(i, j); linkEnds.push(...passage(i, j)); };
   // none between two stations of one building: its floor joins them (T-2219)
   const oneFloor = (i: number, j: number) => bld.memberOf[i] >= 0 && bld.memberOf[i] === bld.memberOf[j];
   for (let k = 0; k + 1 < (s.links?.length ?? 0); k += 2) {
     const i = stationIndex.get(s.links[k]), j = stationIndex.get(s.links[k + 1]);
     if (i === undefined || j === undefined || oneFloor(i, j)) continue;
-    linkIdx.push(i, j);
-    linkEnds.push(...bridgeEnds(stations[i * 3], stations[i * 3 + 1], shapeAt(i), stations[j * 3], stations[j * 3 + 1], shapeAt(j)));
+    draw(i, j);
   }
   if (s.complexOf) {
-    const auto = complexPassages(st, stations, stationLine, s.complexOf, linkIdx, st.map((n) => stationsSeen.get(n.id)!), cache.passages, s.apart);
-    for (let k = 0; k + 1 < auto.length; k += 2) {
-      const i = auto[k], j = auto[k + 1];
-      // T-4079: a BRT station's join with no passage is the bus layer's dashed line (`brtJoins`)
-      if (oneFloor(i, j) || st[i].brtStation || st[j].brtStation) continue;
-      linkIdx.push(i, j);
-      linkEnds.push(...bridgeEnds(stations[i * 3], stations[i * 3 + 1], shapeAt(i), stations[j * 3], stations[j * 3 + 1], shapeAt(j)));
+    for (const { members: m, links, entry } of complexPassages(st, stations, stationLine, s.complexOf, linkIdx, st.map((n) => stationsSeen.get(n.id)!), cache.passages, s.apart)) {
+      const drawn = links.slice();
+      for (let k = 0; k + 1 < entry.joins.length; k += 2) {
+        const i = m[entry.joins[k]], j = m[entry.joins[k + 1]];
+        // T-4079: a BRT station's join with no passage is the bus layer's dashed line (`brtJoins`)
+        if (oneFloor(i, j) || st[i].brtStation || st[j].brtStation) continue;
+        draw(i, j);
+        drawn.push(i, j);
+      }
+      const walks = walksOf(m, drawn, entry);
+      for (let k = 0, first = walkPts.length / 2; k < walks.rows.length; k += 3) {
+        walkRows.push(walks.rows[k], walks.rows[k + 1], first, walks.rows[k + 2]);
+        first += walks.rows[k + 2];
+      }
+      for (const v of walks.pts) walkPts.push(v);
     }
   }
   lap("rest.links");
-  return { lots, buildings: bld.draw, linkIdx, linkEnds };
+  return { lots, buildings: bld.draw, linkIdx, linkEnds, walkRows, walkPts };
+
+  /** A complex's walks (`complexWalks`) over the passages `drawn` in it (station index pairs), kept on its entry. */
+  function walksOf(m: readonly number[], drawn: readonly number[], entry: PassageEntry): ComplexWalks {
+    const floors = [...new Set(m.map((i) => bld.memberOf[i]))].filter((b) => b >= 0).map((b) => bld.draw[b]);
+    // (a building by its id: its place in the list moves when another comes or goes)
+    const from = m.flatMap((i) => [st[i].stationBuilt ? 1 : 0, st[i].brtStation ? 1 : 0, bld.memberOf[i] < 0 ? -1 : bld.draw[bld.memberOf[i]].id]);
+    for (const f of floors) from.push(f.corners.length, ...f.corners);
+    if (entry.walks && sameNumbers(entry.walks.from, from)) return entry.walks;
+    // nobody walks through a station that isn't built
+    const pos = new Map<number, number>();
+    m.forEach((i, a) => { if (st[i].stationBuilt) pos.set(i, a); });
+    const passages: { a: number; b: number; ends: [number, number, number, number] }[] = [], touching: number[] = [];
+    for (let k = 0; k + 1 < drawn.length; k += 2) {
+      const a = pos.get(drawn[k]), b = pos.get(drawn[k + 1]);
+      if (a !== undefined && b !== undefined) passages.push({ a, b, ends: passage(drawn[k], drawn[k + 1]) });
+    }
+    for (let k = 0; k + 1 < entry.touching.length; k += 2) {
+      const a = entry.touching[k], b = entry.touching[k + 1];
+      if (pos.has(m[a]) && pos.has(m[b])) touching.push(a, b);
+    }
+    const plats = m.map((i) => ({ id: st[i].id, x: stations[i * 3], y: stations[i * 3 + 1], line: stationLine.subarray(i * 2 * PLATFORM_POINTS, (i + 1) * 2 * PLATFORM_POINTS) }));
+    const walks = complexWalks(plats, {
+      passages, touching,
+      floors: floors.map((f) => ({ corners: f.corners, members: f.members.flatMap((i) => pos.get(i) ?? []) })),
+    }, 1 / Math.cos(st[m[0]].lat * Math.PI / 180));
+    entry.walks = { ...walks, from };
+    return entry.walks;
+  }
 }
