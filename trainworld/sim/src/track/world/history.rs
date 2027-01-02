@@ -1648,7 +1648,7 @@ impl TrackWorld {
         direct.sort_unstable();
         direct.dedup();
         if self.svc.timing_held.is_none() && b.restored.is_none() {
-            self.owe_end_k(&b.changed, &t.weekend, &edit.nudged, b.was_end_k);
+            self.owe_end_k(&b.changed, &edit.nudged, b.was_end_k);
         }
         let searched = self.end_k_owed.clone();
         let svc = b.svc;

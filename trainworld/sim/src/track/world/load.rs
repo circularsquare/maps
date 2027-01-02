@@ -508,7 +508,7 @@ impl TrackWorld {
             self.end_k_owed = (0..self.net.line_count() as u32).collect();
         }
         self.retime_with(old_load, None);
-        // Sharing the weekday pattern changes which passes are timed together. Keep the old
+        // The end-wait search can change round trips and so weekend fleets. Keep the old
         // weekend fleets through that search, including settles started by neighboring lines.
         if std::mem::take(&mut self.net.end_k_old) {
             self.store_manual_weekends(0..self.net.line_count() as u32);
@@ -734,8 +734,8 @@ impl TrackWorld {
     /// T-7192/T-7202: owe a `line_end_k` search to every line changed or nudged by an edit,
     /// plus every line sharing a passing station or merge with one of them before (`was`) or after,
     /// adding to any lines already in `end_k_owed`.
-    pub(super) fn owe_end_k(&mut self, changed: &[u32], weekend: &[u32], nudged: &[u32], was: Vec<u32>) {
-        let mut owed: Vec<u32> = changed.iter().chain(weekend).chain(nudged).copied().collect();
+    pub(super) fn owe_end_k(&mut self, changed: &[u32], nudged: &[u32], was: Vec<u32>) {
+        let mut owed: Vec<u32> = changed.iter().chain(nudged).copied().collect();
         owed.sort_unstable();
         owed.dedup();
         if owed.is_empty() && was.is_empty() {

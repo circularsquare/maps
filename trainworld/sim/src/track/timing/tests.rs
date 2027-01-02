@@ -565,16 +565,19 @@ fn own_weekends_run_the_slot_timetable() {
     }
     assert!(timed(&w, local, weekday) > 0, "weekday locals timed train by train");
     assert_eq!(timed(&w, local, saturday), 0, "weekend locals run the slot's timetable");
-    // a pair where only one line runs its own weekends is left averaged on both kinds of day
-    // (`timing::passing_waits`: the other's weekend trains would otherwise run weekday variants)
+    // a pair where only one line runs its own weekends is still timed on weekday timetables;
+    // the line without its own weekends keeps those weekday variants on weekends too
     let (mut w, n, local, express) = shinkansen();
     headways(&mut w, [local, express]);
     set_passing(&mut w, &n[1..6], true);
     w.apply(Op::Weekend { id: express, weekend: Weekend { share: 50, ..Weekend::default() } }).unwrap();
     assert!(w.svc.lattice(&w.net, express as usize).unwrap().rest_on);
     assert!(!w.svc.lattice(&w.net, local as usize).unwrap().rest_on);
-    assert_eq!(timed(&w, local, weekday), 0);
-    assert_eq!(timed(&w, local, saturday), 0);
+    assert!(timed(&w, local, weekday) > 0, "weekday locals timed train by train");
+    assert!(timed(&w, local, saturday) > 0, "local without own weekends keeps weekday variants on Saturday");
+    let (bad, good) = bad_passes(&w, local, express, &n, &n[1..6], weekday, weekday + 3.0 * 3600.0, false);
+    assert!(bad.is_empty(), "no express runs through a local on weekday: {bad:?}");
+    assert!(good > 0, "expresses pass waiting locals on weekday");
 }
 
 /// A game with nothing to time (no passing waits, no timed following) has no variants and every
@@ -1029,21 +1032,25 @@ fn t7202_headway_end_gaps_are_stored() {
     assert_eq!(w.net.end_k_of(li), ek, "undo restored end_k");
     assert_eq!(w.svc.lines[li].round_trip, rt, "undo restored round_trip");
 
-    // Weekends (one line only -> clears wait; both lines -> restores wait):
-    // Setting only local's own weekends untimes the pair (`rest_on` differs), so the weekend edit owes a search
-    // and clears local's stored gaps; reload agrees.
+    // Weekends (one line only -> keeps wait; both lines -> keeps wait):
+    // Setting only local's own weekends keeps the weekday timing without re-searching end_k,
+    // so local keeps its stored gaps and fleet; reload agrees.
+    let before_wk = searches();
     w.apply(Op::Weekend { id: local, weekend: crate::track::net::Weekend { share: 100, counts: tr, headways: [1200, 1200, 0] } }).unwrap();
+    assert_eq!(searches(), before_wk, "one-line weekend edit ran no end_k search");
     assert!(w.net.rest_solved, "weekends are settled on their own");
-    assert_eq!(w.net.end_k_of(li), [None; SLOTS], "one-line weekend edit cleared local end_k");
-    assert!(w.net.line_trains[li].unwrap()[0] < tr.unwrap()[0], "one-line weekend dropped the extra train");
+    assert_eq!(w.net.end_k_of(li), ek, "one-line weekend edit kept local end_k");
+    assert_eq!(w.net.line_trains[li], tr, "one-line weekend edit kept local fleet");
     let bytes_one = crate::track::save::encode(&w.net);
     let back_one = TrackWorld::new(crate::track::save::decode(&bytes_one).unwrap());
-    assert_eq!(back_one.net.end_k_of(li), [None; SLOTS], "one-line weekend reload kept cleared end_k");
+    assert_eq!(back_one.net.end_k_of(li), ek, "one-line weekend reload kept end_k");
     assert_eq!(back_one.net.line_tph_rest[li], w.net.line_tph_rest[li], "one-line weekend reload kept line_tph_rest");
 
-    // Reverse case: giving express its own weekends too re-times the pair, so the weekend edit owes a search
-    // and restores local's stored gaps, with slower weekend headway keeping weekday wait seconds.
+    // Both lines with their own weekends: local still keeps its stored gaps and fleet, with slower weekend
+    // headway keeping weekday wait seconds, and no end_k search.
+    let before_wk2 = searches();
     w.apply(Op::Weekend { id: express, weekend: crate::track::net::Weekend { share: 50, counts: None, headways: [0; 3] } }).unwrap();
+    assert_eq!(searches(), before_wk2, "both-lines weekend edit ran no end_k search");
     assert_eq!(w.net.end_k_of(li), ek, "both-lines weekend edit restored local end_k");
     assert_eq!(w.net.line_trains[li], tr, "both-lines weekend edit restored local fleet");
     let lost_both = w.svc.line_trips(&w.net, li, t0, t0 + 4.0 * 3600.0).iter().filter(|t| t.next.is_none() && t.dep < t0 + 3.0 * 3600.0).count();
@@ -1069,6 +1076,33 @@ fn t7202_headway_end_gaps_are_stored() {
     assert_eq!(old_w.net.line_tph_rest[li], wk_tph, "old-level weekend load kept line_tph_rest");
     assert_eq!(old_w.weekend_counts(li), wk_cnt, "old-level weekend load kept weekend_counts");
     assert_eq!([0, 1].map(|r| old_w.svc.lines[li].gaps_s(&old_w.net, li, 0, r)), wk_stand, "old-level weekend load kept gaps_s");
+
+    // Count line: a weekend edit runs no end_k search and leaves line_end_k and weekday rates unchanged.
+    let (mut wc, nc, loc_c, exp_c) = shinkansen();
+    for (id, k) in [(loc_c, 22u32), (exp_c, 24)] {
+        wc.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
+    }
+    set_passing(&mut wc, &nc[1..6], true);
+    let hc = 3600.0 / wc.net.line_tph[exp_c as usize][0] as f64;
+    for step in 1..24 {
+        if wc.net.end_k_of(loc_c as usize)[0].is_some_and(|[a, b]| a + b > 0) {
+            break;
+        }
+        let off = (hc * step as f64 / 24.0) as f32;
+        wc.apply(Op::Nudge(vec![crate::track::nudge::NudgeSet { line: exp_c, weekend: false, slot: 0, offset: Some(Some(off)), phase: Some(off) }])).unwrap();
+    }
+    assert!(wc.net.end_k_of(loc_c as usize)[0].is_some_and(|[a, b]| a + b > 0), "count local should have k > 0");
+    let ek_c = wc.net.end_k_of(loc_c as usize);
+    let tph_c = wc.net.line_tph[loc_c as usize];
+    let before_c = searches();
+    wc.apply(Op::Weekend { id: loc_c, weekend: crate::track::net::Weekend { share: 50, counts: None, headways: [0; 3] } }).unwrap();
+    assert_eq!(searches(), before_c, "count-line weekend edit ran no end_k search");
+    assert_eq!(wc.net.end_k_of(loc_c as usize), ek_c, "count-line weekend edit kept end_k");
+    assert_eq!(wc.net.line_tph[loc_c as usize], tph_c, "count-line weekend edit kept weekday rates");
+    wc.apply(Op::Weekend { id: exp_c, weekend: crate::track::net::Weekend { share: 50, counts: None, headways: [0; 3] } }).unwrap();
+    assert_eq!(searches(), before_c, "partner weekend edit ran no end_k search");
+    assert_eq!(wc.net.end_k_of(loc_c as usize), ek_c, "partner weekend edit kept end_k");
+    assert_eq!(wc.net.line_tph[loc_c as usize], tph_c, "partner weekend edit kept weekday rates");
 }
 
 /// T-7202: in a multi-click owed run where click 1 owes `local` and click 2 changes a line sharing

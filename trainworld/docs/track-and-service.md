@@ -1645,7 +1645,8 @@ trains needs and leave just in front of the next faster train, so a train runs o
 meets no faster train at a station its own waits do not (`overtake::conflicts`; at its own, only where
 the wait it needs is past its cap), and a merge every train of may run is taken first. Each weekday departure names its version by its place in the day, its stretch
 and its number in it (`Run::pattern`, into `Trip::var`; the renderer, boarding, the chart, the board and
-the train's stops read the trip's). Weekends of a line's own run the slot's timetable (the versions
+the train's stops read the trip's). Waits are worked out from both lines' weekday timetables whatever
+either line runs on weekends; weekends of a line's own run the slot's timetable (the versions
 were worked out against weekday trains). A train whose own version runs longer than the slot's stands
 less at its last stop, down to 60 s (`timing::TURN_MIN_S`), so it still takes its next departure.
 **Round trips on the trains' own waits** (Anita 2026-11-21; count lines T-7192, Anita 2026-12-20; unified T-7202): on a headway
@@ -1677,8 +1678,8 @@ direction and slot give up the gap behind each faster train, never the pass: the
 closer than the spacing further on, and one misses its trip only if it is late even so. All of them, since a late one alone would overtake
 the trains ahead on its own line. There, a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
-best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so
-does a pair of lines only one of which runs its own weekends. On any line, a moved train, one whose next departure is
+best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before.
+On any line, a moved train, one whose next departure is
 moved, or one timed to wait for or follow a train the player moved, whose own version leaves it less than that at its last stop
 before the departure it really takes next (without counting stand a move adds, matching `hand_over`'s unmoved pairing)
 runs the slot's timetable alone (`LineSvc::stand_left`, the same test as a move's range). A train no
@@ -2543,8 +2544,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   (`LOF1` too: slot plus 5, the phase's bits after the offset), read over the phase the weekend would run otherwise
   (`weekend_phase_of`: the line's own weekend phase, else its weekdays'), so a line running its weekday departures on
   weekends has its own weekend phase only for the slots held, and a weekday nudge no longer moves the weekends. A
-  weekend nudge holds every line timed with the nudged one (any slot), so a timed pair keeps one `rest_on` and
-  `timing::retime` keeps timing it. Back at 0 the row is released and placed again at its line's next edit;
+  weekend nudge holds every line timed with the nudged one (any slot), so they stay apart by the same time. Back at 0 the row is released and placed again at its line's next edit;
   a line removed holds none, its undo holding them again. A line timed behind a slower one (`Capacity::follow_pairs`)
   holds no offset: a nudge of either moves the slower line's (up the chain), and every line timed with it by the
   same seconds, so passes and waits stay as sized. A nudge settles nothing. It calculates trips only where it moves the
@@ -2580,7 +2580,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   `following` and `passing_waits`; one step, never through a partner) move by the same seconds as moves "with" it, the range
   the tightest of the group's (`move_room`, which the arrows' hover reads). Reset takes a
   partner's move away too, without asking for room. **Weekends**: a move belongs to its kind of day (`Move::row`); every line's lattice carries
-  the line's calendar and never `rest_on`, so timed pairs stay timed; a weekend train moves alone. `retime` takes each train's
+  the line's calendar; a weekend train moves alone. `retime` takes each train's
   moved stand off its room and checks it per train (`train_lost`, `floor`). **A train that has left** keeps running as it did:
   the schedule window, its arrows and the range read the timetable as it is set now (`Service::line_trips_stored`), where that
   train moves at once; its departure is at the new time from its next day on. The map, riders and capacity read what ran. **Lies**: capacity's queueing and the spacing see

@@ -113,8 +113,7 @@ impl TrackWorld {
             let now = shown(held_at(net, a, s, weekend).unwrap_or_else(|| unheld_at(net, a, s, weekend)), h);
             let d = ((now + by).clamp(-0.5 * h, 0.5 * h) - now) as f32;
             if d.abs() < 1e-3 { continue }
-            // on weekends every line timed with it in any slot is held, so a timed pair keeps one `rest_on` and is not
-            // left averaged (`timing::retime`)
+            // on weekends every line timed with it in any slot is held, so they stay apart by the same time
             let timed = if weekend { net.slots().flat_map(|s2| self.svc.cap.follow_pairs(net, s2)).collect() } else { pairs.clone() };
             for m in group(&timed, a) {
                 let held = held_at(net, m, s, weekend);

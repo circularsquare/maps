@@ -11,8 +11,8 @@
 //!
 //! A run keeps at most `MAX_VARS` variants per slot, and each weekday departure names one by its
 //! place in the day (`Run::pattern`, read only through `Service::run_deps` into `Trip::var`).
-//! Weekend departures of a line with its own weekends run the slot's timetable, and a pair of lines
-//! only one of which has its own weekends is not timed. Demand, round trips and fleets keep the
+//! Waits are worked out on both lines' weekday timetables whatever either runs on weekends; weekend
+//! departures of a line with its own weekends run the slot's timetable. Demand, round trips and fleets keep the
 //! means; a train that waited longer stands less at its last stop (`LineSvc::trip_len_var`).
 //! Variants are derived, never saved, and worked out again after every edit has settled and its
 //! departures are placed (`retime`), for the clusters of lines timed together whose inputs moved.
@@ -1262,11 +1262,6 @@ fn stations_of(
 ) -> Option<WaitSetup> {
     let cap = &svc.cap;
     let (ls, Some(lat)) = (&svc.lines[l as usize], lats[l as usize].as_ref()) else { return None };
-    // a pair where one line runs its own weekends is left averaged: its weekend trains would
-    // meet trains the variants were not worked out against
-    if ws.iter().any(|&w| cap.wait_point(w).is_some_and(|(f, _)| lats[f as usize].as_ref().map_or(true, |x| x.rest_on != lat.rest_on))) {
-        return None;
-    }
     let run = &ls.runs[r];
     let mut base_holds = run.stop_holds[lev].clone();
     for &w in ws {
@@ -1415,8 +1410,7 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
                     continue;
                 }
                 let Some(plan) = p_iter.next() else { continue };
-                let Some(slat) = lats[u.line as usize].as_ref() else { continue };
-                if flat.rest_on != slat.rest_on {
+                if lats[u.line as usize].is_none() {
                     continue;
                 }
                 let Some(p1) = plan.points.iter().find(|p| p.passing).copied() else { continue };
@@ -1553,9 +1547,6 @@ fn following(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut
         let fl = &svc.lines[f as usize];
         let sl = &svc.lines[su.line as usize];
         let (Some(flat), Some(slat)) = (lats[f as usize].as_ref(), lats[su.line as usize].as_ref()) else { continue };
-        if flat.rest_on != slat.rest_on {
-            continue;
-        }
         let (frun, srun) = (&fl.runs[fr as usize], &sl.runs[su.run as usize]);
         // a run already timed train by train at a passing station keeps that
         if frun.vars.iter().any(|v| !v.is_empty()) {
@@ -1666,8 +1657,7 @@ fn tail_follow(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &m
                     continue;
                 }
                 let Some(plan) = p_iter.next() else { continue };
-                let Some(slat) = lats[u.line as usize].as_ref() else { continue };
-                if flat.rest_on != slat.rest_on {
+                if lats[u.line as usize].is_none() {
                     continue;
                 }
                 let Some(last_p) = plan.points.iter().rposition(|p| p.passing) else { continue };
