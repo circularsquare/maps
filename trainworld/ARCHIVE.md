@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8760 [P1] {L:track-rework} Tell players why track or stations can't go there (2027-01-02): wrongTrack.ts finds the track under the pointer and toolMarks.ts shows the reason, never where a click would work; app suite passes. Close check (Neon): done.
+- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts (2027-01-02): clockPatchLines.ts compares a partial update's line with the full one and reports a field left behind, in dev only. Close check (Neon): done.
 - T-8318 [P3] {L:buses} Double decker buses (2027-01-02): A Double decker size beside Standard and Articulated, all sizes in one table (bus.rs, app_tables.rs), save level 144; full Rust, held saves and typical riders pass. Close check (Neon): done.
 - T-8739 [P3] {L:steam} One page setting for every file address the game uses (2027-01-02): closed without code: landed 49399c225.
 - T-8736 [P3] {L:steam} The downloadable game's own window opens the game (2027-01-02): closed without code: landed e9db0573d.

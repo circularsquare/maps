@@ -1,0 +1,172 @@
+# T-8741 plan: satellite tiles for one country, made on this computer
+
+Written 2027-01-02. The rule, the seams and the samples are in [T-8741.md](T-8741.md). Nothing was built or downloaded for this plan. 73 file sizes were asked of source.coop (answers without a body), so the MB below are real.
+
+**Country: Hong Kong.** One landing, about 90 minutes of worker time, then one run of about half an hour.
+No goal in GOALS.md is touched, no track rule row is added or removed, nothing changes in the game.
+
+## Model
+
+**A finished tile depends only on the plan, the year chosen for each square and the bytes kept from the server. Each of the three is written once and then only read.**
+
+So a stopped run carries on by doing what isn't there yet, and the same code serves one country or the world.
+Simpler would be one script that holds everything in memory, as the samples do. That can't carry on after a stop, and the world doesn't fit in memory.
+
+## Why Hong Kong
+
+| | Land, zone and 10 km ring | 10 m blocks with land | One year at 10 m | Every year, every block, plus small copies | Squares |
+|---|---|---|---|---|---|
+| **Hong Kong** | 1,136 km2 | 226 | 102 to 123 MB | **442 MB** | 6, in two map grids |
+| Trinidad and Tobago | 5,166 | 348 | 151 to 167 | 536 | 5, one grid |
+| Puerto Rico | 8,931 | 656 | 329 to 341 | 1,122 | 8, two grids |
+| Cyprus | 9,261 | 547 | 260 to 384 | 1,079 | 5, one grid |
+
+- Coast, hills to 957 m, a dense city, and a border between two of Earth Genome's map grids (114 degrees east) through the middle of it. Squares there meet at an angle, which no sample tested closely.
+- It is the only one of the four that can't pass 500 MB whatever the rule picks. Expected: **about 200 to 260 MB**.
+- It has hard spots seen before (grey sea, black holes by the harbour) and a picture Anita has accepted, so the result can be compared.
+- **Not covered**: whether two neighbours pick different years there is unknown until the small copies are in. Different years are therefore checked on the Johannesburg, Mumbai, Sao Paulo and Chengdu samples. A country with several zones isn't covered either.
+- **Puerto Rico second, before any rented machine**, same program: five zones, clouds, hills. Expected 450 to 520 MB, so two sessions under the cap. Not part of this landing.
+
+## What is downloaded
+
+From `https://data.source.coop/earthgenome/`, the file `TCI.tif` of squares 49QGE, 49QGF, 49QHE, 49QHF, 50QKK, 50QKL. Nothing else.
+
+| Step | What | MB |
+|---|---|---|
+| 1 | The 80 m copy inside each file, 2025-26 and 2023, whole squares | about 70 |
+| 2 | 10 m blocks with land, in the year chosen for the square | 102 to 123 |
+| 3 | 10 m blocks of the other year where a hole or haze is filled | 0 to 60 expected |
+| 4 | 2022, 80 m and then 10 m, only for 2023 squares with holes or cloud | 0 to 60 expected |
+
+Step 1 settles the rest, so the program then prints the exact MB before it fetches a single 10 m block. `--cap` is 480 MB for a session, counted in bytes received, and it stops before the request that would pass it.
+
+**Pace: one request at a time, a new one at most every half second, at most 2 MB a second on average.** That is about 5 minutes for Hong Kong. source.coop states no limit, asks for no sign-in, and its robots.txt allows reading; the samples ran like this without one refusal.
+- 429 or 503: wait what `Retry-After` says, else 60 seconds, doubled each time. The fourth in a row ends the run.
+- 401 or 403: end the run at once. No other address is tried.
+- User-Agent `tile-maker/1.0`. No name, email, project or referrer in any request.
+
+## Steps from source to tiles
+
+Two files: `satellite_look.py` holds the rule as functions on arrays and never touches disk or web. `satellite.py` holds the commands.
+
+1. **`plan <country>`**: zones from the newest frozen `packs/outlines.json`, a 10 km ring that is in no other zone, minus the sea in `data/water-polygons-split-4326`. Out: squares, blocks, tiles and cells. A cell is one zoom 11 tile's ground, 64 tiles at zoom 14.
+2. **`small`**: step 1's copies, with each square's score, flagged blocks and colour step to every neighbour. A neighbour in another map grid is bent onto this one's first.
+3. **`years`**: every square starts with its own choice. One square, or two neighbours together, change while the total cost falls (cost as in T-8741.md "Seams"). This replaces trying every combination, which only works for a dozen squares, and needs no solver. Then 2022 where needed.
+4. **`cells`**: for each cell, read its blocks, bend them to zoom 14, fill, blend the shared strips, clear the sea, cut tiles as WebP quality 75. Zooms 13 to 11 come from the same pixels, not from packed tiles. Each cell is made with a margin, so neighbours agree at the edge.
+5. **`low`**: zoom 10 and up to 0 from each cell's zoom 11 picture, which is kept without loss.
+6. **`report`** and **`sheet`**.
+
+**The sea is clear, not painted.** The drawn map, water included, already lies under the imagery (`docs/ui-map.md` "Satellite"), so the game's own water shows there in whatever colour it has. A tile that is all sea is not written. The review sheets put T-8741's sea colour behind it. Rivers stay as photographed.
+
+Tiles go in one SQLite file. Cutting it into one file per zone waits for the format T-8740 settles for hills: one format for both.
+
+## Reused from the samples
+
+| From `artifacts/trainworld/scratch/standalone2/` | Becomes |
+|---|---|
+| `seam_num.py` `med`, `parts`, `score` | score, in `satellite_look.py` |
+| `seam_build.py` `tone`, `match`, `soft`, `plan`, `fill`, `edge`, `join` | fill and blend |
+| `eg_rule.py` `sign`, and its rule 4 (2022, then 2025-26) | the filling of a 2023 square |
+| `seam_step.py` `strip`, `seam_pickyear.py` `choose` | steps and years |
+| `country_exact.py`, `country_lib.py` | `plan` |
+
+- Lengths are in metres, not pixels: the samples used 40 and 80 m a pixel, the tiles about 9.
+- 2023 squares: a hole, hazy block or white cloud is filled from 2022 if that is clear there, else from 2025-26. The samples did either one or the other, never both, so this join is new.
+- Before the worker starts, the orchestrator copies `eg40`, `egold`, `egrule-16`, `eg160` and `eg40s` (about 640 MB) to `artifacts/trainworld/satellite/samples/`, so a clean-up of scratch can't take the check away.
+
+## Stopping and going on
+
+- **Bytes**: each answer is added to one file per square and year, with a line saying which range it is. The reader looks there first, so no range is asked for twice. The line is written after the bytes; a half-written tail is cut at the next start.
+- **Changed files**: the server's ETag is kept. If it differs later, the run stops and says so.
+- **Cells**: a cell's tiles and its "done" mark go into SQLite in one transaction.
+- **A changed choice**: each cell's mark holds a short hash of the program's rule version and the years it used. Another hash means it is made again, from bytes already here.
+- `--tidy` deletes a square's bytes when all its cells are done. Off for Hong Kong, needed for the world.
+- Everything lives in `artifacts/trainworld/satellite/HK/`. Disk: under 1 GB.
+
+## Measuring, so the world can be worked out
+
+`report.json` has, for each step: bytes received, requests, seconds waiting on the server, seconds of pacing, CPU seconds, and how many units it did (blocks unpacked, million pixels bent, tiles packed). Tiles and bytes are listed by zoom, split into coast and inland.
+`satellite.py world` multiplies those rates by the world's own counts from the same `plan` code. It prints a low and a high figure.
+- **Time** carries over from Hong Kong. Waiting time doesn't, since we set the pace: for the world it is bytes over an assumed speed, printed as assumed.
+- **Size doesn't carry over**: Hong Kong is a dense coast. The world's tile size stays the random sample's (34 places, 2.9 KB at zoom 14, +-13%). Hong Kong gives what the sample couldn't: coast tiles and the share of the low zooms. A `--sample 100` run, about 40 MB more, would bring the error to about +-8%.
+- **The 2.4 TB in T-8741.md is likely too high.** It counted blocks that are only sea, and a margin round each zone. Leaving those out takes Puerto Rico from 2,466 blocks to 656. `plan world` gives the right number without any download.
+
+## "Looks like the samples", as a check
+
+`satellite.py check` needs no internet and prints pass or fail for each:
+1. **Same years**: on the 40 city samples the code picks what `egrule-16` used, 40 of 40, and for the four seam cities what T-8741.md lists.
+2. **Same pictures**: on all 44, the middle colour of each 640 m block differs from the accepted picture by no more than saving that same picture as WebP 75 changes it. The accepted pictures set the limit, not a number of mine. The snow and white cloud parts of the rule came after the 40 pictures; if a city fails only because of them, name it and go on.
+
+`satellite.py check HK`, after the run:
+3. **Nothing missing**: every planned land tile exists and opens; no land pixel is clear or black where any of the three years has a picture.
+4. **No line at a square's edge**: the colour jump across each edge, in 640 m blocks, is no bigger than the largest jump across 20 parallel lines inside the same squares.
+5. **Same as accepted**: where the years match, the tiles against the Hong Kong sample, compared as in 2. Where they differ it says so, and the sheet decides.
+
+Then one picture for eyes, `C:\Users\anita\projects\maps\artifacts\trainworld\review\satellite-hongkong.png`: Kowloon, the 114 degree border and Lantau's hills, at zoom 12 and 14. The left column is the accepted sample at zoom 12; zoom 14 has no older picture of ours to stand beside it.
+
+## Licence and credit
+
+- Both collections are CC BY 4.0 [read, T-8741.md]: sharing changed copies, sold too, is fine with credit and a note that they were changed.
+- Credit: **"Earth Genome (CC BY 4.0), changed. Contains modified Copernicus Sentinel data 2022-2026."** With links to earthgenome.org and the licence.
+- It goes in `docs/data-register.md` and in the SQLite file's own notes now. The in-game line comes with the task that shows these tiles (T-8772) and is listed for Anita there.
+- Water shapes: OpenStreetMap, ODbL. They only decide which pixels are clear; the register line says so.
+
+## On a rented machine later
+
+Same: both files, the commands, the rule, the SQLite file, the checks, carrying on after a stop.
+Different, all by option: `--workers`, `--tidy`, the pace, and `--base` for the public bucket instead of the web address.
+- Above latitude 50 a cell stops at zoom 13 and reads the 20 m copy, a quarter of the bytes. In the code from the start, tested on made-up squares; Hong Kong doesn't use it.
+- To copy over: the outlines file, the water shapes (1.3 GB), Python with numpy, scipy, rasterio, pyogrio, pyproj, shapely and Pillow.
+- **The pace for the world is whatever Earth Genome answers.** 2.4 TB in a day is about 28 MB a second, far beyond the pace here. No world run before their answer and Anita's yes to renting.
+
+## Readers, state, deletes
+
+- Readers: none. All code files are new; no game or pipeline file changes. Edit time untouched. Kept in sync: nothing.
+
+## Deletes
+
+- The 20-odd one-off scripts in `standalone2` that this replaces (`eg_*`, `seam_*`, `rule2.py`, `rand_sheet.py`, `water_mask.py`, `country_*`), by the orchestrator once `check` passes on master. They are not in git.
+- `eg80r`, `eg80r2` and their sheets with them.
+
+## What the player will see
+
+Nothing yet.
+
+## Fixes from the check (they win over the text above)
+1. **Inputs.** The water shapes are `trainworld/data/raw/osmdata/water-polygons-split-4326.fgb`. `plan` also reads `game/registry.json` from the newest frozen data folder (country to zone ids) and Earth Genome's list of squares, `artifacts/trainworld/satellite/v7names.json` (copied there). Both belong to the list for a rented machine.
+2. **Bytes received.** They go in one SQLite file per source, a row per range (address, first byte, length, bytes), written in one transaction. No hand-made record format. `plan` and `years` are written to a temp file and renamed; the low zoom tiles are written in one transaction.
+3. **A washed-out 2023** is not used at all, not for holes either, as notes/T-8741.md says; `seam_build.py` still did. The line check at square edges takes the median jump along the edge, not the largest block.
+
+## Production files
+
+- trainworld/tools/satellite_look.py (new)
+- trainworld/tools/satellite.py (new)
+- trainworld/tools/test_satellite.py (new)
+- trainworld/docs/code-map.md
+- trainworld/docs/data-register.md
+
+`code-map.md`: one line under "Benches, deploy and tables". `data-register.md`: one entry under "Every country: the world plan".
+
+## Tests and done
+
+`test_satellite.py` needs neither internet nor the samples: made-up squares served by a small server inside the test. Its comments cite the code-map heading. It must show:
+- A run stopped in the middle and started again asks for no range twice and ends with the same tiles as one that wasn't stopped.
+- A 429 waits as told, a fourth ends the run, a 403 ends it at once. The cap stops before the request that would pass it.
+- Two squares of different brightness in two map grids join without a jump, and the tiles of two neighbouring cells agree along their edge.
+- The one-or-two-at-a-time choice finds the same years as trying all combinations on small groups.
+- Sea is clear, an all-sea tile isn't written, and a hole is filled from 2022 before 2025-26.
+- Above latitude 50 no zoom 14 tile is made.
+
+Worker's done: `venv/Scripts/python.exe trainworld/tools/test_satellite.py`, `venv/Scripts/python.exe trainworld/tools/satellite.py check`, and ruff on the three files. One core, no game run, no benchmark. No command on master to compare with: all new.
+**The worker fetches nothing.** The orchestrator runs Hong Kong after landing, one core claimed, then `check HK` and the sheet.
+Stop rule: if `check` 1 or 2 fails and two fixes don't mend it, stop and report the cities and the numbers. Don't loosen it.
+
+## Estimate and builder
+
+- About 90 minutes: 30 for the rule, 40 for the commands, 20 for tests [my guess, no similar task in landings.jsonl]. If it runs over, the cut is after `check` passes: the rule lands first, the commands second.
+- Run: 5 to 10 minutes of fetching, 10 to 20 of work on one core [guess from the sample timings].
+- **Gemini Neon.** The rule is settled, the code to copy works, and `check` says plainly whether the copy is right. Astra could do it too. The worker tool allows both commands for Gemini and Claude [checked].
+
+Nothing to ask Anita before building. Hong Kong is within her yes to Earth Genome samples.
+
+VERDICT: simplest

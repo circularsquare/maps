@@ -122,7 +122,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: notes/T-8736-plan.md: hills at zoom 12 (1 MB Singapore, 28 MB New York), railways per country (up to 49 MB). Try the hill packer on Singapore and Toronto first; read the railway sources' terms that are unread. Anita 01-01 wants them in the first release.
   - Goal: A downloaded place has its hills and real railways without internet, within the licences
 - T-8741 [P3] {L:steam} Free satellite pictures are made for one country
-  - Context: Rule settled and seams hidden (notes/T-8741.md; Anita 01-01 'yes this is fine. can have the 2 versions'). Left: the program that makes the tiles, tried on one country here, before the whole world on a rented machine (10-15 hours, about 14-32 dollars, her own yes) and after Earth Genome has answered her message.
+  - Context: Hong Kong first (at most 442 MB from Earth Genome, polite pace), then Puerto Rico. A worker builds the program and downloads nothing; the orchestrator runs it after landing. The whole world needs a rented machine (her own yes, 14-32 dollars) and Earth Genome's answer. Plan: notes/T-8741-plan.md
   - Goal: One country's tiles to zoom 14 look like the samples, with size and time measured
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
 - T-8753 [P3] {L:steam} The downloadable game is packed into an installer for Windows
@@ -367,7 +367,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8319 [P3] {L:buses} {waits:T-8317 and T-8779 on master} Coaches for long bus lines
   - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
   - Goal: A long line with few stops is faster with coaches than with city buses
-- T-8320 [P3] {L:buses} Laying bus stops and routes feels natural
+- T-8320 [P3] {L:buses} Laying bus stops and routes feels natural (taking, 2027-01-02, agent busstops)
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
   - Plan: notes/T-8320-plan.md
@@ -490,9 +490,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8760 [P1] {L:track-rework} Tell players why track or stations can't go there
-  - Context: Max Xiong, 01-01: maglev and monorail cannot snap to built track. Run on 0.6: both join their own type at ends and middles, so only the silent pass over another type is left. Anita's yes 19:33 for a tag, and the same for stations. Plan and two checks in notes/T-8760-plan.md.
-  - Goal: Resting a tool on track it can't use says why, and never where a click would work
 - T-8770 [P2] {L:track-rework} Monorail can go underground
   - Context: Anita 01-01 ~22:00: 'we should probably let monorail go underground oops. turns out they do that a lot irl', then 'actually maybe same cost as normal trains would be fine'. A player asked too (Discord 21:16). Levels as trains, full train price and hill surcharge below ground. Plan: notes/T-8770-plan.md
   - Goal: Monorail track and stations can be built below ground at the price of normal train track there
