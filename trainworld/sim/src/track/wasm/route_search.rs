@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::track::net::path_part;
+use crate::track::runs::{RunStop, Runs};
 use crate::track::shunt::Reversal;
 
 /// Whether a line's stops are a loop's (T-798): its last stop is its first.
@@ -52,33 +53,81 @@ fn line_partway_reversals(net: &Network, d: &LineData) -> usize {
     }
 }
 
-/// Tier 5 (R36): whether closing `line` into a circle at its first stop (`set_stops` on `stops + [stops[0]]`) routes
-/// on existing track as a Circle without running back over any stretch `(piece, part)` of run 0's track.
-pub(super) fn close_offer(net: &Network, line: u32) -> bool {
-    let Some(cur) = net.line_data(line) else { return false };
-    if cur.bus.is_some() || cur.ferry.is_some() || cur.path.is_empty() {
-        return false;
-    }
+/// Open line `line` closed into a circle at its first stop, on existing track, with every stop it has where that gives one:
+/// each lap makes the stops its way makes, or else `by_passing_laps`. Failing both, what the line's list of stops gives.
+pub(super) fn circle_data(net: &Network, line: u32) -> Option<LineData> {
+    let cur = net.line_data(line)?;
     let stops = &cur.stops;
-    if stops.len() < 2 || closed(stops) || (stops.len() == 2 && stops[0] == stops[1]) {
-        return false;
+    if cur.bus.is_some() || cur.ferry.is_some() || cur.path.is_empty() || stops.len() < 2 || closed(stops) {
+        return None;
     }
-    let mut s = stops.to_vec();
-    s.push(stops[0]);
-    let Some(d) = super::lines::set_stops_data(net, line, &s) else { return false };
     let from = net.edit_from(line);
-    let Some(ld) = super::platforms::route_existing(net, line, &d, false, from.see(net, &d)) else { return false };
-    if ld.path.is_empty() || net.cycle_gap(&[&ld.path]).is_some() {
+    let route = |d: &LineData| super::platforms::route_existing(net, line, d, false, from.see(net, d));
+    let list = [&stops[..], &stops[..1]].concat();
+    if !cur.one_way && cur.circuit.runs().iter().all(|run| run.len() >= 2) {
+        let ways = crate::track::runs::close_runs(cur.circuit.runs());
+        let circle = |laps: Runs| {
+            let mut d = LineData { loop_kind: LoopKind::Circle, circuit: cur.circuit.with_runs(net, laps), ..cur.clone() };
+            super::platforms::settle_edit(net, line, &mut d, true);
+            d
+        };
+        let back = line_back(net, &cur);
+        let once_round = |ld: &LineData| goes_round(net, &cur.path, &ld.path) && goes_round(net, &back, &line_back(net, ld));
+        let d = circle(ways.clone());
+        let routed = route(&d);
+        if routed.as_ref().is_some_and(once_round) {
+            return Some(d);
+        }
+        // The list asks for these same laps, and its circle needs lap 0 to go round.
+        let listed = ways[0].iter().map(|s| s.serves).eq(list.iter().copied()) && ways[1].iter().rev().map(|s| s.serves).eq(list.iter().copied());
+        if listed && !ways.iter().flatten().any(RunStop::is_pinned) && routed.is_some_and(|ld| !goes_round(net, &cur.path, &ld.path)) {
+            return None;
+        }
+        if let Some(d) = by_passing_laps(net, once_round, ways, circle, route) {
+            return Some(d);
+        }
+    }
+    let d = super::lines::listed_data(net, line, &list)?;
+    route(&d).is_some_and(|ld| goes_round(net, &cur.path, &ld.path)).then_some(d)
+}
+
+/// The circle (`circle` of its laps, routed by `route`) whose stops with platforms for one direction only are made by the lap
+/// that passes them, not by the way in `ways` that made them: on its way to one, an open line can go round the ring again,
+/// which no lap does. None without such a stop.
+fn by_passing_laps(net: &Network, once_round: impl Fn(&LineData) -> bool, ways: Runs, circle: impl Fn(Runs) -> LineData, route: impl Fn(&LineData) -> Option<LineData>) -> Option<LineData> {
+    let first = ways[0][0].serves;
+    // (platforms still to be constructed don't tell their directions apart yet)
+    let one_way = |s: &RunStop| s.serves != first && crate::track::runs::one_way_by_track(net, s.node) && !net.has_blueprint_platforms(s.node);
+    let [(rest0, out), (rest1, back)] = ways.map(|way| way.into_iter().partition::<Vec<_>, _>(one_way));
+    if rest0.is_empty() && rest1.is_empty() || out.len() < 3 || back.len() < 3 {
+        return None;
+    }
+    let d = circle([out, back]);
+    let once = route(&d).filter(once_round)?;
+    let once_back = line_back(net, &once);
+    let d = circle(crate::track::runs::put_on_passing_laps(net, &d.circuit, [&once.path, &once_back], &[rest0, rest1])?);
+    let ld = route(&d)?;
+    (goes_round(net, &once.path, &ld.path) && goes_round(net, &once_back, &line_back(net, &ld))).then_some(d)
+}
+
+/// Whether `lap` closes without running back over any stretch `(piece, part)` of the track `open` it was closed from.
+fn goes_round(net: &Network, open: &[PathEntry], lap: &[PathEntry]) -> bool {
+    if lap.is_empty() || net.cycle_gap(&[lap]).is_some() {
         return false;
     }
-    let open = &cur.path;
     // Count by (piece, part), ignoring track and direction: a mid-piece end stop splits its piece into two
     // distinct stretches, while doubling back over run 0's own track revisits the same stretch.
     !open.iter().any(|&q| {
         let seg = (path_edge(q), path_part(q));
-        ld.path.iter().filter(|&&p| (path_edge(p), path_part(p)) == seg).count()
+        lap.iter().filter(|&&p| (path_edge(p), path_part(p)) == seg).count()
             > open.iter().filter(|&&p| (path_edge(p), path_part(p)) == seg).count()
     })
+}
+
+/// Tier 5 (R36): whether closing `line` into a circle at its first stop (`set_stops` on `stops + [stops[0]]`) routes
+/// on existing track as a Circle that `goes_round`.
+pub(super) fn close_offer(net: &Network, line: u32) -> bool {
+    circle_data(net, line).is_some()
 }
 
 /// T-3021: a line's end turned around a loop of track: the line's new stops, handed lap, and the stop before the

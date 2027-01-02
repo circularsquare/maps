@@ -517,6 +517,66 @@ pub fn opened(runs: &Runs, p: usize, kind: crate::track::net::LoopKind) -> Runs 
     [r0, r1]
 }
 
+/// An open line's runs as the laps of the circle they close into at its first stop: each keeps the stops it makes, and lap 0
+/// gets the closing one. Only the way back arrives there now, so its lap keeps the platform picked there, and lap 0 comes in
+/// from the other side. The way back no longer starts at the far end, so that stop's time stays with the way out.
+pub(crate) fn close_runs(runs: &Runs) -> Runs {
+    let [mut out, mut back] = runs.clone();
+    let end = back.len() - 1;
+    let first = RunStop { serves: out[0].serves, ..RunStop::auto(out[0].node) };
+    back[0].stop_s = None;
+    if !back[end].is_pinned() {
+        back[end] = RunStop { stop_s: back[end].stop_s, ..first };
+    }
+    out[0] = first;
+    out.push(first);
+    back.insert(0, first);
+    [out, back]
+}
+
+/// The laps of `circle`, which run `paths`, with the stops `rest` (by the way that made each) put in where a lap passes their
+/// platform, each visit at its own pass. One that both laps pass stays with the way that made it. None where a visit has no
+/// pass of its own.
+pub(crate) fn put_on_passing_laps(net: &Network, circle: &Circuit, paths: [&[PathEntry]; 2], rest: &Runs) -> Option<Runs> {
+    let shunt_m = net.shunt_m(&circle.runs().each_ref().map(|run| run.iter().map(|s| s.node).collect::<Vec<_>>()));
+    // Each lap's stops with how far along its path they are.
+    let mut laps = [0, 1].map(|r| {
+        let run = &circle.runs()[r];
+        let nodes: Vec<u32> = run.iter().map(|s| s.node).collect();
+        let at = serve_walk(net, &stand_list(&nodes, run), &net.cycle_vias(&nodes, circle, r), shunt_m, paths[r]).at;
+        at.into_iter().zip(run.iter().copied()).collect::<Vec<_>>()
+    });
+    let mut nodes: Vec<u32> = rest.iter().flatten().map(|s| s.node).collect();
+    nodes.sort_unstable();
+    nodes.dedup();
+    for n in nodes {
+        let stands = |&(_, &p): &(usize, &PathEntry)| net.path_nodes(p).1 == n && pass_stands(net, p) == Some(true);
+        let passes = paths.map(|path| path.iter().enumerate().filter(stands).map(|(i, _)| i).collect::<Vec<_>>());
+        let visits = rest.each_ref().map(|way| way.iter().filter(|s| s.node == n).copied().collect::<Vec<_>>());
+        if passes.iter().all(Vec::is_empty) {
+            return None;
+        }
+        for r in 0..2 {
+            if passes[r].is_empty() || visits[r].is_empty() && !passes[1 - r].is_empty() {
+                continue;
+            }
+            let (mine, other) = if visits[r].is_empty() { (&visits[1 - r], &visits[r]) } else { (&visits[r], &visits[1 - r]) };
+            if mine.len() != passes[r].len() {
+                return None;
+            }
+            for (k, (&i, &s)) in passes[r].iter().zip(mine).enumerate() {
+                let stop = other.get(k).map_or(s, |&o| RunStop { stop_s: s.stop_s.or(o.stop_s), ..s.prefer_pinned(o) });
+                laps[r].push((i as u32 + 1, stop));
+            }
+        }
+    }
+    Some(laps.map(|mut lap| {
+        let end = lap.iter().rposition(|(_, s)| s.serves == lap[0].1.serves).map(|i| lap.remove(i));
+        lap.sort_by_key(|x| x.0);
+        lap.into_iter().chain(end).map(|x| x.1).collect()
+    }))
+}
+
 /// A loop's laps as the runs of the line left when its trains turn back at station `turn`, and its stations in order. Each
 /// lap goes the whole way out and back, so a stop one of them makes is a stop of that way, at the platform picked in either:
 /// `before` holds the laps with the stop taken off still in, since without it one stop is left of the two beside it.
@@ -693,6 +753,16 @@ pub enum PathHint<'a> {
     NoRoute,
 }
 
+/// Whether the station at the end of `p` has a platform for trains coming that way, None on track that doesn't run this way.
+/// The router moves a lap to a track with a platform (`platform_misses`), so any track running its way will do.
+fn pass_stands(net: &Network, p: PathEntry) -> Option<bool> {
+    let n = net.path_nodes(p).1;
+    net.arrive_side(p).zip(net.entry_track(p)).map(|(w, t)| match net.by_track(n) {
+        true => !net.side_places(n, w).is_empty(),
+        false => net.stop_point(n, w, t).is_some() && net.one_side(n).is_none_or(|one| one == w),
+    })
+}
+
 /// The stops of a loop's lap over `path`, each with the side it arrives by: every pass of a station `listed` names (by
 /// the node passed) where a track running the lap's way there has a platform, once where two would be in a row, from its
 /// first node back to it. A pass on track that doesn't run this way stays a stop, so one-way track still refuses the lap
@@ -706,12 +776,7 @@ pub(crate) fn lap_stops(net: &Network, path: &[PathEntry], listed: impl Fn(u32) 
         let n = net.path_nodes(p).1;
         let Some(serves) = listed(n).filter(|&s| out.last().unwrap().0.serves != s) else { continue };
         let side = net.arrive_side(p);
-        // The router moves the lap to a track with a platform (`platform_misses`), so any track running its way will do.
-        let stands = side.zip(net.entry_track(p)).map(|(w, t)| match net.by_track(n) {
-            true => !net.side_places(n, w).is_empty(),
-            false => net.stop_point(n, w, t).is_some() && net.one_side(n).is_none_or(|one| one == w),
-        });
-        let node = match stands {
+        let node = match pass_stands(net, p) {
             Some(true) => n,
             Some(false) if serves == n => continue,
             _ => serves,

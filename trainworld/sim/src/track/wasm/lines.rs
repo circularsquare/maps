@@ -46,8 +46,14 @@ pub(super) fn single_lap(net: &Network, d: &mut LineData) {
     d.back = None;
 }
 
-/// The `LineData` `set_stops` commits, shared with `close_offer` (R36).
+/// The `LineData` `set_stops` commits. Closing a line at its first stop gives the circle `close_offer` offers (R36).
 pub(super) fn set_stops_data(net: &Network, id: u32, stops: &[u32]) -> Option<LineData> {
+    let closes = net.line_ok(id) && closed(stops) && stops[..stops.len() - 1] == *net.line_stops(id);
+    closes.then(|| circle_data(net, id)).flatten().or_else(|| listed_data(net, id, stops))
+}
+
+/// Line `id` stopping at `stops`, worked out from that list alone: it can't say which way each stop is made.
+pub(super) fn listed_data(net: &Network, id: u32, stops: &[u32]) -> Option<LineData> {
     let mut d = net.line_data(id)?;
     let was_open = !closed(&d.stops);
     let from = net.edit_from(id);
