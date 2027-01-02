@@ -1056,7 +1056,10 @@ fn t7791_opposing_trains_have_a_track_each_only_on_the_loop() {
     assert_eq!(v[0].iter().map(|x| x.0).collect::<Vec<_>>(), [s.west, s.loop_station, s.east]);
     assert_eq!(v[0].iter().map(|x| x.1).collect::<Vec<_>>(), run.stop_s, "where it stands");
     assert_eq!(own(&v, &v), [s.loop_station]);
-    assert_eq!(s.a.guard_singles()[0], 2.0, "a stretch either side of the loop");
+    let passes = s.a.w.svc.cap.single_passes(&s.a.w.net, &s.a.w.svc.lines);
+    let [out, back] = passes[s.line as usize].each_ref().map(|v| v.iter().map(|p| (p.stretch, p.way)).collect::<Vec<_>>());
+    assert!(out.len() == 2 && out[0].0 != out[1].0, "a stretch either side of the loop: {out:?}");
+    assert_eq!(back, [(out[1].0, 1 - out[1].1), (out[0].0, 1 - out[0].1)], "the other way over the same two");
     // a line that runs past Loop goes through it; one that ends there never reaches East
     let past = s.a.new_line_id();
     assert_eq!(s.a.set_line_with_trains(past, &[s.west, s.east], 2, 1, 1, 0, 0, "Past".into()), 0, "{}", s.a.issues());

@@ -7,22 +7,84 @@ use crate::track::net::LoopKind;
 use crate::track::service::Run;
 use crate::track::throat::{section_directed, use_dir, use_dirs};
 
-struct Uf(Vec<u32>);
+/// Joined keys: each one's parent, and 1 where its track is laid the other way from it.
+struct Uf(Vec<(u32, u32)>);
 impl Uf {
-    fn find(&mut self, mut a: u32) -> u32 {
-        while self.0[a as usize] != a {
-            let p = self.0[self.0[a as usize] as usize];
-            self.0[a as usize] = p;
-            a = p;
+    /// The root of `a`, and 1 where `a` is laid the other way from it.
+    fn find(&mut self, mut a: u32) -> (u32, u32) {
+        let mut way = 0;
+        while self.0[a as usize].0 != a {
+            let (p, w) = self.0[a as usize];
+            let (q, v) = self.0[p as usize];
+            self.0[a as usize] = (q, w ^ v);
+            way ^= w ^ v;
+            a = q;
         }
-        a
+        (a, way)
     }
-    fn union(&mut self, a: u32, b: u32) {
-        let (a, b) = (self.find(a), self.find(b));
+    /// `turned`: 1 where a run goes over one along its track and over the other against it.
+    fn union(&mut self, a: u32, b: u32, turned: u32) {
+        let ((a, v), (b, w)) = (self.find(a), self.find(b));
         if a != b {
             let (lo, hi) = if a < b { (a, b) } else { (b, a) };
-            self.0[hi as usize] = lo;
+            self.0[hi as usize] = (lo, v ^ w ^ turned);
         }
+    }
+}
+
+/// `Pass::way` of a train that reverses on the stretch.
+const BOTH_WAYS: u32 = 2;
+
+/// One pass of a run over two-way single track.
+pub struct Pass {
+    /// The stretch, by its lowest derived edge, so an edit elsewhere doesn't renumber it.
+    pub stretch: u32,
+    /// Where it starts and ends along the run, m.
+    pub from: f64,
+    pub to: f64,
+    /// 0 or 1, the same for every run that goes over the stretch that way, or `BOTH_WAYS`.
+    pub way: u32,
+}
+
+impl Capacity {
+    /// T-3202: per line and run, its passes over two-way single track, in the order the run meets them.
+    pub fn single_passes(&self, net: &Network, lines: &LineSvcs) -> Vec<[Vec<Pass>; 2]> {
+        // (key, its stretch, 1 where it is laid the other way from the stretch's lowest)
+        let mut keys: Vec<(u32, u32, u32)> = vec![];
+        let mut users: Vec<u32> = vec![];
+        for r in (0..self.res.len()).filter(|&r| self.res[r].kind == ResKind::SingleTrack) {
+            let Tag::Section { first, count } = self.tag[r] else { continue };
+            let at = first as usize..(first + count) as usize;
+            let Some(&least) = self.keys[at.clone()].iter().min() else { continue };
+            keys.extend(self.keys[at.clone()].iter().zip(&self.key_ways[at]).map(|(&k, &way)| (k, least, way)));
+            users.extend(self.users_of(r).iter().map(|u| u.line));
+        }
+        keys.sort_unstable();
+        users.sort_unstable();
+        users.dedup();
+        // per run over some: its entries on single track (entry, index in `keys`)
+        let on: Vec<(u32, usize, Vec<(usize, usize)>)> = running(lines, &users).flat_map(|(l, ls)| (0..ls.live_runs()).map(move |r| (l, r, &ls.runs[r]))).map(|(l, r, run)| {
+            let at = |p: DEntry| keys.binary_search_by_key(&key_of(p), |k| k.0).ok().filter(|_| !turn_holds(net, p));
+            (l, r, run.segs.iter().enumerate().filter_map(|(i, &p)| Some((i, at(p)?))).collect())
+        }).collect();
+        let dir = |l: u32, r: usize, i: usize| lines[l as usize].runs[r].segs[i].dir();
+        let mut out: Vec<[Vec<Pass>; 2]> = vec![];
+        out.resize_with(lines.len(), Default::default);
+        for (l, r, es) in &on {
+            let run = &lines[*l as usize].runs[*r];
+            let passes = &mut out[*l as usize][*r];
+            for g in es.chunk_by(|a, b| a.0 + 1 == b.0 && keys[a.1].1 == keys[b.1].1) {
+                let way = |&(i, k): &(usize, usize)| dir(*l, *r, i) ^ keys[k].2;
+                let (first, last) = (g[0], g[g.len() - 1]);
+                passes.push(Pass {
+                    stretch: keys[first.1].1,
+                    from: run.seg_off[first.0],
+                    to: run.node_s[last.0 + 1],
+                    way: if g.iter().all(|x| way(x) == way(&first)) { way(&first) } else { BOTH_WAYS },
+                });
+            }
+        }
+        out
     }
 }
 
@@ -129,7 +191,7 @@ pub(super) fn build_sections(net: &Network, lines: &LineSvcs, cand: &[u32], in_k
         Some(i) => section_directed(net, k, dirs[i as usize]),
         None => beside.binary_search(&k).ok().and_then(|i| kept[i]).unwrap_or_else(|| section_directed(net, k, 0)),
     };
-    let mut uf = Uf((0..keys.len() as u32).collect());
+    let mut uf = Uf((0..keys.len() as u32).map(|k| (k, 0)).collect());
     for (_, ls) in running(lines, cand) {
         // a circle's runs carry on through their first stop (T-798)
         let wrap = ls.kind == LoopKind::Circle;
@@ -153,22 +215,22 @@ pub(super) fn build_sections(net: &Network, lines: &LineSvcs, cand: &[u32], in_k
                 // set, and single track stops at any junction.
                 let join = b.filter(|&b| if te && tf { sig[a as usize] == sig[b as usize] } else { !parts && !te && !tf && (net.platform_len(node as u32) == 0 || net.no_passing(node as u32)) });
                 if let Some(b) = join {
-                    uf.union(a, b);
+                    uf.union(a, b, p.dir() ^ q.dir());
                 } else if te && tf {
                     // T-3972: where trains part onto passing tracks at a station and rejoin with the same set of users
                     // right after, the shared track before and after is one section (not a new queue after every passing station)
-                    let Some(after) = past_passing(net, &run.segs, i, wrap).map(|j| key_of(run.segs[j])) else { continue };
-                    if let Some(b2) = kidx(after).filter(|&b2| is_directed(after) && sig[a as usize] == sig[b2 as usize]) {
-                        uf.union(a, b2);
+                    let Some(after) = past_passing(net, &run.segs, i, wrap).map(|j| run.segs[j]) else { continue };
+                    if let Some(b2) = kidx(key_of(after)).filter(|&b2| is_directed(key_of(after)) && sig[a as usize] == sig[b2 as usize]) {
+                        uf.union(a, b2, p.dir() ^ after.dir());
                     }
                 }
             }
         }
     }
     // A component's root is its smallest key index, so its keys and users sort by root.
-    let mut members: Vec<(u32, u32)> = (0..keys.len() as u32).map(|i| (uf.find(i), keys[i as usize])).collect();
+    let mut members: Vec<(u32, u32)> = (0..keys.len() as u32).map(|i| (uf.find(i).0, keys[i as usize])).collect();
     members.sort_unstable();
-    let mut grouped: Vec<(u32, u32, u8, u32)> = occ.iter().map(|o| (uf.find(kidx(o.0).unwrap()), o.1, o.2, o.3)).collect();
+    let mut grouped: Vec<(u32, u32, u8, u32)> = occ.iter().map(|o| (uf.find(kidx(o.0).unwrap()).0, o.1, o.2, o.3)).collect();
     grouped.sort_unstable();
     let mut g = 0;
     let mut m = 0;
@@ -251,6 +313,7 @@ pub(super) fn build_sections(net: &Network, lines: &LineSvcs, cand: &[u32], in_k
         let kf = cap.keys.len() as u32;
         cap.keys.extend(members[m..me].iter().map(|x| x.1));
         cap.key_pieces.extend(members[m..me].iter().map(|x| net.d_piece(x.1)));
+        cap.key_ways.extend(members[m..me].iter().map(|x| uf.find(kidx(x.1).unwrap()).1));
         m = me;
         // T-2185: lines joining this track from two or more edges at one node (a merge) wait there
         // for it, so it sits at that node and is worded as the merge (`node` set, wire kind 12)

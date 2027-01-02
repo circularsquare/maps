@@ -386,7 +386,7 @@ const { cutM, pastM, fromEnd, intervalAt } = placeFns(exact);
       lineTable: new Float32Array([0, 5, length, length / 4, ...sharedTable, 0, 0, 0, 0]), vehicles: Float32Array.of(40, 2, 2, LineKind.Train, 40, 2, 2, LineKind.Train),
       pathTable: new Int32Array([0, 4, 4, 1]), pathEntry: new Int32Array([0, 2, 3, 4, 6]),
       pathFrom: new Float32Array([0, 300, b, b + stub, 0]), pathLen: new Float32Array([300, stub, stub, 300, 1000]),
-      singles: new Float64Array([2, 1, 1, 1, 3]),
+      singles: new Float64Array([4, 1, 0, 300, b + stub, 2, 1, 0, 300, b + stub, 2, 1, 1, 0, 1000, 0, 0]),
     };
     guard.setNetwork(net);
     const frame = { epoch: 0, trips: new Float32Array(following ? [p0, 0, p0, 46] : [p0, 0, other, 0]), ends: null, nexts: null, project: null, w: 0, h: 0 };
@@ -750,6 +750,177 @@ const { cutM, pastM, fromEnd, intervalAt } = placeFns(exact);
     if (!share) {
       const own = tripAt(c.n, profiles[gr], 0, s)!, bare = lineAt(c.n, 0, at.gr ? c.len - s : s);
       assert((own.y - bare[1]) * (gr ? -1 : 1) > 1.9 * K, `${what}: its rail is on its own side`);
+    }
+  }
+}
+
+// 9. docs/ui-map.md "Taking single track in turn" and "Never through the train ahead": no two trains wait for each other on
+// single track, and a late train's turn partway keeps a minute
+{
+  /** A train's path (edge * 2 + direction) and stops: metres along it, seconds standing there, and metres on that it leaves from (a turn) */
+  type Trip = { dep: number; path: number[]; stops: [at: number, stand: number, jump?: number][] };
+  /** `NetworkBuffers.singles` where each of `singles` is a stretch of its own */
+  const passesOf = (edges: number[], singles: number[], paths: number[][]) => new Float64Array([paths.length * 2, ...paths.flatMap((path) => {
+    const out: number[] = [];
+    let s = 0;
+    path.forEach((e, k) => {
+      const from = s, at = out.length - 4;
+      s += edges[e >> 1];
+      if (k && path[k - 1] === (e ^ 1) && out[at] === e >> 1) { out[at + 2] = s; out[at + 3] = 2; }
+      else if (singles.includes(e >> 1)) out.push(e >> 1, from, s, e & 1);
+    });
+    return [out.length / 4, ...out, 0];
+  })]);
+  const lay = (edges: number[], singles: number[], trains: Trip[], trainM = 40) => {
+    const phases: number[] = [], rows: [number, number, number, number, number][] = [], table: number[] = [], entry: number[] = [], from: number[] = [], len: number[] = [];
+    trains.forEach(({ path, stops }, k) => {
+      const first = phases.length / 4;
+      let t = 0, s = 0;
+      table.push(entry.length, path.length);
+      for (const e of path) { entry.push(e); from.push(s); len.push(edges[e >> 1]); s += edges[e >> 1]; }
+      for (let j = 0; j + 1 < stops.length; j++) {
+        const [at, stand, jump = 0] = stops[j], a = at + jump, b = stops[j + 1][0], brakes = t + stand + (b - a) / 10;
+        if (stand) phases.push(t, a, 0, 0);
+        phases.push(t + stand, a, 0, 1, t + stand + 10, a + 50, 10, 0, brakes, b - 50, 10, -1);
+        t = brakes + 10;
+      }
+      rows.push([profileOf(k, 0, 0), first, phases.length / 4 - first, t, s]);
+    });
+    const lineTable = new Float32Array(rows.length * 8);
+    rows.forEach((r, k) => lineTable.set([k * 5, 5, r[4], r[4] / 4], k * 4));
+    const net = {
+      samples: new Float32Array(rows.length * 10), phases: new Float32Array(phases), meta: packMeta(rows.length, rows), lineTable,
+      vehicles: Float32Array.from(rows.flatMap(() => [trainM, 2, 2, LineKind.Train])),
+      pathTable: new Int32Array(table), pathEntry: new Int32Array(entry), pathFrom: new Float32Array(from), pathLen: new Float32Array(len),
+      singles: passesOf(edges, singles, trains.map((x) => x.path)),
+    } as unknown as NetworkBuffers;
+    return { net, trips: new Float32Array(rows.flatMap((r, k) => [r[0], trains[k].dep])), lasts: rows.map((r) => r[3]) };
+  };
+  const camera = { m: [], globe: [], plane: [], at: [] } as unknown as LocalCamera;
+  const frame = (trips: Float32Array, time: number, bays?: Float32Array) => ({ epoch: 0, trips, ends: null, nexts: null, bays, project: null, w: 0, h: 0, time });
+  /** When each train leaves its first stop and reaches its last, its longest delay, and every train's place each frame; `edit`
+   * is the world from its time on */
+  const play = ({ net, trips, lasts }: ReturnType<typeof lay>, dt: number, bays?: Float32Array, edit?: { at: number; to: ReturnType<typeof lay> }) => {
+    const guard = new TrainGuard();
+    guard.setNetwork(net);
+    const left = lasts.map(() => Infinity), reached = left.slice(), late = lasts.map(() => 0), places: number[][] = lasts.map(() => []);
+    for (let time = dt; time < 2500 && reached.includes(Infinity); time += dt) {
+      const now = edit && time >= edit.at ? edit.to : { net, lasts };
+      guard.setNetwork(now.net);
+      guard.draw(frame(trips, time, bays), camera, 0);
+      now.lasts.forEach((last, i) => {
+        const tau = time - trips[i * 2 + 1] - guard.lag[i], s = profileS(now.net, trips[i * 2], tau);
+        late[i] = Math.max(late[i], guard.lag[i]);
+        if (s > 1) left[i] = Math.min(left[i], time);
+        if (tau >= last) reached[i] = Math.min(reached[i], time);
+        places[i].push(s);
+      });
+    }
+    return { left, reached, late, places };
+  };
+  const turning = (dep: number, path: number[]): Trip => ({ dep, path, stops: [[0, 0], [1250, 180, 100], [2600, 0]] });
+  const through = (dep: number, path: number[], m: number): Trip => ({ dep, path, stops: [[0, 0], [m, 0]] });
+  // a switchback A-J-B-J-C, all single: A-J is edge 0, J-B 1, J-C 2
+  const arms = [300, 1000, 300], ac = [0, 2, 3, 4], ca = [5, 2, 3, 1];
+  // an edit that only makes a piece before the stretch longer: the guard patched by it is the one made whole from the network
+  {
+    const world = (m: number) => lay([m, 1000], [1], [through(0, [0, 2], m + 1000), through(20, [3, 1], m + 1000)]).net;
+    const guard = new TrainGuard(), paths = { edges: [0], nodes: [], lines: [], paths: [0, 1], phases: [] };
+    guard.setNetwork({ ...world(500), serial: 1 });
+    guard.setNetwork({ ...world(700), serial: 2, patch: { base: 1 } } as unknown as NetworkBuffers, paths);
+    assert(guard.lastPatched && guard.checkWhole() === null, `patched ${guard.lastPatched}, differs in: ${guard.checkWhole()}`);
+  }
+  // (with short frames a train let go takes several to move off)
+  for (const dt of [1, 0.25]) {
+    for (const [name, w, first, second] of [
+      ["a switchback", lay(arms, [0, 1, 2], [turning(0, ac), turning(20, ca)]), 0, 1],
+      // 60 m of double track between the stub and A's arm (edge 3), and trains 80 m long
+      ["a loop shorter than the train", lay([240, 1000, 300, 60], [0, 1, 2], [turning(20, [0, 6, 2, 3, 4]), turning(0, [5, 2, 3, 7, 1])], 80), 1, 0],
+      // one on the stem for a branch, one on that branch for the stem
+      ["a stem and two branches", lay([1000, 1000, 1000], [0, 1, 2], [through(0, [0, 2], 2000), through(10, [3, 1], 2000)]), 0, 1],
+    ] as const) {
+      const { left, reached, late } = play(w, dt);
+      assert(reached.every(Number.isFinite), `${name}: both trains arrive, not at ${reached}`);
+      assert(late[first] === 0 && late[second] <= w.lasts[first], `${name}: delays of ${late} s`);
+      assert(left[second] >= reached[first], `${name}: the second train enters at ${left[second]} s, the first is off at ${reached[first]} s`);
+    }
+    // A-J-C against C-J-B (edges 0 A-J, 1 J-C, 2 J-B): the one from C never needs A-J, but the other waits at A until it is
+    // off J-C all the same. Waiting inside, at J, is what traps trains: on Connor's Boston save one on the shared track and
+    // one off a branch of it met head on that way
+    {
+      const { late, reached } = play(lay([1000, 1000, 1000], [0, 1, 2], [{ dep: 10, path: [0, 2], stops: [[0, 0], [1000, 20], [2000, 0]] }, through(0, [3, 4], 2000)]), dt);
+      assert(reached.every(Number.isFinite) && late[1] === 0 && late[0] < 120, `a branch the other doesn't need: delays of ${late} s`);
+    }
+    // three from C two minutes apart, one from A due after the first
+    {
+      const { left, reached } = play(lay(arms, [0, 1, 2], [turning(0, ca), turning(30, ac), turning(120, ca), turning(240, ca)]), dt);
+      assert(reached.every(Number.isFinite) && left[1] < left[2] && left[1] < left[3], `against a stream the trains leave at ${left} s`);
+    }
+    // trains waiting at both ends of one stretch go in the order they were due
+    {
+      const { left, reached } = play(lay([1000], [0], [through(0, [0], 1000), through(20, [1], 1000), through(40, [0], 1000), through(50, [1], 1000)]), dt);
+      assert(reached.every(Number.isFinite) && left.every((x, i) => i === 0 || x > left[i - 1]), `over one stretch the trains leave at ${left} s`);
+    }
+    // an edit while the second train waits: it keeps its turn, unless it goes onto the stretch from the other end now
+    for (const [name, path, third, keeps] of [["another line's edit", [1], through(60, [0], 1000), true], ["a new way onto the stretch", [0], through(40, [1], 1000), false]] as const) {
+      const world = (second: readonly number[], last: number) => lay([1000], [0], [through(0, [0], 1000), through(20, [...second], 1000), { ...third, stops: [[0, 0], [last, 0]] }]);
+      const { left, reached } = play(world([1], 1000), dt, undefined, { at: 70, to: world(path, 990) });
+      assert(reached.every(Number.isFinite) && left[1] < left[2] === keeps, `${name}: the trains leave at ${left} s`);
+    }
+    // one that waits to go over the stretch a second time, round a loop (edge 1), keeps its turn by that pass alone
+    for (const [pass, keeps] of [[0, true], [1, false]] as const) {
+      const w = lay([1000, 1000], [0], [through(0, [0], 1000), { dep: -210, path: [0, 2, 1], stops: [[0, 0], [2000, 20], [3000, 0]] }, through(60, [0], 1000)]), singles = w.net.singles!.slice();
+      // (rows, then train 0's one pass and its empty way back, then how many train 1 has)
+      singles[8 + pass * 4 + 1] += 10;
+      const { left, places } = play(w, dt, undefined, { at: 70, to: { ...w, net: { ...w.net, singles } } }), back = (places[1].findIndex((s) => s > 2001) + 1) * dt;
+      assert(back > 0 && back < left[2] === keeps, `pass ${pass} moved: it goes back at ${back} s, the third train at ${left[2]} s`);
+    }
+    // C has one platform: the train standing there lets in the one it waits for, and not another (on double track, edge 3)
+    {
+      const P = BAY_SLOTS, { left, reached, late, places } = play(lay([...arms, 1000], [0, 1, 2], [turning(0, ac), turning(20, ca), through(200, [6], 1000)]), dt,
+        new Float32Array([-1, 0, P, 80, P, 80, -1, 0, -1, 0, P, 80]));
+      assert(reached.every(Number.isFinite) && late[0] === 0 && left[1] >= reached[0], `one platform: trains arrive at ${reached} s, ${late} s late`);
+      const over = places[2].findIndex((s, k) => s + 20 > 1000 - 80 && places[1][k] < 1);
+      assert(over < 0, `one platform: a third train is at ${places[2][over]} m while another stands there`);
+    }
+    // the one let in stays behind a train queued for the platform on its own track (edge 1, from edge 2)
+    {
+      const P = BAY_SLOTS, { places } = play(lay([1000, 280, 1000], [0], [through(0, [0, 2], 1280), through(-6, [4, 2], 1280), { dep: 10, path: [3, 1], stops: [[0, 20], [1280, 0]] }]), dt,
+        new Float32Array([-1, 0, P, 80, -1, 0, P, 80, P, 80, -1, 0]));
+      const gap = Math.min(...places[0].map((s, k) => (s > 1000 && places[1][k] < 1279 ? places[1][k] - s : Infinity)));
+      assert(gap > 69, `one platform: the train let in comes within ${gap} m of the one queued ahead of it`);
+    }
+    // a train dropped while the one off its stretch (onto edge 2) has its 5 s keeps no other out
+    {
+      const w = lay([1000, 1000, 1000], [0, 1, 2], [through(-108, [1, 4], 2000),through(-1198.5, [0, 2], 2000), through(-1198.4, [3, 1], 2000)]), guard = new TrainGuard();
+      guard.setNetwork(w.net);
+      guard.draw(frame(w.trips, 1), camera, 0);
+      guard.lag.set([0, 1200.2, 1200.2]);
+      guard.draw(frame(w.trips, 2), camera, 0);
+      assert(guard.droppedCount === 1 && guard.lag[2] < 1201, `past the limit ${guard.droppedCount} trains are dropped, delays of ${guard.lag} s`);
+    }
+    // a train dropped as it asks for the next stretch (edge 2, with 30 m of double before it) gives up the one it is on too
+    {
+      const w = lay([1000, 30, 1000], [0, 2], [through(-1303.2, [0, 2, 4], 2030), through(-48, [5, 3, 1], 2030), through(1.5, [1], 1000)]), guard = new TrainGuard();
+      guard.setNetwork(w.net);
+      guard.draw(frame(w.trips, 1), camera, 0);
+      guard.lag[0] = 1200.2;
+      (guard as unknown as { prevS: Float64Array }).prevS[0] = 985;
+      guard.draw(frame(w.trips, 2), camera, 0);
+      assert(guard.droppedCount === 1 && guard.lag[2] === 0, `${guard.droppedCount} dropped on its way to the next stretch, delays of ${guard.lag} s`);
+    }
+    // a train let onto A-J about five minutes late, once the one standing on it is off, then a stand on double track (edge 1)
+    for (const [name, stand, jump, path, least, most] of [
+      ["a turn partway", 180, 100, [0, 2, 3, 4], 60, 62],
+      ["a shunt", 10, 100, [0, 2, 3, 4], 5, 10],
+      ["a stop", 120, 0, [0, 2, 4], 0, 2],
+    ] as const) {
+      const on = 1600 + jump;
+      const { late, places } = play(lay([1000, 700, 1000], [0], [
+        { dep: 0, path: [1], stops: [[0, 0], [500, 240], [1000, 0]] }, { dep: 5, path: [...path], stops: [[0, 0], [1600, stand, jump], [2200, 0]] },
+      ]), dt);
+      const at = places[1].findIndex((s) => s >= on), off = places[1].findIndex((s) => s > on), stood = (off - at) * dt;
+      assert(late[1] > 300 && stood >= least && stood <= most, `${name} of ${stand} s, ${late[1]} s late: it stands ${stood} s`);
     }
   }
 }

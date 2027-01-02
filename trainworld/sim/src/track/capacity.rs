@@ -127,6 +127,8 @@ pub struct Capacity {
     /// Each key's piece when its section was built (`places.rs` lists a section under these: a key whose track an edit
     /// since took away has no piece now, and its section is still listed where it was until it is dropped).
     key_pieces: Vec<u32>,
+    /// 1 for each key laid the other way from the lowest key of its section.
+    key_ways: Vec<u32>,
     /// T-4309: each line's limits and the resources it uses (`limits.rs`).
     lim: limits::Index,
     /// T-4444: each resource by the edges, nodes and lines it belongs to (`places.rs`).
@@ -1801,17 +1803,20 @@ impl Capacity {
         if self.dead_keys * 2 > self.keys.len() {
             let mut keys = Vec::with_capacity(self.keys.len() - self.dead_keys);
             let mut pieces = Vec::with_capacity(keys.capacity());
+            let mut ways = Vec::with_capacity(keys.capacity());
             for t in &mut self.tag {
                 if let Tag::Section { first, count } = t {
                     let f = keys.len() as u32;
                     let at = *first as usize..(*first + *count) as usize;
                     keys.extend_from_slice(&self.keys[at.clone()]);
-                    pieces.extend_from_slice(&self.key_pieces[at]);
+                    pieces.extend_from_slice(&self.key_pieces[at.clone()]);
+                    ways.extend_from_slice(&self.key_ways[at]);
                     *first = f;
                 }
             }
             self.keys = keys;
             self.key_pieces = pieces;
+            self.key_ways = ways;
             self.dead_keys = 0;
         }
     }

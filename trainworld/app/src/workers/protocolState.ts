@@ -671,8 +671,8 @@ export interface ClockState {
   /** T-1966: the flat crossings and crossing junction moves trains are held at on screen
    * (`TrackApi.guard_conflicts`) */
   conflicts?: Float64Array;
-  /** T-3202: the two-way single-track stretches trains of opposite directions keep off together on
-   * screen (`TrackApi.guard_singles`) */
+  /** T-3202: each run's passes over the two-way single-track stretches trains of opposite directions keep off
+   * together on screen (`TrackApi.guard_singles`) */
   singles?: Float64Array;
   /** T-5801: each running rail line's platform spans along its live runs (`TrackApi.guard_platforms`) */
   platforms?: Float64Array;

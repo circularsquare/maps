@@ -25,7 +25,7 @@ const net = {
   meta: packMeta(1, [[OUT, 0, 7, 580, 5400], [SLOW, 7, 7, 640, 5400], [BACK, 0, 7, 580, 5400]]),
   lineTable: new Float32Array([0, 2, 5400, 5400, 0, 0, 0, 0]), vehicles: Float32Array.of(40, 2, 2, LineKind.Train), samples: new Float32Array([0, 0, 5400, 0]),
   pathTable: new Int32Array([0, 3]), pathEntry: new Int32Array([2, 4, 8]), pathFrom: new Float32Array([0, 2600, 2800]), pathLen: new Float32Array([2600, 200, 2600]),
-  singles: new Float64Array([2, 1, 1, 1, 4]),
+  singles: new Float64Array([2, 2, 0, 0, 2600, 0, 1, 2800, 5400, 0, 2, 1, 0, 2600, 1, 0, 2800, 5400, 1]),
 } as unknown as NetworkBuffers;
 const guard = new TrainGuard();
 guard.setNetwork(net);

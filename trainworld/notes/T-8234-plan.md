@@ -24,7 +24,8 @@ The second is a new fault; give it its own id beside T-8234 if you want one.
 
 ## The rule
 
-**A train doesn't enter single track while another train there needs that same track to get off track the first one will need.**
+**A train doesn't enter single track while another train there has any of the same track to take the other way before it can stand clear.** (Wider than first
+planned: see "Changed while building".)
 **A late train turning back still stands 60 s (R28 as written).**
 Track rules: 0 added, 0 removed, 0 rewritten (R61 and R28 already say it). Goals: none less true. Drawing only: no figure, route, width, price or save changes.
 
@@ -56,6 +57,20 @@ a steady stream the other way could keep it waiting for ever.
 
 **The check's example of 12-29 stays as it is.** A to J to C against C to J to B: the first train holds A-J, which the second never needs, so there is no trap. The second goes first and the
 first waits 15 s at J, as on master. Only circular cases wait longer. Three trains in a ring of waits aren't caught, nor two already trapped after a clock jump; the limit stays for them.
+
+**Added while building (accepted by the orchestrator): a train keeps its place until it is on the stretch.** On master a train let go
+forgot since when it had waited before it had moved 1 m, which takes several frames from a stop. A train waiting at the other end then
+came first, and the two swapped turns until the 20 minute limit. Now `singleWaitFrom` is kept while the train is due and not yet on the
+stretch. Probe, one plain stretch with four trains, two from each end: master drops 2 of 4; with this all four arrive, 65, 129 and
+203 s late after the first. Three from C against one from A at a switchback: master drops 1 of 4, now none.
+
+**Changed while building (accepted by the orchestrator): the trap test asks about every stretch, not the first.** Train c waits outside while
+some train d, there or waiting since before it, has any stretch of c's chain to take the other way before it can stand clear. Why: with the
+rule above, Connor's own save still trapped two trains. Each was let in because neither needed the other's first stretch, and they met
+further in. Dropped trains on his save go from 1 to 0, in 1,000 random layouts from 24 to 3, and delay there from 74 to 58 hours. It is one line in
+`against` and no state. So the check's example of 12-29 no longer stays as it is: the first train waits at A until the second is off J-C, and its
+expected result went from under 30 s to under 120 s. Accepted with it: more layouts wait a little longer than on master (176 of 1,000,
+against 92). It also covers two trains on branches at each end of a shared middle. Trains already inside are still not tested. Figures in `T-8234.md`.
 
 ## Change 2: the late turn, in `update`'s last loop
 

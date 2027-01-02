@@ -828,6 +828,7 @@ flags 32 (the room drawn on this box), 64 (its side), 128 (park and ride), 256 a
   Once clear, a train that reaches a stand its own timetable has (a hold at a merge, which the timetable
   charges to it already) leaves it when the timetable says, the stand cut by the lag [T-2199]: else the
   trains queued behind one standing out a merge wait each stand a copy of it, and the lag grows down the queue.
+  A turn partway is cut no shorter than 60 s (`TURN_MIN_S`) [T-8234].
   A train still late when its next trip is due takes that trip as late as it is, and so on down its
   train's later trips not started yet, so no train is drawn twice. At most 20 minutes behind: a train
   that would be held later (a timetable that cannot be drawn, such as an express with nowhere to pass
@@ -857,7 +858,7 @@ flags 32 (the room drawn on this box), 64 (its side), 128 (park and ride), 256 a
   (null at a dead end, empty `places` at a through end), since the sim never spreads on one track. A train standing at an end with multiple places holds no one on its track; one due at a place still
   taken (its train standing there, or leaving and not yet off the platform, or another due there
   ahead of it and already past its own hold point; but not one standing for the single track until it
-  is in) stands short of the throat (`max(platform, throat)` from `runRows.throat`), 30 m before it, until it is free, or where its timetable
+  is in, which also goes in before those queued for the place) stands short of the throat (`max(platform, throat)` from `runRows.throat`), 30 m before it, until it is free, or where its timetable
   stands it for the place, if that is further on with its front short of the platform (T-3231). One
   already past that point stays its length and 30 m behind the one ahead, and one behind a train
   waiting there stays that far behind it. One place only (a through platform without a
@@ -871,8 +872,10 @@ flags 32 (the room drawn on this box), 64 (its side), 128 (park and ride), 256 a
   from its timetable and lag, from leaving the stop before it to coming to rest at the stop after
   it (stops within 300 m of its ends, excluding stops inside the stretch). A train already on
   the stretch keeps it. If it reverses there, it holds the way back out too, so a following
-  train waits outside. The rest go in the order they first became due (waiting trains keep their
-  first arrival time so later trains cannot cut in), and one coming the other way stands at its stop
+  train waits outside. A train doesn't enter while another there, or waiting since before it, has any of the
+  same track to take the other way before the two can stand clear (stretches less than a train's own length
+  apart count as one) [T-8234]. The rest go in the order they first became due (waiting trains keep their
+  first arrival time until they move off or an edit moves their way onto it, so later trains cannot cut in), and one coming the other way stands at its stop
   until 5 s after the other is in, so on a two-station line with two trains one runs while the other
   waits, about a run time late. Trains the same way go together (the train ahead holds them), and a
   train held for single track absorbs a later timetabled capacity hold once the stretch ahead is
