@@ -547,7 +547,7 @@ from both sides, so the everyday draw does not stop at the line.
   and every other loaded pack's (including fixed neighbours) within M22's reach.
   Scale each of social's three parts to its pack's people so packs compare. Apply M8–M10
   and M165–M169 at borders.
-  Attractions keep each site's own total and do not cross.
+  Attractions keep each site's own total: the zones near one share it (M37a), and each zone's visitors stay in its layer.
 - **Airports** (T-2896) keep their pack share in the pack (`airport_trips`, unchanged by this step).
   The rest, each airport's outings of the people outside its pack (the header's `airport.sites`:
   `outside_outings`, and `outside_weight`, the [weighted GHSL population](country-data.md#airports) outside), is drawn over

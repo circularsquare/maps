@@ -102,7 +102,7 @@ fn main() {
         let c = reg["cities"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap();
         (c["origin"]["lon"].as_f64().unwrap(), c["origin"]["lat"].as_f64().unwrap())
     };
-    let att_rows = pack::parse_attractions(&std::fs::read_to_string(format!("{game}/attractions.json")).unwrap()).unwrap();
+    let attractions = pack::parse_attractions(&std::fs::read_to_string(format!("{game}/attractions.json")).unwrap()).unwrap();
     st.mark("registry, attractions read");
 
     // the zones, fine, each with its everyday layer
@@ -110,7 +110,7 @@ fn main() {
     for id in &zones {
         let (h, b) = pack::load_raw(&format!("{root}/data/packs/{id}.json")).unwrap();
         let (lon0, lat0) = origin(id);
-        let near = pack::project_attractions(&att_rows, lon0, lat0, 400_000.0);
+        let near = pack::project_attractions(&attractions, id, lon0, lat0, 400_000.0);
         let a = DemandApi::at_level(&h, &b, 0, &near).unwrap();
         st.mark(&format!("{id}: commutes (DemandApi)"));
         let e = EverydayApi::beside(&a, &h, &b).ok();
@@ -123,7 +123,7 @@ fn main() {
     let mut ic: Option<IntercityApi> = None;
     if !markets.is_empty() {
         let by_id: Value = serde_json::from_str(&std::fs::read_to_string(format!("{game}/market-rows.json")).unwrap()).unwrap();
-        let world = world_json(&reg, &by_id, &att_rows).unwrap();
+        let world = world_json(&reg, &by_id, &attractions.rows).unwrap();
         drop(by_id);
         let mut h = MarketPacks::new(&world).unwrap();
         drop(world);

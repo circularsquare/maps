@@ -589,8 +589,9 @@ frozen combined crowding of all other demand. Bubbles count **trip legs** (a com
 commute-only. A purpose whose arrays hold no sites (a school or university pair with either side zero) is an empty slot with no trips;
 with no leisure sites, social uses residents (and parks) alone. Residents must be positive, and a pair with only one of its two
 arrays is an error. Attractions are not in the pack: the page sends every worker those in or near a zone's box with its pack
-(`zoneAttractions`, `DemandApi.at_level`). One near a zone line is in the list of the zone on each side, and each zone's people make
-all its visits. The key of the kept results covers the list. Each within reach of a cell of the
+(`zoneAttractions`, `DemandApi.at_level`). One near a zone line is in the list of the zone on each side, each with its
+share of the visitors (M37a), and a zone with no share gets no cell for it. The shares come with the list, and a list without them gives
+every zone near all the visitors. The key of the kept results covers both. Each within reach of a cell of the
 pack's (M36) gets a cell of its own after them: at its own spot, with no homes or jobs, in its nearest cell's zone and land part. `real_cells` is the count of the pack's own, the only ones that
 share out a square or zone of trips with other places.
 

@@ -79,9 +79,10 @@ fn main() {
     let (h, b) = pack::load_raw(&pack_path).unwrap();
     // T-263: the world's attractions (app/src/game/attractions.json) in the pack's frame
     let attractions: Vec<f32> = get("--attractions").map_or(vec![], |p| {
-        let rows = pack::parse_attractions(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        let list = pack::parse_attractions(&std::fs::read_to_string(&p).unwrap()).unwrap();
         let hv: Value = serde_json::from_str(&h).unwrap();
-        pack::project_attractions(&rows, hv["origin"]["lon"].as_f64().unwrap(), hv["origin"]["lat"].as_f64().unwrap(), f64::INFINITY)
+        let id = std::path::Path::new(&pack_path).file_stem().unwrap().to_str().unwrap();
+        pack::project_attractions(&list, id, hv["origin"]["lon"].as_f64().unwrap(), hv["origin"]["lat"].as_f64().unwrap(), f64::INFINITY)
     });
     let mut api = DemandApi::at_level(&h, &b, lod::FINE, &attractions).unwrap();
     for (k, &x) in &set {

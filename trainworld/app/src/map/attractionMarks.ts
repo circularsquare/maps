@@ -8,7 +8,7 @@
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { activeCity, type CityId } from "../game/cities";
-import { ATTRACTION_KINDS, attractionName, EMPTY_ATTRACTIONS, loadAttractions, visitsOn, type Attractions } from "../game/attractions";
+import { ATTRACTION_KINDS, attractionName, EMPTY_ATTRACTIONS, loadAttractions, sharesOf, visitorsFrom, visitsOn, type Attractions } from "../game/attractions";
 import { cellModes, cityCells, demandAskTurn, demandView, type CityCells, type DemandView } from "../game/demand";
 import { boxHolds } from "../game/frame";
 import { viewBox } from "./geo";
@@ -17,6 +17,7 @@ import { language, t, tNumber } from "../i18n";
 import type { DemandDay } from "../game/days";
 import { isActive } from "../game/inactiveCities";
 import { zoneFailures } from "../game/loading";
+import { openedZones } from "../game/openedZones";
 import { demandComing } from "../ui/Spinner";
 import { nearbyZones, placeAt } from "../game/zones";
 import { display, purposeFilter, shownDay, shownDayPhrase, tool } from "../game/ui";
@@ -146,22 +147,30 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     if (!display.peek().attractionsAndAirports || map.getZoom() < minZoom() || cityOverview.peek() || !demandView.peek()) return;
     const focus = activeCity.peek(), day = shownDay.peek();
     void load(focus, true, day);
-    for (const id of nearbyZones.peek()) if (id !== focus) void load(id, false, day);
+    for (const id of new Set([...nearbyZones.peek(), ...shown.flatMap(sendersOf)])) if (id !== focus) void load(id, false, day);
   };
   const onShow = () => [activeCity.peek(), ...nearbyZones.peek()];
-  /** The modes of an attraction from the zones on show, on the day shown. */
-  const modesAt = (i: number): Modes | null => {
-    const day = shownDay.peek();
-    for (const id of onShow()) {
-      const m = modesOf.get(`${id}:${day}`)?.modes.get(i);
-      if (m) return m;
-    }
-    return null;
+  /** The zones attraction `i`'s visitors can come from: those on show, and where zones share it, the open ones among them,
+   * as one can be open with its bubbles off. */
+  const sendersOf = (i: number): CityId[] => {
+    const on = onShow(), shares = sharesOf(all, i);
+    return shares ? [...shares.keys()].filter((id) => isActive(id) && (on.includes(id) || openedZones.peek()?.has(id))) : on;
   };
-  /** Nobody visits attraction `i`, too far from every home and job: its zone (the zones on show where it lies in none) has
-   * told which attractions it reaches, and no zone on show reaches this one. */
-  const unreached = (i: number, zone: CityId | null): boolean =>
-    (zone ? [zone] : onShow()).every((id) => cellsOf.has(id)) && !onShow().some((id) => cellsOf.get(id)?.has(i));
+  /** The modes of an attraction's visitors from `senders` together, on the day shown. */
+  const modesAt = (i: number, senders: CityId[]): Modes => {
+    const sum: Modes = { train: 0, walk: 0, drive: 0, none: 0 };
+    for (const id of senders) {
+      const m = modesOf.get(`${id}:${shownDay.peek()}`)?.modes.get(i);
+      if (m) for (const k of ["train", "walk", "drive", "none"] as const) sum[k] += m[k];
+    }
+    return sum;
+  };
+  /** Nobody visits attraction `i`, too far from every home and job: its zone (`senders` where it lies in none) has
+   * told which attractions it reaches, and no sender reaches this one. */
+  const unreached = (i: number, zone: CityId | null, senders: CityId[]): boolean => {
+    const told = zone ? [zone, ...(sharesOf(all, i) ? senders : [])] : senders;
+    return told.length > 0 && told.every((id) => cellsOf.has(id)) && !senders.some((id) => cellsOf.get(id)?.has(i));
+  };
 
   let drawn = 0;
   const out: [number, number] = [0, 0];
@@ -226,7 +235,7 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
   };
   if (location.search.includes("debug=1")) (window as any).twAttractionMarks = () => marks.slice(0, drawn).map((m) => ({ el: m.el, lng: m.lng, lat: m.lat, kind: ATTRACTION_KINDS[m.kind] }));
   overlay.afterMapFrame.push(place);
-  map.on("moveend", ensure);
+  map.on("moveend", () => { place(); ensure(); });
 
   effect(() => {
     display.value.attractionsAndAirports;
@@ -237,8 +246,9 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     demandView.value;
     demandAskTurn.value;
     shownDay.value;
-    ensure();
+    openedZones.value;
     place();
+    ensure();
   });
 
   const markAt = (at: { x: number; y: number }) =>
@@ -258,13 +268,15 @@ export function startAttractionMarks(map: MlMap, overlay: Overlay) {
     if (!shown.length) return null;
     const i = markAt(map.project([p.lng, p.lat]));
     if (i === undefined) return null;
-    const lines = [escape(attractionName(all, i))], id = placeAt(all.lng[i], all.lat[i]);
-    if (!unreached(i, id)) {
-      lines.push(t("attractionMarks.visits", { visits: count(visitsOn(all.visitors[i], shownDay.peek())), when: shownDayPhrase.peek() }));
-      const modes = modesAt(i), legs = modes ? modes.train + modes.walk + modes.drive + modes.none : 0;
-      if (modes && legs > 0) lines.push(t("attractionMarks.byTrain", { share: tNumber(Math.round((100 * modes.train) / legs)) }), modeBar(modes.train, modes.walk, modes.drive, modes.none));
-      else if (!modes && demandComing.peek() && id && isActive(id) && !zoneFailures.peek().has(id) && onShow().includes(id)
-        && !modesOf.has(`${id}:${shownDay.peek()}`)) lines.push(t("commuterView.shareComing"));
+    const lines = [escape(attractionName(all, i))], id = placeAt(all.lng[i], all.lat[i]), senders = sendersOf(i);
+    if (!unreached(i, id, senders)) {
+      // an attraction none of whose zones is open says all its visitors
+      const visitors = visitorsFrom(all, i, senders) || all.visitors[i];
+      lines.push(t("attractionMarks.visits", { visits: count(visitsOn(visitors, shownDay.peek())), when: shownDayPhrase.peek() }));
+      const lacking = (sharesOf(all, i) ? senders : senders.filter((z) => z === id)).filter((z) => !modesOf.has(`${z}:${shownDay.peek()}`));
+      const modes = modesAt(i, senders), legs = modes.train + modes.walk + modes.drive + modes.none;
+      if (demandComing.peek() && lacking.some((z) => isActive(z) && !zoneFailures.peek().has(z))) lines.push(t("commuterView.shareComing"));
+      else if (legs > 0) lines.push(t("attractionMarks.byTrain", { share: tNumber(Math.round((100 * modes.train) / legs)) }), modeBar(modes.train, modes.walk, modes.drive, modes.none));
     }
     if (wikipediaMark(i) !== undefined) lines.push(t("attractionMarks.openWikipedia"));
     return lines;

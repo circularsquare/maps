@@ -256,14 +256,14 @@ fn build_market(game_dir: &str, packs_dir: &str, ids: &[String], attractions: &[
     Ok(MarketCtx { api, id_to_place, id_to_country })
 }
 
-fn count_local(id: &str, path: &str, day: usize, attractions_ll: &[[f64; 3]]) -> Result<PackCounts, String> {
+fn count_local(id: &str, path: &str, day: usize, attractions: &pack::AttractionList) -> Result<PackCounts, String> {
     let (h, b) = pack::load_raw(path)?;
     let hv: Value = serde_json::from_str(&h).map_err(|e| e.to_string())?;
-    let attr = if attractions_ll.is_empty() {
+    let attr = if attractions.rows.is_empty() {
         vec![]
     } else {
         let (lon0, lat0) = (hv["origin"]["lon"].as_f64().ok_or("no origin.lon")?, hv["origin"]["lat"].as_f64().ok_or("no origin.lat")?);
-        pack::project_attractions(attractions_ll, lon0, lat0, f64::INFINITY)
+        pack::project_attractions(attractions, id, lon0, lat0, f64::INFINITY)
     };
     let d = DemandApi::at_level(&h, &b, lod::FINE, &attr)?;
     let mut out = PackCounts {
@@ -380,12 +380,12 @@ fn main() {
         Ok(text) => pack::parse_attractions(&text).unwrap_or_else(|e| panic!("{att_path}: {e}")),
         Err(e) => {
             eprintln!("warning: {att_path}: {e}; attractions omitted");
-            vec![]
+            pack::AttractionList::default()
         }
     };
     let market = || {
         (!no_market).then(|| {
-            build_market(&game_dir, &packs_dir, &ids, &attractions).unwrap_or_else(|e| {
+            build_market(&game_dir, &packs_dir, &ids, &attractions.rows).unwrap_or_else(|e| {
                 eprintln!("error: market: {e}");
                 std::process::exit(1);
             })

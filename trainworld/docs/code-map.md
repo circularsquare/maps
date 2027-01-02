@@ -613,6 +613,7 @@ Start with [the world run](world-run.md) before a data run. See [adding a countr
 - `country_rules.py`, `ground_detour.py`: per-country zoning/`admin_totals.py` tables and mountain-gate detour
 - `world_run.py`, `rebuild.py`, `solve_stage.py`, `run_redirect.py`, `built_dirs.py`: region-by-region pipeline runner (`build`, `solve`, `rebuild`, `stop`, `status`), staged joint solves, scratch-tree path redirection, and `data/built/res9` / `data/built/pairs` paths
 - `register.py`, `zones.py`, `zone_boxes.py`, `zone_outlines.py`, `zone_aliases.py`, `zone_successors.py`, `realms.py`, `big_regions.py`: registry, boxes, outlines, aliases, successors, realms, big regions
+- `attraction_shares.py`: each zone's part of an attraction's visitors, written by the freeze
 - `intercity.py`, `cross_everyday.py`, `borders.json`, `border_pairs.json`: joint gravity, cross-border outings and border factors
 - `borders.py`, `run_report.py`: national border factors, and `world_run.py`'s text for people
 - `world_field_build.py`, `world_field.py`, `longhaul.json`: global H3 r5 market field and trip parameters

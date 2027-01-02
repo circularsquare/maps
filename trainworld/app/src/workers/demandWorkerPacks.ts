@@ -2,7 +2,7 @@
 
 import { DemandApi, EverydayApi, MarketPacks, NetIn, wasm_memory_bytes } from "../wasm/demand/sim";
 import { lonLatToCity, marketWorld, type CityId } from "../game/cities";
-import type { AttractionPoints } from "../game/attractions";
+import { visitorsFrom, type AttractionPoints } from "../game/attractions";
 import { EVERYDAY_KEYS } from "../game/purposes";
 import { PERIODS } from "../game/periods";
 import type { BareFigures, CityPack, MarketPack, OpenRejected, ToDemand } from "./demandProtocol";
@@ -136,13 +136,13 @@ export let attractionsArrive: (rows: AttractionPoints) => void = () => {};
 export const attractionsSent = new Promise<AttractionPoints>((r) => { attractionsArrive = r; });
 /** Each opened zone's attractions, as rows of the world's list (`CityPack`) */
 export const attractionRows = new Map<CityId, Uint32Array>();
-/** A pack's attractions as `DemandApi.at_level` takes them: x, y in the pack's frame and visitors a year. */
+/** A pack's attractions as `DemandApi.at_level` takes them: x, y in the pack's frame and the visitors a year from its zone. */
 function attractionsOf({ id, attractions }: CityPack): Float32Array {
   attractionRows.set(id, attractions);
-  const { lng, lat, visitors } = state.attractions;
+  const { lng, lat } = state.attractions;
   return Float32Array.from(Array.from(attractions).flatMap((i) => {
     const { x, y } = lonLatToCity(lng[i], lat[i], id);
-    return [x, y, visitors[i]];
+    return [x, y, visitorsFrom(state.attractions, i, [id])];
   }));
 }
 

@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import freeze  # noqa: E402
 import run_commit  # noqa: E402
 import zone_successors  # noqa: E402
+from test_attraction_shares import put_zone, sight  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -148,6 +149,47 @@ class CountryArcs(unittest.TestCase):
             self.assertFalse((path / "game/country-arcs.json").exists())
             self.assertNotIn("game/country-arcs.json", json.loads((path / "manifest.json").read_text(encoding="utf-8"))["files"])
             with mock.patch("country_arcs.table", side_effect=ValueError("no table")), self.assertRaises(ValueError):
+                r.freeze()
+            self.assertEqual([p.name for p in path.parent.iterdir() if p.is_dir()], [path.name])
+
+
+class AttractionShares(unittest.TestCase):
+    def put(self, r, east):
+        """Each zone's one home, `east` km from sight 7, and a list with older shares."""
+        rows, reg = [sight(7, 0), sight(8, 50)], r.read("app/src/game/registry.json")
+        for c, x in zip(reg["cities"], east):
+            c.update({k: v for k, v in put_zone(r.p / "data/packs", c["id"], [(x, 100, 10)]).items() if k != "id"})
+        r.write("app/src/game/registry.json", reg)
+        r.write("pipeline/borders.json", {"national": {}})
+        r.write("pipeline/border_pairs.json", {"pairs": []})
+        r.write("app/src/game/attractions.json", {"rows": rows, "shares": {"8": ["d", 1000]}})
+        return rows
+
+    def test_a_forced_freeze_shares_among_the_zones_it_holds(self):
+        for lost in ("c.bin", "c.boundary.geojson"):
+            with self.subTest(lost=lost), tempfile.TemporaryDirectory() as tmp:
+                r = Root(tmp, self)
+                self.put(r, (-1, 1, 1, 500))
+                (r.p / "data/packs" / lost).unlink()
+                with self.assertRaisesRegex(SystemExit, lost):
+                    r.freeze()
+                self.assertEqual(freeze.freezes(r.p), [])
+                path = r.freeze(force=True)
+                self.assertEqual(json.loads((path / "game/attractions.json").read_text(encoding="utf-8"))["shares"], {"7": ["a", 500, "b", 500]})
+                self.assertFalse(freeze.read_manifest(path)["publishable"])
+
+    def test_a_freeze_shares_out_the_visitors_of_its_own_list(self):
+        game = "app/src/game/attractions.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            r = Root(tmp, self)
+            rows = self.put(r, (-1, 1, 400, 500))
+            path = r.freeze()
+            self.assertEqual(json.loads((path / "game/attractions.json").read_text(encoding="utf-8")),
+                             {"rows": rows, "shares": {"7": ["a", 500, "b", 500]}})
+            self.assertEqual((r.p / game).read_bytes(), (path / "game/attractions.json").read_bytes())
+            self.assertIn("game/attractions.json", json.loads((path / "manifest.json").read_text(encoding="utf-8"))["files"])
+            self.assertEqual(freeze.check(path), [])
+            with mock.patch("attraction_shares.shares", side_effect=ValueError("no shares")), self.assertRaises(ValueError):
                 r.freeze()
             self.assertEqual([p.name for p in path.parent.iterdir() if p.is_dir()], [path.name])
 

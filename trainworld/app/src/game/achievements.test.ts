@@ -58,7 +58,7 @@ demandHeld.value = false;
 flush();
 if (!demandFigures.peek() || Number(walks) !== 2) throw Error("Showing the same result again must reuse the figures");
 
-const { setAttractions } = await import("./attractions");
+const { EMPTY_ATTRACTIONS, setAttractions } = await import("./attractions");
 const line = { id: "1", name: "Detour", stops: ["1", "2", "3"], tph: { high: 1 }, tphP: [1, 1, 1, 1] };
 const built = { ...station, id: "2", num: 2, lat: 41 };
 const planned = { ...station, id: "3", num: 3, lat: 42, built: false };
@@ -81,7 +81,7 @@ setTrackCheck(() => { walks++; return true; }, 4);
 flush();
 if (Number(walks) !== 3 || !demandFigures.peek()?.firsts.has("octuple")) failures.push("Late drawn points must count");
 moneyState.value = { ...moneyState.peek()!, achievements: { octuple: { at: 1 } } };
-setAttractions({ n: 100, lat: new Float64Array(100).fill(station.lat), lng: new Float64Array(100).fill(station.lng), visitors: new Float64Array(100) });
+setAttractions({ ...EMPTY_ATTRACTIONS, n: 100, lat: new Float64Array(100).fill(station.lat), lng: new Float64Array(100).fill(station.lng), visitors: new Float64Array(100) });
 flush();
 if (!demandFigures.peek()?.firsts.has("tourist") || Number(walks) !== 3) failures.push("Late attractions must count without rechecking an earned award");
 

@@ -584,26 +584,41 @@ pub fn load_raw(json_path: &str) -> Result<(String, Vec<u8>), String> {
     Ok((header, bin))
 }
 
-/// T-5849: parse `app/src/game/attractions.json` into `[lon, lat, annual_visits]` rows.
+/// `app/src/game/attractions.json` as the native tools read it.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn parse_attractions(json: &str) -> Result<Vec<[f64; 3]>, String> {
-    let v: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
-    let rows = v["rows"].as_array().ok_or("attractions missing rows")?;
-    rows.iter()
-        .map(|r| Ok([r[2].as_f64().ok_or("bad attraction lon")?, r[3].as_f64().ok_or("bad attraction lat")?, r[4].as_f64().ok_or("bad attraction visits")?]))
-        .collect()
+#[derive(Default)]
+pub struct AttractionList {
+    /// `[lon, lat, annual_visits]`
+    pub rows: Vec<[f64; 3]>,
+    /// By row, each zone's part of the visitors where zones share them (M37a; `game/attractions.ts` `sharesOf`).
+    shares: std::collections::HashMap<usize, Vec<(String, f64)>>,
 }
 
-/// T-5849: project `[lon, lat, visits]` rows into a pack's equirectangular frame (`City::add_attractions`),
+#[cfg(not(target_arch = "wasm32"))]
+pub fn parse_attractions(json: &str) -> Result<AttractionList, String> {
+    let v: Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let mut out = AttractionList::default();
+    for (i, r) in v["rows"].as_array().ok_or("attractions missing rows")?.iter().enumerate() {
+        out.rows.push([r[2].as_f64().ok_or("bad attraction lon")?, r[3].as_f64().ok_or("bad attraction lat")?, r[4].as_f64().ok_or("bad attraction visits")?]);
+        if let Some(s) = v["shares"][r[0].to_string()].as_array() {
+            let part = |p: &[Value]| Some((p[0].as_str()?.to_string(), p.get(1)?.as_f64()? / 1000.0));
+            out.shares.insert(i, s.chunks(2).map(part).collect::<Option<_>>().ok_or("bad attraction shares")?);
+        }
+    }
+    Ok(out)
+}
+
+/// The visits zone `id` sends each attraction, in its pack's equirectangular frame (`City::add_attractions`),
 /// skipping rows outside `max_m` on either axis when `max_m.is_finite()`.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn project_attractions(rows: &[[f64; 3]], lon0: f64, lat0: f64, max_m: f64) -> Vec<f32> {
+pub fn project_attractions(list: &AttractionList, id: &str, lon0: f64, lat0: f64, max_m: f64) -> Vec<f32> {
     let f = crate::shared::frame::Frame::equirect(lon0, lat0);
     let mut out = Vec::new();
-    for &[lon, lat, visits] in rows {
+    for (i, &[lon, lat, visits]) in list.rows.iter().enumerate() {
         let (x, y) = f.from_lonlat(lon, lat);
         if !max_m.is_finite() || (x.abs() < max_m && y.abs() < max_m) {
-            out.extend([x as f32, y as f32, visits as f32]);
+            let part = list.shares.get(&i).map_or(1.0, |s| s.iter().find(|(z, _)| z == id).map_or(0.0, |p| p.1));
+            out.extend([x as f32, y as f32, (visits * part) as f32]);
         }
     }
     out
@@ -612,6 +627,21 @@ pub fn project_attractions(rows: &[[f64; 3]], lon0: f64, lat0: f64, max_m: f64) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // docs/demand-rules.md "Who travels and where to" M37a
+    #[test]
+    fn zones_near_an_attraction_share_its_visitors() {
+        // thousandths by the row's id; a row without an entry goes whole to its one zone
+        let rows = r#""rows": [[7, "Wall", 0.0, 0.0, 1000], [-8, "Zoo", 0.0, 0.0, 500]]"#;
+        let visits = |json: &str, id: &str| -> Vec<f32> {
+            project_attractions(&parse_attractions(json).unwrap(), id, 0.0, 0.0, f64::INFINITY).chunks(3).map(|t| t[2]).collect()
+        };
+        let shared = format!(r#"{{{rows}, "shares": {{"7": ["ram", 622, "jer", 378]}}}}"#);
+        assert_eq!(visits(&shared, "jer"), [378.0, 500.0]);
+        assert_eq!(visits(&shared, "ram"), [622.0, 500.0]);
+        assert_eq!(visits(&shared, "tlv"), [0.0, 500.0]);
+        assert_eq!(visits(&format!("{{{rows}}}"), "jer"), [1000.0, 500.0], "a list no freeze has made yet");
+    }
 
     fn small() -> City {
         City {

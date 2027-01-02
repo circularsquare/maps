@@ -7,6 +7,7 @@
 import { signal } from "@preact/signals";
 import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY, type DemandDay } from "./days";
 import { PURPOSE_DAYS } from "./purposeTable";
+import type { CityId } from "./cities";
 import { patientFetch } from "../workers/patientFetch";
 
 /** Attraction icon kinds, in `ICONS` order (`pipeline/attractions_json.py`). */
@@ -27,6 +28,18 @@ export interface AttractionPoints {
   lat: Float64Array;
   /** visitors a year: Wikidata's figure, or a share of a budget by page views (pipeline/attractions_json.py) */
   visitors: Float64Array;
+  shares: AttractionShares;
+}
+
+/** The attractions two or more zones have people near, each zone's part of the visitors (docs/demand-rules.md M37a;
+ * pipeline/attraction_shares.py): an entry a zone, by row. A row with no entry has all its visitors from its one zone. */
+export interface AttractionShares {
+  row: Uint32Array;
+  /** its place in `zones` */
+  zone: Uint16Array;
+  /** of 1,000 */
+  part: Uint16Array;
+  zones: CityId[];
 }
 
 /** The page's full table: numeric columns plus icon kinds and UTF-8 names packed into one byte buffer, decoded on hover. */
@@ -47,12 +60,15 @@ export const EMPTY_ATTRACTIONS: Attractions = {
   lng: new Float64Array(0),
   lat: new Float64Array(0),
   visitors: new Float64Array(0),
+  shares: { row: new Uint32Array(0), zone: new Uint16Array(0), part: new Uint16Array(0), zones: [] },
   kind: new Uint8Array(0),
   nameAt: new Uint32Array(1),
   nameBytes: new Uint8Array(0),
 };
 
 type Row = [number, string, number, number, number, number, string, (string | null)?];
+/** attractions.json; `shares` (by a row's id: zone, thousandths, zone, ...) is missing from a list no freeze has made yet */
+interface AttractionFile { rows: Row[]; shares?: Record<string, (CityId | number)[]> }
 
 const ATTRACTIONS_URL = new URL("./attractions.json", import.meta.url).href;
 const dec = new TextDecoder();
@@ -61,7 +77,42 @@ const dec = new TextDecoder();
 export const attractionName = (a: Attractions, i: number): string =>
   dec.decode(a.nameBytes.subarray(a.nameAt[i], a.nameAt[i + 1]));
 
-function packAttractions(rows: Row[]): Attractions {
+function packShares({ rows, shares = {} }: AttractionFile): AttractionShares {
+  const row: number[] = [], zone: number[] = [], part: number[] = [], at = new Map<CityId, number>();
+  rows.forEach(([id], i) => {
+    const s = shares[id] ?? [];
+    for (let k = 0; k < s.length; k += 2) {
+      const z = s[k] as CityId;
+      if (!at.has(z)) at.set(z, at.size);
+      row.push(i);
+      zone.push(at.get(z)!);
+      part.push(s[k + 1] as number);
+    }
+  });
+  return { row: Uint32Array.from(row), zone: Uint16Array.from(zone), part: Uint16Array.from(part), zones: [...at.keys()] };
+}
+
+/** The zones that share attraction `i`'s visitors and each one's part of 1,000; null where they all come from one zone. */
+export function sharesOf({ shares: { row, zone, part, zones } }: AttractionPoints, i: number): Map<CityId, number> | null {
+  let lo = 0, hi = row.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (row[mid] < i) lo = mid + 1; else hi = mid;
+  }
+  if (row[lo] !== i) return null;
+  const out = new Map<CityId, number>();
+  for (; row[lo] === i; lo++) out.set(zones[zone[lo]], part[lo]);
+  return out;
+}
+
+/** The visitors a year attraction `i` gets from `zones` together, each near it. */
+export function visitorsFrom(a: AttractionPoints, i: number, zones: readonly CityId[]): number {
+  const shares = sharesOf(a, i);
+  return shares ? (a.visitors[i] * zones.reduce((sum, id) => sum + (shares.get(id) ?? 0), 0)) / 1000 : a.visitors[i];
+}
+
+export function packAttractions(file: AttractionFile): Attractions {
+  const { rows } = file;
   const n = rows.length;
   // OSM rows follow the Wikidata rows and have no article.
   const osm = rows.findIndex(([id]) => id < 0);
@@ -94,19 +145,33 @@ function packAttractions(rows: Row[]): Attractions {
     off += enc.encodeInto(name, buf.subarray(off)).written;
   }
   nameAt[n] = off;
-  return { n, lng, lat, visitors, qid, fallback, editions, kind, nameAt, nameBytes: buf.slice(0, off) };
+  return { n, lng, lat, visitors, shares: packShares(file), qid, fallback, editions, kind, nameAt, nameBytes: buf.slice(0, off) };
 }
 
 let data: Promise<Attractions> | null = null;
 export const attractionPoints = signal<AttractionPoints>(EMPTY_ATTRACTIONS);
 
+/** Few and short, as every zone's pack waits for the list: a download that goes silent takes 45 s a try (`STALL_MS`). */
+const RETRY_MS = [500, 1500];
+async function fetchList(tries = 0): Promise<AttractionFile> {
+  try {
+    const r = await patientFetch(ATTRACTIONS_URL);
+    if (r.ok) return await (r.json() as Promise<AttractionFile>);
+    if (r.status === 404) return { rows: [] };
+    throw new Error(`attractions: ${r.status}`);
+  } catch (err) {
+    if (tries >= RETRY_MS.length) throw err;
+    await new Promise((done) => setTimeout(done, RETRY_MS[tries]));
+    return fetchList(tries + 1);
+  }
+}
+
 /** Every attraction in the world, rows with a figure first, each part largest first; empty if the file does not load.
  * The first answer stands until the page reloads, an empty one too: the demand workers number a zone's cells by it. */
 export function loadAttractions(): Promise<Attractions> {
-  return (data ??= patientFetch(ATTRACTIONS_URL)
-    .then((r) => (r.ok ? (r.json() as Promise<{ rows: Row[] }>) : Promise.reject(new Error(`attractions: ${r.status}`))))
+  return (data ??= fetchList()
     .then((m) => {
-      const packed = packAttractions(m.rows);
+      const packed = packAttractions(m);
       setAttractions(packed);
       return packed;
     })

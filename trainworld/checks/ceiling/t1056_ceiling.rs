@@ -109,13 +109,10 @@ fn t1056() {
     let (h, b) = pack::load_raw(&pack_path).unwrap();
     // T-263: T263_ATTRACTIONS=<attractions.json> adds the attractions purpose
     let attractions: Vec<f32> = std::env::var("T263_ATTRACTIONS").map_or(vec![], |p| {
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let list = pack::parse_attractions(&std::fs::read_to_string(p).unwrap()).unwrap();
         let hv: serde_json::Value = serde_json::from_str(&h).unwrap();
-        let f = crate::track::frame::Frame::equirect(hv["origin"]["lon"].as_f64().unwrap(), hv["origin"]["lat"].as_f64().unwrap());
-        v["rows"].as_array().unwrap().iter().flat_map(|r| {
-            let (x, y) = f.from_lonlat(r[2].as_f64().unwrap(), r[3].as_f64().unwrap());
-            [x as f32, y as f32, r[4].as_f64().unwrap() as f32]
-        }).collect()
+        let id = std::path::Path::new(&pack_path).file_stem().unwrap().to_str().unwrap();
+        pack::project_attractions(&list, id, hv["origin"]["lon"].as_f64().unwrap(), hv["origin"]["lat"].as_f64().unwrap(), f64::INFINITY)
     });
     let mut api = DemandApi::at_level(&h, &b, 0, &attractions).unwrap();
     if let Ok(s) = std::env::var("T938_SET") {

@@ -517,6 +517,8 @@ N UN Tourism's domestic trips by country, not used (the budget takes one a resid
 
 **Which places are attractions** (one world file, `app/src/game/attractions.json`; `pipeline/attractions_json.py` and
 `attractions_osm.py` hold the kinds, the constants and each one's reason; the rules are M31 to M36 of [demand-rules.md](demand-rules.md)).
+They write its `rows` into the main checkout, and the next freeze adds `shares`, each zone's part of the visitors (M37a, `pipeline/attraction_shares.py`),
+and takes the file to master: it is never landed or committed by hand.
 Museums, zoos, aquariums, amusement and water parks, botanical gardens, planetariums, places of worship, castles, palaces, forts,
 observation towers, monuments, archaeological sites, waterfalls, caves, hot springs, dunes, canyons, geysers, natural arches, rock
 formations, sandbars, opera houses, Ferris wheels, casinos and what Wikidata

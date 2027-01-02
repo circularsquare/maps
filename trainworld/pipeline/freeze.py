@@ -16,9 +16,9 @@
 
 A freeze is `data/frozen/<stamp>/`: `packs/` holds hard links to every file a production build
 copies from data/packs (vite.config.ts: each registered zone's five files,
-outlines.json, realms.geojson, market-drives.bin, market-zones.bin, real/*.save, *.names.json and *.regions.json, realgraph/*.rgr and its index.json, place-index/), `game/` copies of the four data
-files the app bundles (registry.json, market-rows.json, zone-aliases.json, zone-names.json,
-zone-shown.json), and
+outlines.json, realms.geojson, market-drives.bin, market-zones.bin, real/*.save, *.names.json and *.regions.json, realgraph/*.rgr and its index.json, place-index/), `game/` copies of the data
+files the app bundles (`GAME`; country-arcs.json and the shares in attractions.json are made here from the freeze's own
+files, and the checkout's attractions.json gets its shares from here), and
 `manifest.json` each file's size and modified time. A hard link keeps a file as it was because every
 pipeline writer replaces a file (a .part renamed over it) and none rewrites one in place; `check`
 would show a writer that did. Links need the volume data/packs is on (NTFS: no space, seconds).
@@ -74,6 +74,7 @@ from typing import NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).parent))
 import checkout  # noqa: E402
+import attraction_shares  # noqa: E402
 import country_arcs  # noqa: E402
 import fit_board  # noqa: E402
 import shared_lock  # noqa: E402
@@ -88,7 +89,7 @@ KEEP = 3
 MOVED_BAR = 0.2
 CARRIED_GAME = ("registry.json", "market-rows.json", "zone-aliases.json", "zone-names.json", "zone-shown.json")
 # T-5897 (S1): one list of every app/src/game file the pipeline writes; frozen, synced to master, and overlaid on builds.
-GAME = (*CARRIED_GAME, country_arcs.NAME, "local-splits.json", "realms.json", "start-difficulty.json", "zone-successors.json")
+GAME = (*CARRIED_GAME, attraction_shares.NAME, country_arcs.NAME, "local-splits.json", "realms.json", "start-difficulty.json", "zone-successors.json")
 ZONE_FILES = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")
 SHIPPED = "pipeline/zones_shipped.json"
 STEP_TAIL = 30
@@ -455,17 +456,20 @@ def _freeze(root, label, force, forced_live, fit_held):
         src = root / "app/src/game" / g
         if g != country_arcs.NAME and src.exists():
             shutil.copy2(src, tmp / "game" / g)
-            st = (tmp / "game" / g).stat()
-            man["files"]["game/" + g] = [st.st_size, st.st_mtime_ns]
-    # T-8511: made from the freeze's own files, so an older copy never comes along
+    sights = tmp / "game" / attraction_shares.NAME
+    listed = sights.stat().st_mtime_ns if sights.exists() else None
+    # T-8511, T-8614: made from the freeze's own files, so an older copy never comes along
     try:
-        arcs = country_arcs.write(tmp / "game", tmp / "packs", tmp / "game")
+        country_arcs.write(tmp / "game", tmp / "packs", tmp / "game")
+        if listed:
+            attraction_shares.write(sights, tmp / "packs", tmp / "game/registry.json", root / "pipeline", missing)
     except Exception:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    if arcs:
-        st = (tmp / "game" / country_arcs.NAME).stat()
-        man["files"]["game/" + country_arcs.NAME] = [st.st_size, st.st_mtime_ns]
+    for g in GAME:
+        if (tmp / "game" / g).exists():
+            st = (tmp / "game" / g).stat()
+            man["files"]["game/" + g] = [st.st_size, st.st_mtime_ns]
     # T-5897 (S1): a freeze's game files must fit its own packs and drives table
     fit = pack_fit(tmp)
     man["pack_fit"] = fit.ok()
@@ -482,6 +486,10 @@ def _freeze(root, label, force, forced_live, fit_held):
     line = record_moves(tmp, man)
     (tmp / "manifest.json").write_text(json.dumps(man, indent=1), encoding="utf-8")
     shared_lock.publish_dir(tmp, frozen_dir(root) / stamp)
+    # The checkout's list gets its shares too, unless a new list came in meanwhile (its writer takes no lock).
+    mine = root / "app/src/game" / attraction_shares.NAME
+    if listed and mine.exists() and mine.stat().st_mtime_ns == listed:
+        shared_lock.write_atomic(mine, (frozen_dir(root) / stamp / "game" / attraction_shares.NAME).read_bytes())
     gone = []
     # A manifest update must not race removal or recreate an already rotated directory.
     with manifest_lock(root):

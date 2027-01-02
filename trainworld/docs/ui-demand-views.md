@@ -417,7 +417,9 @@ hover and clicks. They do not enlarge the station's click target.
   The hover, within 8 px: the name, "About
   17,700 visits per weekday" (the year's visitors on the day shown, the weekend's at social's
   factors), and with a result "34% by train" with the mode bar, from the attractions purpose's legs
-  at the attraction's own cell, read again with each demand result. An attraction too far from
+  at the attraction's own cell, read again with each demand result. Where zones share an attraction (M37a), the visits and the bar add up
+  the zones on show and the open ones, and "Transit share still calculating" stays while one of them lacks its figures. With none of them, the visits are all the
+  attraction's. An attraction too far from
   every home and job (M36) has no visits, so its hover has neither line. When the mouse double click is
   available, the last line reads "Double click to open Wikipedia" [T-7834].
 
