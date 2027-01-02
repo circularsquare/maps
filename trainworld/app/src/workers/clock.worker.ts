@@ -748,7 +748,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
   const purchase = bookTrains(a.take_trains_bought(), applied.r === 0 && TRAITS[msg.op.op].constructionNotice);
   const moved = a.take_service_moved();
-  const { r, noop, line, node, stations, skipped, charge: charged, trainCharge, why, pasted, crossovers, autoSpaceWhy, clickTier } = applied;
+  const { r, noop, line, node, stations, skipped, takenOut, charge: charged, trainCharge, why, pasted, crossovers, autoSpaceWhy, clickTier } = applied;
   if (noop) {
     refusedLast = -1;
     a.set_edit_lead(0);
@@ -785,7 +785,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
     return { line: info[0], count: info[1], price: info[2], verts: Array.from(a.crossover_offer_verts()), ...(savedS > 0 ? { savedS } : {}) };
   };
   let crossoverOffer: ReturnType<typeof readOffer>;
-  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, issueNodes, charge, purchase, line, node, stations, paid: paidFor(op), skipped, pasted, crossovers, crossoverOffer, autoSpaceWhy, clickTier, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
+  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, issueNodes, charge, purchase, line, node, stations, paid: paidFor(op), skipped, takenOut, pasted, crossovers, crossoverOffer, autoSpaceWhy, clickTier, ms: { apply: tB - tA, ...cs.timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
   if (r !== 0) {
     crossoverOffer = readOffer();
     return answer();

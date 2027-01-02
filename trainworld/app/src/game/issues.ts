@@ -89,6 +89,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   PointOnCrossover: () => t("issues.pointOnCrossover"),
   NoRoomForCrossover: () => t("issues.noRoomForCrossover"),
   CrossoverOnPlatform: () => t("issues.crossoverOnPlatform"),
+  CrossoverBetween: () => t("issues.crossoverBetween"),
   BuiltStationLevel: () => t("issues.builtStationLevel"),
   NodeInUse: () => t("issues.nodeInUse"),
   NoSuchEdge: () => t("issues.noSuchEdge"),

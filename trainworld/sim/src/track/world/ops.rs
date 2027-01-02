@@ -166,6 +166,19 @@ pub(super) fn collect_set_rates(net: &Network, inv: &Op, out: &mut Vec<(u32, [f3
     }
 }
 
+/// The `Op::Carve` an edit begins with, taken out of it.
+pub(super) fn take_carve(op: &mut Op) -> Option<Vec<Op>> {
+    match op {
+        Op::Carve(v, _) => {
+            let carve = std::mem::take(v);
+            *op = Op::Batch(vec![]);
+            Some(carve)
+        }
+        Op::Batch(v) => v.first_mut().and_then(take_carve),
+        _ => None,
+    }
+}
+
 /// T-3646: per line whose `LineRates` moved from `before` to `after`: the line, its rates after and before.
 pub(super) fn rates_moved(before: &[Option<LineRates>], after: &[Option<LineRates>]) -> Vec<(u32, Option<LineRates>, Option<LineRates>)> {
     (0..before.len().max(after.len())).filter_map(|l| {
@@ -987,6 +1000,11 @@ impl TrackWorld {
                 }
                 n.touch.joins.push(TrackRemap::Join { onto: target, parts });
                 Op::Batch(back)
+            }
+            Op::Carve(ops, from) => {
+                let inv = self.apply_raw(Op::Batch(ops))?;
+                self.net.touch.carved = from;
+                return Ok(inv);
             }
             Op::Marks { node, marks } => Op::Marks { node, marks: n.load_table.marks.insert(node, marks).unwrap_or_default() },
             Op::Keep { id, data } => Op::Keep { id, data: n.set_keep(id, data)? },

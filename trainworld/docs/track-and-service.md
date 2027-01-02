@@ -517,6 +517,13 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   station prices) is high speed's. Rebuilding some tracks moves no rail and pays for the tracks that change; stations and road crossings
   on the piece pay when the piece itself turns high speed or back. A track still in the blueprint beside built ones changes type
   with its piece, or picked alone, free; it charges no road crossing or station. A crossover is as the slower of the two tracks it joins.
+  **Some tracks to a type that can't join the rest** (monorail, rubber-tired metro, maglev, or from one of those; T-8607,
+  `wasm/carve.rs`): the picked tracks first become a piece of their own in the same bundle, as `Op::Carve` at the start of
+  the edit. No rail, height, platform or line moves. The tracks that stay keep the piece's id. A station with platforms on both gets a second
+  stop node, still one station, and a line goes with the tracks it runs on. A line with no way goes only if every platform its
+  stops have is on the picked tracks. Tracks joined at a node, by a crossover or by one line go together or not at all
+  (`Issue::JoinsOwnOnly`), and track with a move waiting stays whole. Where a crossover between the outer tracks runs over the
+  ones between, neither can be taken out (`Issue::CrossoverBetween`). They cost what they would on a piece of their own.
 - **Tram track** (design notes/T-2921.md): a third kind of track, `TrackKind::Tram` (the table
   `TRACK_SPECS` in params.rs holds every kind's figures; `game/trackKinds.ts` copies them for the app).
   Single, double or quad (single tram is 0.6x its price and upkeep, a stop on it is a passing station or one with no passing loop as a rail station is, and its trams meet at one as trains do (trams path as trains in every way): quad is one 4-track tram piece, off-street, priced at 1.8 times the double), curves down to 15 m for both kinds of tram track (`TRAM_MIN_RADIUS`), 75 km/h cap, priced by level at 0.1x (on streets), 0.5x (off street) of the 75M a km, viaducts and tunnels 0.4 under rail's, plus a quarter of what hills
@@ -632,7 +639,8 @@ Track, station, turnback and line-routing rules: `docs/track-rules.md` wins wher
   platforms on the built tracks (`anchor_at` lays none on a planned one), is priced as Construct will lay them
   (`station_tracks`: one on each track) and built on its platforms' tracks now, and Construct lays them so. On 3 or
   more tracks the station tool may put a platform on a planned track (below): it stays there, serves nothing and is
-  charged at Construct.
+  charged at Construct. A constructed station's stop node with planned platforms and none laid is worth nothing as built
+  (`station_base_built`), so Construct charges all of it.
   Upkeep and station capacity count built tracks only; a rebuild pays for the built tracks and leaves the new one in
   the blueprint, and does not change the count of a piece holding one.
 

@@ -32,8 +32,8 @@ pub(super) fn construction_charge(rise: f64) -> f64 {
 }
 
 impl EditResult {
-    pub(super) fn unpriced(dirty: Dirty) -> Self {
-        Self { dirty, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, rise: 0.0, charge: 0.0 }
+    pub(crate) fn unpriced(dirty: Dirty) -> Self {
+        Self { dirty, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, rise: 0.0, charge: 0.0, cuts: vec![] }
     }
 
     // Re-summing the same shapes can differ by a thousandth of a dollar.
@@ -371,7 +371,7 @@ impl TrackWorld {
         };
         let rise = built_after - built_before + refund + mp_add;
         let charge = construction_charge(rise);
-        Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge }, value))
+        Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge, cuts: t.cuts }, value))
     }
 
     /// What the player would pay for the blueprint `op` lays: the network's cost rise minus its constructed part's,
@@ -494,14 +494,14 @@ impl TrackWorld {
 
     /// Inspect the derived constructed state, then restore it without spending or undo edits.
     pub fn trial_with<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
-        self.service_trial(op, inspect, Some((None, None)))
+        self.service_trial(op, |w, _| inspect(w), Some((None, None)))
     }
 
     /// Keep mean timings during inspection. Rebuild prices its own pieces, so it needs no whole-network tally.
     pub(crate) fn service_trial<T>(
         &mut self,
         op: Op,
-        inspect: impl FnOnce(&TrackWorld) -> T,
+        inspect: impl FnOnce(&TrackWorld, &EditResult) -> T,
         whole: Option<(Option<&mut net::ConstructionBill>, Option<&mut dyn CostReader>)>,
     ) -> Result<(EditResult, T), Vec<Issue>> {
         use crate::track::hover::without_sign;
@@ -522,7 +522,7 @@ impl TrackWorld {
         without_sign(self, |w| &w.net.hover, |w| {
             let mut lines = vec![];
             let out = trial.and_then(|(r, inv)| {
-                let value = (!off).then(|| inspect(w));
+                let value = (!off).then(|| inspect(w, &r));
                 let restored = w.restore(inv);
                 if let Some(read) = reader {
                     read.rollback(&r.dirty);
@@ -1324,7 +1324,7 @@ impl TrackWorld {
         #[cfg(test)]
         self.test_lines_clean(&dirty);
         let Some(((mut cost_before, mut built_before), held, mp_before)) = priced else {
-            return Ok((EditResult::unpriced(dirty), inv));
+            return Ok((EditResult { cuts: t.cuts, ..EditResult::unpriced(dirty) }, inv));
         };
         #[cfg(test)]
         let mut t_step = crate::track::scans::start();
@@ -1360,7 +1360,7 @@ impl TrackWorld {
         }
         #[cfg(test)]
         crate::track::scans::lap(&mut t_step, "tw.costs_after");
-        Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge }, inv))
+        Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, rise, charge, cuts: t.cuts }, inv))
     }
 
     /// What the services read before a whole-path edit (`Ahead`).
@@ -1386,7 +1386,12 @@ impl TrackWorld {
 
     /// The edit applied and derived as `how` says; nothing changed where it is refused. Problems
     /// already there (an old save under a newer water mask, say) must not block fixing things nearby.
-    fn apply_checked(&mut self, op: Op, how: Apply) -> Result<Applied, Vec<Issue>> {
+    pub(super) fn apply_checked(&mut self, mut op: Op, how: Apply) -> Result<Applied, Vec<Issue>> {
+        if how != Apply::Restore {
+            if let Some(carve) = ops::take_carve(&mut op) {
+                return self.apply_carved(carve, op, how);
+            }
+        }
         let probe = if how != Apply::Restore { crate::track::invariants::EditProbe::before(&self.net, &op, how.trial(), (self.undo.len(), self.redo.len()), self as *const TrackWorld as usize) } else { None };
         let r = self.apply_checked_core(op, how);
         if let Some(mut p) = probe {

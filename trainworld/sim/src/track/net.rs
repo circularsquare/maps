@@ -1105,6 +1105,8 @@ pub enum Issue {
     MoveKeepsTrack,
     /// T-5164: a manual crossover would overlap a station platform.
     CrossoverOnPlatform { edge: u32 },
+    /// T-8607: only some of a piece's tracks were to be a railway of their own, and crossover `edge` runs over the others.
+    CrossoverBetween { edge: u32 },
 }
 
 pub(crate) enum IssueTarget {
@@ -1159,7 +1161,7 @@ impl Issue {
             Geom { edge, .. } | GroundOverWater { edge, .. } | WaterTooLong { edge } | NoSuchEdge { edge }
             | StationTrack { edge } | EdgeLoop { edge } | Tracks { edge } | Cable { edge, .. } | KeepsKind { edge, .. }
             | BuiltStationLevel { edge } | CutRoom { edge } | PointOnCrossover { edge } | NoRoomForCrossover { edge }
-            | CrossoverOnPlatform { edge } | SplitRamp { edge, .. } | AddTrack { edge, .. } => Target::Piece(edge),
+            | CrossoverOnPlatform { edge } | CrossoverBetween { edge } | SplitRamp { edge, .. } | AddTrack { edge, .. } => Target::Piece(edge),
             Crossing { e1, e2, .. } | FlatCrossing { e1, e2, .. } => Target::Pair([e1, e2]),
             NodeHeading { node, edge } => Target::Joint { node, edge: Some(edge) },
             JoinsOwnOnly { node, .. } | NoSuchNode { node } | NodeLevel { node } | NodeInUse { node } => Target::Joint { node, edge: None },
@@ -1179,6 +1181,29 @@ impl Issue {
             | OutsideWorld { .. } | NothingToConstruct | BuildingCorners | BuildingEdgesCross | BuildingTooWide
             | BuildingTooSmall | BuildingOverlap { .. } | BuildingNoStation | NoSuchBuilding { .. }
             | PendingMove | MoveKeepsTrack => Target::Other,
+        }
+    }
+
+    /// Every piece and node `named` gives, by another name.
+    pub(crate) fn rename(&mut self, piece: impl Fn(u32) -> u32, node: impl Fn(u32) -> u32) {
+        use Issue::*;
+        match self {
+            Geom { edge, .. } | GroundOverWater { edge, .. } | WaterTooLong { edge } | NoSuchEdge { edge }
+            | StationTrack { edge } | EdgeLoop { edge } | Tracks { edge } | Cable { edge, .. } | KeepsKind { edge, .. }
+            | BuiltStationLevel { edge } | CutRoom { edge } | PointOnCrossover { edge } | NoRoomForCrossover { edge }
+            | CrossoverOnPlatform { edge } | CrossoverBetween { edge } | SplitRamp { edge, .. } | AddTrack { edge, .. } => *edge = piece(*edge),
+            Crossing { e1, e2, .. } | FlatCrossing { e1, e2, .. } => (*e1, *e2) = (piece(*e1), piece(*e2)),
+            NodeHeading { node: n, edge } => (*n, *edge) = (node(*n), piece(*edge)),
+            PlatformRoom { node: n, at, .. } => (*n, *at) = (node(*n), node(*at)),
+            JoinsOwnOnly { node: n, .. } | NoSuchNode { node: n } | NodeLevel { node: n } | NodeInUse { node: n }
+            | NodeOneSided { node: n } | StationPorts { node: n } | StationFamily { node: n } | BuswayStation { node: n }
+            | StationJunction { node: n } | PlatformLength { node: n } | PlatformNotLevel { node: n }
+            | PlatformCrossing { node: n } | TrackPlatformBlock { node: n } | StationGroundOverWater { node: n } | OneTrackHere { node: n }
+            | PassingHere { node: n } | NotAtPort { node: n } | PortBerth { node: n } | NotAtBrtStation { node: n } | PlatformOffTrack { node: n }
+            | NoRoomToSpread { node: n, .. } | PlatformsThere { node: n } | IslandHere { node: n } | IslandTooFar { node: n }
+            | JoinFar { node: n } | JoinBuilt { node: n } | JoinKind { node: n } | OneTrackJoined { node: n } => *n = node(*n),
+            PassageTooLong { a, b } => (*a, *b) = (node(*a), node(*b)),
+            _ => {}
         }
     }
 
@@ -1237,6 +1262,8 @@ pub struct Touch {
     pub(crate) op_cuts: Vec<crate::track::world::TrackRemap>,
     /// The joins this edit made (`Op::JoinSpread`).
     pub(crate) joins: Vec<crate::track::world::TrackRemap>,
+    /// What the tracks it took out of their pieces (`Op::Carve`) were part of.
+    pub(crate) carved: crate::track::world::CarvedFrom,
 }
 
 /// What `derive` rebuilt.

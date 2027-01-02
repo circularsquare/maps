@@ -324,7 +324,7 @@ export class BlueprintBox {
     const refused = quote?.refused ?? [];
     const rOnes: Float32Array[] = [], rPts: Float32Array[] = [];
     if (n && !bpHover.peek().length) for (const e of refused) {
-      const l = pickedLines(e, true);
+      const l = pickedLines(e);
       if (l?.ones) rOnes.push(...l.on);
       else if (l) rPts.push(...l.on);
     }

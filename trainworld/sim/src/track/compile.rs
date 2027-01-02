@@ -589,8 +589,11 @@ impl Network {
         built.map(|t| of(t.key)).reduce(|a, b| if b.is_hsr() { b } else { a }).unwrap_or(self.edge_kind[e as usize])
     }
 
-    /// A constructed piece keeps its road crossings when more tracks are planned beside it.
+    /// A constructed piece keeps its road crossings when more tracks are planned beside it. Nothing for a blueprint piece.
     pub(crate) fn built_edge_cost(&self, e: u32) -> f64 {
+        if !self.edge_built[e as usize] {
+            return 0.0;
+        }
         self.edge_cost[e as usize] - self.planned_cost(e)
     }
 

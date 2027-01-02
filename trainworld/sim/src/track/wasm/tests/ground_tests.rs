@@ -205,7 +205,7 @@ fn terrain_blocks_under_and_drop_keep_what_edges_stand_on() {
 
 /// Road tiles over the box of network points `(x0, y0)`-`(x1, y1)`: a road running north-south every
 /// `every` tile units (about 0.46 m each at New York), lined up across tiles as real roads are.
-fn add_road_grid(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64, every: i32) {
+pub(super) fn add_road_grid(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64, every: i32) {
     use crate::track::roads::{merc, EXTENT};
     let (w, s) = { let ll = a.to_lonlat(x0, y0); merc(ll[0], ll[1]) };
     let (e, n) = { let ll = a.to_lonlat(x1, y1); merc(ll[0], ll[1]) };

@@ -585,7 +585,7 @@ impl TrackApi {
         if let Some(b) = bill.as_deref_mut() {
             b.set_moved(&moved.edges, &moved.junctions);
         }
-        let (mut r, need) = self.with_trial_reader(|w, reader| w.service_trial(op, cars_needed, Some((bill, reader)))).ok()?;
+        let (mut r, need) = self.with_trial_reader(|w, reader| w.service_trial(op, |w, _| cars_needed(w), Some((bill, reader)))).ok()?;
         if moved.value > 0.0 {
             r.charge = r.replacement_charge(moved.value);
             r.rise += moved.value;

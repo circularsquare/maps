@@ -534,28 +534,38 @@ impl TrackApi {
         let net = &self.w.net;
         let tracks = super::rebuild::TrackPicks::of(net, ids, tracks);
         let edges: Vec<_> = ids.iter().copied().filter(|&e| super::rebuild::selectable(net, e, false)).collect();
+        self.taken_out.clear();
         if net.move_plan.is_empty() {
-            let plan = self.plan_edges(&edges, level, kind, &tracks, false, &[]);
-            return self.run_plan(plan);
+            let (mut plan, (), carve) = self.with_taken_out(&edges, &tracks, kind, &MovePlan::default(), |a, edges, tracks| (a.plan_edges(edges, level, kind, tracks, false, &[]), ()));
+            plan.take = carve.before(plan.take);
+            return self.run_plan(plan, &carve);
         }
         let planned = self.try_with_planned_view(false, |a| {
             // With the plan in place the checks let blueprint track off what is wrong where it lies (`only_moving_blueprint`).
             let moves = std::mem::take(&mut a.w.net.move_plan);
-            let plan = a.plan_edges(&edges, level, kind, &tracks, false, &[]);
-            let op = Op::Batch(plan.take.clone());
-            let drawn = Drawing::new(&a.w.net, &op);
-            let read = if plan.take.is_empty() { Ok(None) } else { a.w.trial_check(op, |w| Some(drawn.read(&w.net))) };
+            let out = a.with_taken_out(&edges, &tracks, kind, &moves, |a, edges, tracks| {
+                let plan = a.plan_edges(edges, level, kind, tracks, false, &[]);
+                let op = Op::Batch(plan.take.clone());
+                let drawn = Drawing::new(&a.w.net, &op);
+                let read = if plan.take.is_empty() { Ok(None) } else { a.w.trial_check(op, |w| Some(drawn.read(&w.net))) };
+                (plan, (read, edges.to_vec()))
+            });
             a.w.net.move_plan = moves;
-            Ok((plan, read))
+            Ok(out)
         });
-        let laid = planned.and_then(|(mut plan, drawn)| {
+        let laid = planned.and_then(|(mut plan, (drawn, edges), carve)| {
             if let Some(d) = drawn? {
-                plan.take = vec![self.laid_drawing(&d, Some((&edges, level)))?];
+                let on = if carve.ops.is_empty() { None } else { Some(self.w.sketch(carve.op(), false)?) };
+                let laid = self.laid_drawing(&d, Some((&edges, level)));
+                if let Some(on) = on {
+                    self.w.unsketch(on);
+                }
+                plan.take = carve.before(vec![laid?]);
             }
-            Ok(plan)
+            Ok((plan, carve))
         });
         match laid {
-            Ok(plan) => self.run_plan(plan),
+            Ok((plan, carve)) => self.run_plan(plan, &carve),
             Err(i) => {
                 self.skipped = 0;
                 self.refuse_all(i)
@@ -565,7 +575,7 @@ impl TrackApi {
 
     /// A blueprint plan applied as one undoable edit, free; the pieces it left out counted in `last_skipped`. 1 when
     /// nothing changed; either way with the plan's problems (T-5439: why pieces stayed, for the notice).
-    fn run_plan(&mut self, plan: super::rebuild::Plan) -> u32 {
+    fn run_plan(&mut self, plan: super::rebuild::Plan, carve: &super::carve::Carve) -> u32 {
         self.skipped = plan.refused.len() as u32;
         if plan.take.is_empty() {
             self.money_short = None;
@@ -576,6 +586,7 @@ impl TrackApi {
         self.skipped = plan.refused.len() as u32;
         if r == 0 {
             self.issues = plan.issues;
+            self.taken_out = carve.pairs();
         }
         r
     }

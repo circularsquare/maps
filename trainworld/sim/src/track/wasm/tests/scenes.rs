@@ -265,9 +265,18 @@ pub(crate) fn four_track() -> FourTrack {
     four_track_with_station_tracks(4)
 }
 
+/// Scene 5 laid as the game starts out: up, down, up, down, so each line has a pair of tracks side by side.
+pub(crate) fn four_track_in_pairs() -> FourTrack {
+    four_track_laid(false, 4)
+}
+
 pub(crate) fn four_track_with_station_tracks(count: u8) -> FourTrack {
+    four_track_laid(true, count)
+}
+
+fn four_track_laid(by_direction: bool, count: u8) -> FourTrack {
     let mut b = Build::new("four_track");
-    b.a.set_quad_by_direction(true);
+    b.a.set_quad_by_direction(by_direction);
     b.route(free(0.0, 0.0), free(4000.0, 0.0), &[], 4);
     let st_a = b.station("A", 500.0, 0.0, 120, TEMPLATE_ISLAND, count, 0.0);
     let st_b = b.station("B", 2000.0, 0.0, 120, TEMPLATE_ISLAND, count, 0.0);

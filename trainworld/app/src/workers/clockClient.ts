@@ -187,6 +187,8 @@ export interface EditAnswer {
   stations?: number[];
   /** pieces an edgesLevel left out (T-815) */
   skipped?: number;
+  /** T-8607: a change of type's `TrackApi.last_taken_out` */
+  takenOut?: number[];
   /** T-1447: a pasteClip's `TrackApi.last_paste` */
   pasted?: number[];
   /** T-1407: answered before the edit's state, which `world` does not hold yet */
@@ -1443,7 +1445,7 @@ export class ClockClient {
         // the world before and after this edit (patched click world or full state) say where its money went
         const sh = this.shares.onEdited(msg, msg.upTo, this.worldBefore, world.value);
         if (sh) this.post({ kind: "chargeShares", seq: sh.seq, ...chargeShares(sh.before, sh.after, sh.line, sh.paid) });
-        f?.({ ok: msg.ok, noop: msg.noop, issues: msg.issues, issueNodes: msg.issueNodes, charge: msg.charge, purchaseText: msg.purchase && purchaseText(msg.purchase), line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy, clickTier: msg.clickTier });
+        f?.({ ok: msg.ok, noop: msg.noop, issues: msg.issues, issueNodes: msg.issueNodes, charge: msg.charge, purchaseText: msg.purchase && purchaseText(msg.purchase), line: msg.line, node: msg.node, stations: msg.stations, skipped: msg.skipped, takenOut: msg.takenOut, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy, clickTier: msg.clickTier });
         break;
       }
       case "preview": {

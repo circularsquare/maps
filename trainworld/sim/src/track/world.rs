@@ -45,7 +45,7 @@ pub(crate) use ops::{edge_set_in, merge_dirty};
 pub(crate) use ops::last_line_mut;
 #[cfg(feature = "track-api")]
 pub(crate) use put_back::LineClick;
-pub use remap::JoinPart;
+pub use remap::{CarvedFrom, JoinPart};
 pub(crate) use remap::{carry_lines, TrackRemap};
 use ops::{collect_set_rates, merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
 use planned_xo::Applied;
@@ -131,6 +131,8 @@ pub enum Op {
     /// Stop node `node`'s marked platforms (`LoadTable::marks`), renamed with their track while a save loads; its inverse
     /// sets back the list it found.
     Marks { node: u32, marks: Vec<(super::net::PlatformAt, u8)> },
+    /// T-8607: some tracks of a bundle made a piece of their own, first in its edit (`TrackWorld::apply_carved`).
+    Carve(Vec<Op>, CarvedFrom),
     Batch(Vec<Op>),
 }
 
@@ -462,6 +464,8 @@ pub struct EditResult {
     /// What the edit costs: the increase in constructed cost. Blueprint edits cost nothing and
     /// removing constructed track refunds nothing (SPEC 6.4, Anita 2026-10-09).
     pub charge: f64,
+    /// The cuts it made at planned junctions, so a price can follow a piece to its parts (`TrackRemap::cut_roots`).
+    pub(crate) cuts: Vec<TrackRemap>,
 }
 
 #[derive(Clone, Default)]

@@ -6,6 +6,7 @@ use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_OUTER, TEMPLATE_SIDE};
 use crate::track::wasm::polylines::polylines_tests::i5_breaks;
 use crate::track::wasm::test_util::{api_rich, at_node, dist_to, ends, free, from_old_save, lay_ramp_at, live, node_near, scenes::piece_near, unlisted_crossings};
 use crate::track::wasm::TrackApi;
+use std::collections::BTreeMap;
 use Edit::*;
 
 struct Layout {
@@ -1667,6 +1668,357 @@ fn tracks_of_two_types_in_one_piece() {
     some_tracks_rebuilt();
     planned_track_beside_a_widened_station();
     planned_track_on_a_tight_curve();
+    tracks_taken_out_stay_where_they_are();
+    tracks_taken_out_change_type();
+    tracks_taken_out_of_any_bundle();
+    a_line_with_no_way_stays();
+    tracks_taken_out_between_terminals();
+    planned_tracks_taken_out_are_free();
+}
+
+/// What a network looks like with each piece named `old(piece)`: per track its rails, heights and way; per platform where it
+/// stands; per line its way, stops, times and trains.
+fn looks(a: &TrackApi, old: impl Fn(u32) -> u32) -> [Vec<String>; 3] {
+    let net = &a.w.net;
+    // (to the mm, read every metre: `snapshot_rails` also reads where a piece's own tracks are pushed, which differs for a part of them)
+    let rails = live(a).into_iter().flat_map(|e| net.edge_recs[e as usize].recs().iter().enumerate().map(move |(s, t)| (e, s, t.key))).map(|(e, slot, key)| {
+        let (len, n) = (net.edge_len[e as usize], net.edge_len[e as usize].ceil() as usize);
+        let pts: Vec<_> = (0..=n).map(|j| net.track_pos_at(e, key, len * j as f64 / n as f64)).map(|(x, y, _)| [x, y].map(|v| (v * 1e3).round() as i64)).collect();
+        format!("{} {key} {:?} {} {pts:?}", old(e), net.edge_vert(e), net.slot_ways(e)[slot])
+    });
+    let spot = |n: u32| (net.node_x[n as usize], net.node_y[n as usize], net.station_name(n));
+    let platforms = (0..net.node_count() as u32).filter(|&n| net.node_ok(n)).flat_map(|n| net.node_platforms(n).map(move |p| (n, p.1))).map(|(n, p)| {
+        let Some(PlatformAt::On { piece, key, along, face }) = p.at() else { panic!("{p:?}") };
+        format!("{:?} {} {key} {along:?} {face} {}", spot(n), old(piece), p.len)
+    });
+    let lines = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).map(|l| {
+        let way: Vec<_> = net.line_path(l).iter().copied().chain(net.back_path(l).into_iter().flatten()).map(|p| (old(path_edge(p)), path_key(p), path_dir(p))).collect();
+        let mut passed = way.clone();
+        passed.dedup();
+        let stops: Vec<_> = net.line_runs(l).iter().map(|r| r.iter().map(|s| (spot(s.node), s.side, s.place, s.lit)).collect::<Vec<_>>()).collect();
+        let i = l as usize;
+        let svc = &a.w.svc.lines[i];
+        let times = svc.runs.each_ref().map(|r| (r.limits.clone(), r.free.clone()));
+        format!("{l} {passed:?} {stops:?} {times:?} {:?} {:?} {:?} {}", net.line_tph[i], net.line_phase.get(i), net.line_trains[i], svc.running)
+    });
+    let mut all = [rails.collect::<Vec<_>>(), platforms.collect(), lines.collect()];
+    all.iter_mut().for_each(|v| v.sort());
+    all
+}
+
+/// The tracks a line runs on, as slots of the pieces of `n` tracks.
+fn slots_of_line(a: &TrackApi, l: u32, n: u8) -> Vec<u8> {
+    let net = &a.w.net;
+    let way = net.line_path(l).iter().copied().chain(net.back_path(l).into_iter().flatten());
+    let mut slots: Vec<u8> = way.filter(|&p| net.edge_tracks[path_edge(p) as usize] == n).map(|p| net.edge_recs[path_edge(p) as usize].slot_of(path_key(p)).unwrap()).collect();
+    slots.sort_unstable();
+    slots.dedup();
+    slots
+}
+
+/// Tracks taken out of a bundle with their type unchanged: nothing moves, no line runs otherwise, and one undo puts it back.
+fn tracks_taken_out_stay_where_they_are() {
+    use super::{carve::carve, rebuild::TrackPicks};
+    use crate::track::wasm::test_util::scenes::four_track_in_pairs;
+    let scene = four_track_in_pairs();
+    for l in [scene.local, scene.express] {
+        let mut a = four_track_in_pairs().a;
+        let picked = slots_of_line(&a, l, 4);
+        let before = a.save();
+        let was = looks(&a, |e| e);
+        let edges: Vec<u32> = live(&a).into_iter().filter(|&e| a.w.net.edge_tracks[e as usize] == 4).collect();
+        let masks = vec![picked.iter().map(|s| 1 << s).sum::<u32>(); edges.len()];
+        let picks = TrackPicks::of(&a.w.net, &edges, &masks);
+        let (c, refused) = carve(&a.w.net, &edges, &picks, TrackKind::Monorail, &Default::default());
+        assert!(refused.is_empty(), "line {l} on {picked:?}: {:?}", refused.iter().map(|r| &r.why).collect::<Vec<_>>());
+        assert_eq!(c.piece.len(), edges.len());
+        assert_eq!(a.run(c.op()), 0, "{}", a.issues());
+        let now = looks(&a, |e| c.old(e));
+        for (k, what) in ["rails", "platforms", "lines"].into_iter().enumerate() {
+            for (x, y) in was[k].iter().zip(&now[k]) {
+                let at = x.bytes().zip(y.bytes()).take_while(|(p, q)| p == q).count();
+                let near = |s: &str| s.chars().skip(at.saturating_sub(300)).take(600).collect::<String>();
+                assert!(x == y, "line {l} on {picked:?}: {what} changed:\n{}\n{}", near(x), near(y));
+            }
+            assert_eq!(was[k].len(), now[k].len(), "{what}");
+        }
+        for (&e, &f) in &c.piece {
+            assert_eq!([e, f].map(|e| a.w.net.edge_tracks[e as usize] as usize), [4 - picked.len(), picked.len()]);
+        }
+        let nodes: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).collect();
+        assert_eq!(a.w.net.validate(&live(&a), &nodes, &[0, 1]), vec![]);
+        assert_eq!(a.check_invariants_lines(&a.invariant_lines()), "");
+        let saved = a.save();
+        let mut loaded = api_rich();
+        assert!(loaded.load(&saved));
+        assert!(loaded.save() == saved, "saved again");
+        assert_eq!(a.undo(), 0);
+        assert!(a.save() == before, "one undo");
+    }
+}
+
+/// Built tracks of a quad made a type that shares no piece with the rest: they cost what they would on a piece of their own,
+/// nothing moves, and each line runs on.
+fn tracks_taken_out_change_type() {
+    use super::{carve::carve, rebuild::TrackPicks};
+    use crate::track::wasm::test_util::scenes::{four_track, four_track_in_pairs};
+    let scene = four_track_in_pairs();
+    for kind in [TrackKind::Monorail, TrackKind::RubberTyred, TrackKind::Maglev] {
+        for l in [scene.local, scene.express] {
+            let [mut a, mut alone] = [(); 2].map(|_| four_track_in_pairs().a);
+            let picked = slots_of_line(&a, l, 4);
+            let row = format!("{kind:?}, line {l} on {picked:?}");
+            let was = looks(&a, |e| e);
+            let paid = rebuild_tracks(&mut a, 4, &picked, kind);
+            let pairs: BTreeMap<u32, u32> = a.last_taken_out().chunks(2).map(|p| (p[0], p[1])).collect();
+            assert!(!pairs.is_empty(), "{row}");
+            let now = looks(&a, |e| pairs.iter().find(|p| *p.1 == e).map_or(e, |p| *p.0));
+            assert!(was[0] == now[0], "{row}: rails moved");
+            assert!(was[1] == now[1], "{row}: platforms:\n{:?}\n{:?}", was[1], now[1]);
+            for (&e, &f) in &pairs {
+                assert_eq!([e, f].map(|e| a.w.net.edge_kind[e as usize]), [TrackKind::Regular, kind], "{row}");
+            }
+            for l in [scene.local, scene.express] {
+                assert!(!a.w.net.line_broken[l as usize], "{row}: line {l}");
+            }
+            assert_eq!(a.check_invariants_lines(&a.invariant_lines()), "", "{row}");
+            let saved = a.save();
+            let mut loaded = api_rich();
+            assert!(loaded.load(&saved));
+            assert!(loaded.save() == saved, "{row}: saved again");
+
+            // the same tracks a piece of their own before the change
+            let edges: Vec<u32> = pairs.keys().copied().collect();
+            let masks = vec![picked.iter().map(|s| 1 << s).sum::<u32>(); edges.len()];
+            let (c, _) = carve(&alone.w.net, &edges, &TrackPicks::of(&alone.w.net, &edges, &masks), kind, &Default::default());
+            assert_eq!(alone.run(c.op()), 0, "{row}: {}", alone.issues());
+            let own: Vec<u32> = c.piece.values().copied().collect();
+            let quote = alone.rebuild_quote(&own, &[], 99.0, kind as i32 + 1, &[])[0];
+            assert!((quote - paid).abs() < 1e-6, "{row}: paid {paid}, {quote} on a piece of their own");
+        }
+    }
+
+    // What is joined to a track that stays changes nothing.
+    let refused = |a: &mut TrackApi, n: u8, slots: &[u8], kind: TrackKind, why: &str| tracks_refused(a, n, None, slots, kind, why);
+    // the outer pair's own crossovers run over the middle pair, whichever of the two is picked
+    let mut outer = four_track();
+    for l in [outer.local, outer.express] {
+        let picked = slots_of_line(&outer.a, l, 4);
+        refused(&mut outer.a, 4, &picked, TrackKind::Monorail, "CrossoverBetween");
+    }
+    // a line out on one track of a double and back on the other
+    let (mut double, _) = run_with_a_crossover(2);
+    refused(&mut double, 2, &[0], TrackKind::Monorail, "JoinsOwnOnly:Monorail");
+    // a crossover from a picked track to one that stays; between two picked ones it goes along
+    let (mut quad, xo) = run_with_a_crossover(4);
+    assert_eq!(quad.remove_line(0), 0);
+    refused(&mut quad, 4, &[0, 1, 2], TrackKind::Monorail, "JoinsOwnOnly:Monorail");
+    refused(&mut quad, 4, &[2, 3], TrackKind::Tram, "KeepsKind:Regular");
+    rebuild_tracks(&mut quad, 4, &[2, 3], TrackKind::Monorail);
+    assert_eq!(quad.w.net.edge_kind[xo as usize], TrackKind::Monorail);
+
+    // in the blueprint, one undo
+    let mut a = api_rich();
+    let e = route(&mut a, free(0.0, 0.0), free(0.0, -6_000.0), 4);
+    for (name, y) in [("A", -500.0), ("Z", -5_500.0)] {
+        let on = piece_near(&a, 0.0, y);
+        assert_eq!(a.add_station_as(0, on, 0.0, y, 200, name.into(), TEMPLATE_SIDE, 4, 0.0, y), 0, "{name}: {}", a.issue_kinds());
+    }
+    let before = a.save();
+    assert_eq!(a.set_edges_kind(&[e], TrackKind::Maglev as i32 + 1, &[0b1100]), 0, "{}", a.issue_kinds());
+    let pair = a.last_taken_out();
+    assert_eq!([pair[0], pair[1]].map(|e| a.w.net.edge_kind[e as usize]), [TrackKind::Regular, TrackKind::Maglev]);
+    let after = a.save();
+    assert_eq!(a.undo(), 0);
+    assert!(a.save() == before);
+    assert_eq!(a.redo(), 0);
+    assert!(a.save() == after, "redo");
+}
+
+/// Tracks `slots` of `edges`, or of every piece of `n` tracks, can't be `kind`, for `why`: a quote of nothing, and nothing changed.
+fn tracks_refused(a: &mut TrackApi, n: u8, edges: Option<&[u32]>, slots: &[u8], kind: TrackKind, why: &str) {
+    let before = a.save();
+    let edges = edges.map_or_else(|| live(a).into_iter().filter(|&e| a.w.net.edge_tracks[e as usize] == n).collect(), <[u32]>::to_vec);
+    let masks = vec![slots.iter().map(|s| 1 << s).sum(); edges.len()];
+    let quote = a.rebuild_quote(&edges, &[], 99.0, kind as i32 + 1, &masks);
+    assert_eq!((quote[0], quote[3] as usize), (0.0, edges.len()), "{slots:?} of {n}");
+    assert_ne!(a.rebuild_pieces(&edges, &[], 99.0, kind as i32 + 1, &masks), 0, "{slots:?} of {n}");
+    assert_eq!(a.issue_kinds(), why, "{slots:?} of {n}");
+    assert!(a.save() == before, "{slots:?} of {n}");
+}
+
+/// `n` built tracks along y = 0 from 0 to 8 km, in two joined pieces, over cross streets, with stations A 240 m before the
+/// joint (so its platforms push track past it) and Z.
+fn two_pieces_and_stations(n: u8, template: u8) -> TrackApi {
+    let mut a = api_rich();
+    let e = route(&mut a, free(0.0, 0.0), free(4_000.0, 0.0), n);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    extend(&mut a, e, 8_000.0, 0.0, n);
+    super::ground_tests::add_road_grid(&mut a, -500.0, -500.0, 8_500.0, 500.0, 200);
+    for (name, x) in [("A", 3_700.0), ("Z", 7_000.0)] {
+        let on = piece_near(&a, x, 0.0);
+        assert_eq!(a.add_station_as(0, on, x, 0.0, 120, name.into(), template, n, x, 0.0), 0, "{name}: {}", a.issue_kinds());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    a
+}
+
+/// Which tracks are picked, and what stands on and beside them, makes no difference.
+fn tracks_taken_out_of_any_bundle() {
+    use super::{carve::carve, rebuild::TrackPicks};
+    use crate::track::net::Issue;
+    use crate::track::wasm::test_util::draw_xo;
+    let mono = TrackKind::Monorail;
+    let stations = |a: &TrackApi| {
+        let net = &a.w.net;
+        let mut all: Vec<_> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.is_station(n)).map(|n| (net.station_of(n), net.station_name(n).to_string())).collect();
+        all.sort();
+        all.dedup();
+        all
+    };
+    for (n, slots) in [(4, &[2, 3][..]), (4, &[0, 1]), (4, &[1, 2]), (4, &[0, 1, 2]), (2, &[0])] {
+        for template in [TEMPLATE_SIDE, TEMPLATE_ISLAND] {
+            let row = format!("{slots:?} of {n}, template {template}");
+            let mut a = two_pieces_and_stations(n, template);
+            let mut alone = two_pieces_and_stations(n, template); // (a save holds no roads)
+            assert!(alone.save() == a.save(), "{row}");
+            let (was, names) = (looks(&a, |e| e), stations(&a));
+            let edges: Vec<u32> = live(&alone).into_iter().filter(|&e| alone.w.net.edge_tracks[e as usize] == n).collect();
+            assert!(edges.len() > 1 && edges.iter().any(|&e| !alone.w.net.edge_roads(e).is_empty()), "{row}");
+
+            let paid = rebuild_tracks(&mut a, n, slots, mono);
+            let pairs: BTreeMap<u32, u32> = a.last_taken_out().chunks(2).map(|p| (p[1], p[0])).collect();
+            let now = looks(&a, |e| pairs.get(&e).copied().unwrap_or(e));
+            assert!(was[0] == now[0], "{row}: rails moved");
+            assert!(was[1] == now[1], "{row}: platforms:\n{:?}\n{:?}", was[1], now[1]);
+            assert_eq!(stations(&a), names, "{row}");
+            assert_eq!(a.check_invariants_lines(&a.invariant_lines()), "", "{row}");
+
+            let masks = vec![slots.iter().map(|s| 1 << s).sum::<u32>(); edges.len()];
+            let (c, _) = carve(&alone.w.net, &edges, &TrackPicks::of(&alone.w.net, &edges, &masks), mono, &Default::default());
+            assert_eq!(alone.run(c.op()), 0, "{row}: {}", alone.issues());
+            let own: Vec<u32> = c.piece.values().copied().collect();
+            let quote = alone.rebuild_quote(&own, &[], 99.0, mono as i32 + 1, &[])[0];
+            assert!(paid > 0.0 && (quote - paid).abs() < 1e-6, "{row}: paid {paid}, {quote} on a piece of their own");
+        }
+    }
+
+    // a pick that ends where its tracks go on
+    let mut a = two_pieces_and_stations(4, TEMPLATE_SIDE);
+    let first = piece_near(&a, 1_000.0, 0.0);
+    tracks_refused(&mut a, 4, Some(&[first]), &[2, 3], mono, "JoinsOwnOnly:Monorail");
+    // a planned crossover from a picked track to one that stays; one between picked tracks goes along, free
+    draw_xo(&mut a, 5_000.0, 2.0, 5_100.0, -2.0);
+    tracks_refused(&mut a, 4, None, &[2, 3], mono, "JoinsOwnOnly:Monorail");
+    // (so a piece it cuts is paid for whole, as an own piece, as some tracks of a piece and as the whole piece)
+    for (n, kind, y) in [(4, mono, [6.0, 2.0]), (4, TrackKind::HighSpeed, [6.0, 2.0]), (2, TrackKind::HighSpeed, [2.0, -2.0])] {
+        let [mut a, mut without] = [(); 2].map(|_| two_pieces_and_stations(n, TEMPLATE_SIDE));
+        let xo = draw_xo(&mut a, 5_000.0, y[0], 5_100.0, y[1]);
+        let paid = [&mut a, &mut without].map(|a| rebuild_tracks(a, n, &[0, 1], kind));
+        assert!(paid[1] > 0.0 && (paid[0] - paid[1]).abs() < 1e-6, "{kind:?} on {n}: {paid:?}");
+        assert!(!a.w.net.edge_built[xo as usize]);
+        assert!(kind != mono || a.w.net.edge_kind[xo as usize] == mono);
+    }
+
+    // What is wrong already doesn't block it: built on the ground where the water is now.
+    let mut a = two_pieces_and_stations(4, TEMPLATE_SIDE);
+    a.w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 5_000.0 && x < 5_300.0));
+    a.w.reload();
+    let wet = |a: &TrackApi| a.w.net.validate(&live(a), &[], &[]).iter().filter(|i| matches!(i, Issue::GroundOverWater { .. })).count();
+    assert_eq!(wet(&a), 1);
+    rebuild_tracks(&mut a, 4, &[2, 3], mono);
+    assert_eq!(wet(&a), 2, "on both pieces");
+}
+
+/// A line with no way, its stop at A on a platform of each half: it stays, and lets go of the one that goes.
+fn a_line_with_no_way_stays() {
+    use crate::track::runs::RunStop;
+    let mut a = two_pieces_and_stations(4, TEMPLATE_ISLAND);
+    let far = route(&mut a, free(0.0, 3_000.0), free(4_000.0, 3_000.0), 2);
+    assert_eq!(a.add_station_as(0, far, 2_000.0, 3_000.0, 120, "D".into(), TEMPLATE_SIDE, 2, 2_000.0, 3_000.0), 0, "{}", a.issue_kinds());
+    let [st, z, off] = [(3_700.0, 0.0), (7_000.0, 0.0), (2_000.0, 3_000.0)].map(|(x, y)| node_near(&a, x, y));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[st, z], 4, 2, 1, 0, 0, "Lost".into()), 0, "{}", a.issues());
+    let keys: Vec<u8> = a.w.net.edge_recs[piece_near(&a, 3_700.0, 0.0) as usize].recs().iter().map(|t| t.key).collect();
+    let mut d = a.w.net.line_data(l).unwrap();
+    d.path.clear();
+    d.back = None;
+    d.stops = vec![z, st, off];
+    // (in the middle of the line: an end's two stops are always at one platform)
+    let at = |key: u8| RunStop::pinned(st, 0, Some(key));
+    let [west, east] = [z, off].map(RunStop::auto);
+    d.circuit.set_runs(&a.w.net, [vec![west, at(keys[0]), east], vec![east, at(keys[3]), west]]);
+    a.w.net.set_line(l, Some(d)).unwrap();
+    let held = |a: &TrackApi| {
+        let net = &a.w.net;
+        net.line_runs(l).iter().flatten().filter(|s| net.station_of(s.node) == net.station_of(st)).map(|s| (s.node, s.place)).collect::<Vec<_>>()
+    };
+    assert_eq!(held(&a), [(st, Some(keys[0])), (st, Some(keys[3]))]);
+    rebuild_tracks(&mut a, 4, &[2, 3], TrackKind::Monorail);
+    assert_eq!(a.w.net.line_stops(l), &[z, st, off]);
+    assert_eq!(held(&a), [(st, Some(keys[0])), (st, None)]);
+}
+
+/// A line on one pair of a quad, Terminals at the ends and a platform the player picked: taking its pair out changes nothing
+/// of where it stops.
+fn tracks_taken_out_between_terminals() {
+    use crate::track::upgrades::TERMINAL;
+    use crate::track::wasm::test_util::{light_all_ends, scenes::four_track_in_pairs};
+    let mut scene = four_track_in_pairs();
+    // (at the Terminals its trains would turn back over both pairs)
+    assert_eq!(scene.a.remove_line(scene.express), 0, "{}", scene.a.issues());
+    assert_eq!(scene.a.set_station_upgrade(&[scene.st_a, scene.st_c], TERMINAL, true), 0, "{}", scene.a.issues());
+    light_all_ends(&mut scene.a);
+    let mut d = scene.a.w.net.line_data(scene.local).unwrap();
+    d.circuit.each_stop(|s| if s.node == scene.st_b { s.pin_to(s.node, s.side, s.place) });
+    assert_eq!(scene.a.run(Op::Line { id: scene.local, data: Some(d) }), 0, "{}", scene.a.issues());
+    let l = scene.local;
+    let stands = |a: &TrackApi| {
+        assert!(!a.w.net.line_broken[l as usize] && a.w.svc.lines[l as usize].running);
+        a.w.net.line_runs(l).iter().flatten().map(|s| (a.w.net.station_name(s.node).to_string(), a.w.net.station_data(s.node).unwrap().upgrades, s.side, s.place, s.lit, s.pin)).collect::<Vec<_>>()
+    };
+    let was = stands(&scene.a);
+    assert!(was.iter().any(|s| s.4.count_ones() == 2), "two platforms to turn back on: {was:?}");
+    let picked = slots_of_line(&scene.a, l, 4);
+    rebuild_tracks(&mut scene.a, 4, &picked, TrackKind::Monorail);
+    assert_eq!(stands(&scene.a), was);
+}
+
+/// Tracks still in the blueprint beside built ones, picked alone: they change type free, and Construct charges them once, with
+/// the platform a built station has planned on one of them.
+fn planned_tracks_taken_out_are_free() {
+    let mut a = api_rich();
+    let e = route(&mut a, free(0.0, 0.0), free(4_000.0, 0.0), 2);
+    assert_eq!(a.add_station_as(0, e, 2_000.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 2, 2_000.0, 0.0), 0, "{}", a.issue_kinds());
+    let st = node_near(&a, 2_000.0, 0.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    for _ in 0..2 {
+        assert_eq!(a.add_track(&[e], -1), 0, "{}", a.issue_kinds());
+    }
+    let recs = a.w.net.edge_recs[e as usize].recs().to_vec();
+    let right = a.station_picture(st)[0];
+    assert_eq!(a.add_station_platform(st, recs[3].key, right, 0, 1), 0, "{}", a.issue_kinds());
+    let planned: Vec<u8> = (0..4).filter(|&s| recs[s as usize].planned).collect();
+    assert_eq!(planned, [2, 3]);
+    let built = |a: &TrackApi| a.w.net.total_and_built_cost().1;
+    let worth = built(&a);
+
+    assert_eq!(rebuild_tracks(&mut a, 4, &planned, TrackKind::Monorail), 0.0);
+    let own = a.last_taken_out()[1];
+    assert_eq!([e, own].map(|e| (a.w.net.edge_kind[e as usize], a.w.net.edge_built[e as usize], a.w.net.edge_tracks[e as usize])), [(TrackKind::Regular, true, 2), (TrackKind::Monorail, false, 2)]);
+    assert!((built(&a) - worth).abs() < 1e-6, "{worth}, then {}", built(&a));
+    let held = |a: &TrackApi| (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n) && !a.station_planned_slots(n).is_empty()).collect::<Vec<_>>();
+    let [stop] = held(&a)[..] else { panic!("the planned platform: {:?}", held(&a)) };
+    assert_eq!(a.w.net.station_base_built(stop as usize, || false), 0.0, "no platform laid at it");
+    let (saved, mut loaded) = (a.save(), api_rich());
+    assert!(loaded.load(&saved));
+    assert!(loaded.save() == saved, "saved again");
+
+    let cash = a.cash();
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    let (paid, rise) = (cash - a.cash(), built(&a) - worth);
+    assert!(paid > 0.0 && (paid - rise).abs() < 1e-6, "paid {paid} for {rise}");
+    assert_eq!((held(&a), a.w.net.edge_built[own as usize]), (vec![], true));
 }
 
 fn lines_on_tracks_of_two_types() {

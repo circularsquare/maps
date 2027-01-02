@@ -97,7 +97,7 @@ Run commands from the maps root. For Python steps shown by script name, use `ven
 - `move_plan.rs`: pending built-track move exports
 - `move_draw.rs`: blueprint edits beside a pending move (drawing, elevation, type), kept in both the track's places
 - `onetrack.rs` handles the one-track toggle and turnaround, `oneway.rs` the single-track direction flag.
-- `platforms.rs` toggles stops per platform. `platpic.rs` supplies the platform picture. `rebuild.rs` plans changes to level, type or track count.
+- `platforms.rs` toggles stops per platform. `platpic.rs` supplies the platform picture. `rebuild.rs` plans changes to level, type or track count. `carve.rs` takes some tracks of a piece out as a piece of their own.
 - `related.rs`: related-lines diagram routes
 - `route.rs` lays out drawn track. `end_join.rs` keeps the target rails fixed through fitting.
 - `route_search.rs` covers loop turns and reachability. `order_table.rs` only estimates the order to try. `slot_price.rs` prices the whole round trip.

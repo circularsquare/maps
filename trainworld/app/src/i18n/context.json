@@ -1517,6 +1517,7 @@
   "issues.islandTooFar": "Refusal of placing a station with the Island platform choice on single track, where the nearest other track is too far away.",
   "issues.noRoomForCrossover": "Refusal of drawing a crossover (single track between two tracks of a bundle) where it would be too short for the minimum curve radius.",
   "issues.crossoverOnPlatform": "Refusal of drawing a crossover that would overlap a station platform.",
+  "issues.crossoverBetween": "Refusal of changing the type of only some tracks of a wide piece (say the outer two of four), where a crossover joins two tracks that have others between them.",
   "issues.noRoomToSpread": "Refusal of placing a station whose platforms between tracks need the tracks pushed apart, where there is no room for that (a junction or another station too near, or other track beside it in the way).",
   "issues.noRoomToSpreadSplit": "Refusal while placing or changing a station: a track it pushes aside would have to curve out tighter than the track allows before a branch. tram: true for a tram stop or tram track, otherwise a train's.",
   "issues.platformsThere": "Refusal of placing a platform over a station on 3 or more tracks when the tracks under the pointer already have its platforms.",

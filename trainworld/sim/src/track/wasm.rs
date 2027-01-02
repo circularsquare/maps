@@ -115,6 +115,8 @@ pub struct TrackApi {
     preview_corners: Vec<f64>,
     /// T-3060: the last `rebuild_quote`'s changed edges as they would look (`rebuild_quote_looks`).
     rebuild_looks: Vec<f64>,
+    /// `last_taken_out`
+    taken_out: Vec<u32>,
     /// T-3092: how many junctions of the last route asked about fell back to flat for want of room.
     flyover_fell_back: u32,
     /// The last route as it is laid (`shaped`); None where it is laid beside track there already. `route_vertices` keeps
@@ -425,6 +427,7 @@ impl TrackApi {
             preview_ramps: vec![],
             preview_corners: vec![],
             rebuild_looks: vec![],
+            taken_out: vec![],
             flyover_fell_back: 0,
             route_line: None,
             route_on_bridge: false,
@@ -561,6 +564,7 @@ mod oneway;
 mod limits;
 mod flip;
 mod rebuild;
+mod carve;
 mod click_path;
 mod lines;
 mod hop_way;

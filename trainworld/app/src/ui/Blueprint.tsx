@@ -299,7 +299,6 @@ export function BlueprintBar() {
   const typeOptions = (Object.keys(REBUILD_TO) as RebuildKind[]).filter(kindOffered).map(value => {
     const o = icons.find(o => o.kind === value)!;
     const factor = TRACK_TYPES[o.value].kind.priceScale;
-    // some tracks of a piece change only between ordinary and high-speed track
     const off = !typeFits(value, s);
     const more = off ? [t("blueprint.wholeTypeTip"), someTracksCan && t("blueprint.someTracksTip")]
       : [factor > 1 && t("blueprint.hsrTip", { factor })];

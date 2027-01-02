@@ -90,6 +90,23 @@ fn track_changes_type_with_all_it_joins() {
         }
     }
 
+    // two tracks of a monorail quad to another such type: both pieces or none
+    let mut a = api();
+    a.set_cash(1e6);
+    a.set_route_kind(TrackKind::Monorail as u8);
+    assert_eq!(a.add_route(&[0., 0., 0., 0., 0., 0., 0., 4000., 0., 0.], &[], 4, false), 0, "{}", a.issues());
+    let end = a.route_end();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[1., end as f64, 0., 0., 0., 0., 0., 8000., 0., 0.], &[], 4, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (edges, rubber) = (live(&a), TrackKind::RubberTyred as i32 + 1);
+    assert_eq!(edges.len(), 2);
+    assert_eq!(a.rebuild_pieces(&edges[..1], &[], 99., rubber, &[0b1100]), 1);
+    assert_eq!(a.issue_kinds(), "JoinsOwnOnly:RubberTyred");
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99., rubber, &[0b1100; 2]), 0, "{}", a.issues());
+    let kinds = |kind: TrackKind| live(&a).into_iter().filter(|&e| (a.w.net.edge_kind[e as usize], a.w.net.edge_tracks[e as usize]) == (kind, 2)).count();
+    assert_eq!([TrackKind::Monorail, TrackKind::RubberTyred].map(kinds), [2, 2]);
+
     for (kind, level, why) in [(TrackKind::Cable, 1., "KeepsKind:Cable"), (TrackKind::Busway, 0., "KeepsKind:Busway"), (TrackKind::Regular, -1., "Geom:LevelRange")] {
         let mut a = api();
         a.set_route_kind(kind as u8);
@@ -276,7 +293,7 @@ fn stations_on_the_picked_track_move_with_it_unpicked() {
     assert_eq!(edges.len(), 1);
     assert_eq!(a.w.net.node_level[st[0] as usize], 0);
     assert_eq!(a.w.net.node_level[st[1] as usize], 1);
-    let (_, _, charged) = a.rebuild_plan(&edges, &st, 1.0, 0, &[]);
+    let charged = a.rebuild_plan(&edges, &st, 1.0, 0, &[]).charged;
     assert_eq!(charged, [st[0]]);
     let q = a.rebuild_quote(&edges, &[], 1.0, 0, &[]);
     assert_eq!((q[1], q[2], q[3]), (1.0, 1.0, 0.0), "{q:?}");
@@ -611,7 +628,7 @@ fn ramps_beyond_a_rebuilt_piece() {
                 flat_at(&a, long, -2);
             }
             _ => {
-                let (_, _, charged) = a.rebuild_plan(&[long], &[], -2.0, 0, &[]);
+                let charged = a.rebuild_plan(&[long], &[], -2.0, 0, &[]).charged;
                 assert_eq!(charged, [st]);
                 assert_eq!(a.rebuild_pieces(&[long], &[], -2.0, 0, &[]), 0, "{}", a.issues());
                 assert_eq!(a.w.net.node_level[st as usize], Lv::of(-2));

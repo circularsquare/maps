@@ -1138,6 +1138,8 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
   nothing is deleted. The level is set as for blueprint, and the track type as for blueprint.
   A change to or from monorail, rubber-tired metro or maglev needs all the track joined to it.
   If one piece cannot change, that whole connected group stays. Crossovers follow their hosts.
+  With only some tracks of a piece picked, a type button works where the piece can hold both types or where the two can't
+  join at all (`typeFits`); the picked tracks then get a piece of their own, and the pick follows them (`followTakenOut`).
   Rail made tram takes its stations (cut to 80 m tram stops where all their track is tram) and lines (tram lines
   once they stop at a tram stop) with it, and tram made
   rail the other way. Every station on the picked track takes the new level, picked or not, and one at an end of

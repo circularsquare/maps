@@ -2,6 +2,7 @@
 //! way (T-3059): the same edges, nodes and stations, so lines, names and everything keyed by id stay.
 
 use super::*;
+use crate::track::world::TrackRemap;
 
 impl Network {
     pub(super) fn pick_cuts(&self, e: u32) -> Vec<(u32, f64)> {
@@ -71,15 +72,20 @@ impl TrackPicks {
         Self(some)
     }
 
-    fn slots(&self, e: u32) -> Option<u32> {
+    pub(super) fn slots(&self, e: u32) -> Option<u32> {
         self.0.binary_search_by_key(&e, |p| p.0).ok().map(|i| self.0[i].1)
+    }
+
+    /// Those of pieces not in `taken`, whose picked tracks are pieces of their own.
+    pub(super) fn whole(&self, taken: &BTreeMap<u32, u32>) -> Self {
+        Self(self.0.iter().copied().filter(|p| !taken.contains_key(&p.0)).collect())
     }
 }
 
 /// Whether `d` changes the type piece `e`'s constructed tracks give it (high speed if any is). A track still in the
-/// blueprint never does, so changing one costs no road crossing or station.
+/// blueprint never does, nor one on a blueprint piece, so changing one costs no road crossing or station.
 fn built_turned(net: &Network, e: u32, d: &EdgeData) -> bool {
-    net.built_edge_kind(e, |key| d.tracks.kind_of(key, d.kind)) != net.built_edge_kind(e, |key| net.track_kind(e, key))
+    net.edge_built[e as usize] && net.built_edge_kind(e, |key| d.tracks.kind_of(key, d.kind)) != net.built_edge_kind(e, |key| net.track_kind(e, key))
 }
 
 /// A rebuilt piece that doesn't pay for all its constructed tracks and its road crossings: what part of the tracks changes,
@@ -96,6 +102,9 @@ impl SomeTracks {
     fn in_plan(net: &Network, take: &[Op]) -> Vec<Self> {
         take.iter().filter_map(|op| {
             let Op::Edge { id: edge, data: Some(d) } = op else { return None };
+            if !net.edge_built[*edge as usize] {
+                return None;
+            }
             let built: Vec<u8> = net.edge_recs[*edge as usize].recs().iter().filter(|t| !t.planned).map(|t| t.key).collect();
             let now = |key: u8| d.tracks.kind_of(key, d.kind);
             let changed: Vec<u8> = built.iter().copied().filter(|&k| now(k) != net.track_kind(*edge, k)).collect();
@@ -109,9 +118,9 @@ impl SomeTracks {
         }).collect()
     }
 
-    /// What they cost new, US$M.
-    fn price(&self, net: &Network) -> f64 {
-        let (e, i) = (self.edge, self.edge as usize);
+    /// What they cost new on `e`, the piece or a part it was cut into, US$M.
+    fn price(&self, net: &Network, e: u32) -> f64 {
+        let i = e as usize;
         let share = crate::track::cost::tracks_share(net.built_tracks(e)) * self.part;
         crate::track::cost::track_cost_s(net.edge_len[i], net.edge_vert(e), net.edge_water(e), net.edge_terrain(e), share, self.kind)
             + if self.turned { crate::track::roads::charge(net.edge_vert(e), net.edge_roads(e)).1 } else { 0.0 }
@@ -555,7 +564,7 @@ pub(super) fn rebuild_kind(code: i32) -> Option<TrackKind> {
 }
 
 /// `some`: only some of the piece's tracks change.
-fn kind_ok(from: TrackKind, to: TrackKind, some: bool) -> bool {
+pub(super) fn kind_ok(from: TrackKind, to: TrackKind, some: bool) -> bool {
     if some {
         return [from, to].into_iter().all(crate::track::tracks::per_track);
     }
@@ -563,7 +572,7 @@ fn kind_ok(from: TrackKind, to: TrackKind, some: bool) -> bool {
     rail(from) && rail(to) && to != TrackKind::StreetTram
 }
 
-fn joints(net: &Network, e: u32) -> impl Iterator<Item = u32> + '_ {
+pub(super) fn joints(net: &Network, e: u32) -> impl Iterator<Item = u32> + '_ {
     let i = e as usize;
     [net.edge_a[i], net.edge_b[i]].into_iter().chain(net.edge_recs[i].blueprint_nodes().iter().map(|b| b.node))
 }
@@ -573,11 +582,12 @@ pub(super) fn selectable(net: &Network, e: u32, built: bool) -> bool {
 }
 
 /// Crossovers are omitted from the player's pick. Their hosts can span several pieces. One follows its hosts to `to` where
-/// the slower of the two tracks it joins is `to` after the change, as one laid then would be.
+/// the slower of the two tracks it joins is `to` after the change, as one laid then would be; a host that can't be `to` keeps it.
 fn with_crossovers(net: &Network, picked: &[u32], to: TrackKind, tracks: &TrackPicks, built: bool) -> Vec<u32> {
     let mut edges = picked.to_vec();
     let mut seen = std::collections::HashSet::new();
-    let selected = |e| picked.binary_search(&e).is_ok();
+    let selected = |e: u32| picked.binary_search(&e).is_ok();
+    let changes = |e: u32| selected(e) && kind_ok(net.edge_kind[e as usize], to, tracks.slots(e).is_some());
     let after = |e: u32, slot: usize| {
         let mut t = net.edge_recs[e as usize].clone();
         let kind = t.retype(net.edge_kind[e as usize], to, tracks.slots(e));
@@ -588,8 +598,8 @@ fn with_crossovers(net: &Network, picked: &[u32], to: TrackKind, tracks: &TrackP
             for x in net.ports_at(n).ends().iter().map(|c| c >> 1) {
                 if !selectable(net, x, built) || net.edge_kind[x as usize] == to || !net.is_crossover_single(x) || !seen.insert(x) || selected(x) { continue; }
                 if net.crossover(x).map_or_else(
-                    || joints(net, x).all(|j| net.ports_at(j).ends().iter().any(|c| selected(c >> 1))),
-                    |run| run.chain.iter().all(|s| selected(s.piece)) && net.crossed_kind(x, &run, after).is_none_or(|k| k == to),
+                    || joints(net, x).all(|j| net.ports_at(j).ends().iter().any(|c| changes(c >> 1))),
+                    |run| run.chain.iter().all(|s| changes(s.piece)) && net.crossed_kind(x, &run, after).is_none_or(|k| k == to),
                 ) {
                     edges.push(x);
                 }
@@ -769,9 +779,9 @@ fn edge_ops(net: &Network, cand: &[u32], w: Want, e: u32) -> Result<Vec<Op>, Ref
     Ok(if retype { vec![Op::Edge { id: e, data: Some(d) }] } else { vec![] })
 }
 
-struct Refusal {
-    edge: u32,
-    why: Issue,
+pub(super) struct Refusal {
+    pub edge: u32,
+    pub why: Issue,
 }
 
 fn short_ramp(edge: u32, kind: TrackKind) -> Issue {
@@ -1172,10 +1182,22 @@ impl TrackApi {
 
     /// What a rebuild changes: its plan, the edges it changes, and the stations it charges for (those in the pick or
     /// moving with it whose level or track type changes, and any whose track changes family).
-    pub(super) fn rebuild_plan(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32, tracks: &[u32]) -> (Plan, Vec<u32>, Vec<u32>) {
+    pub(super) fn rebuild_plan(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32, tracks: &[u32]) -> Rebuild {
         let tracks = TrackPicks::of(&self.w.net, edges, tracks);
-        let (edges, mut stations, level, kind) = self.rebuild_pick(edges, stations, level, kind);
-        let plan = self.plan_edges(&edges, level, kind, &tracks, true, &stations);
+        let (edges, stations, level, kind) = self.rebuild_pick(edges, stations, level, kind);
+        let moves = self.w.net.move_plan.clone();
+        let (mut plan, (changed, charged, crossings), carve) = self.with_taken_out(&edges, &tracks, kind.filter(|_| level.is_none()), &moves, |a, edges, tracks| {
+            let plan = a.plan_edges(edges, level, kind, tracks, true, &stations);
+            let (changed, charged) = a.changed_by(&plan, stations.clone(), level, kind);
+            let crossings = if plan.take.is_empty() { Default::default() } else { crate::track::world::flat_crossings_built(&a.w.net, &[], &[]) };
+            (plan, (changed, charged, crossings))
+        });
+        plan.take = carve.before(plan.take);
+        Rebuild { plan, changed, charged, crossings, carve }
+    }
+
+    /// The edges `plan`, not applied yet, changes, and the stations it charges for of `stations` and those it moves.
+    fn changed_by(&self, plan: &Plan, mut stations: Vec<u32>, level: Option<Lv>, kind: Option<TrackKind>) -> (Vec<u32>, Vec<u32>) {
         let net = &self.w.net;
         // a piece that moves whole is in no op of its own: its nodes' levels are its change; the track
         // beyond the pick that a station's ramp takes is charged for the stretch that changes
@@ -1228,14 +1250,26 @@ impl TrackApi {
         }
         charged.sort_unstable();
         charged.dedup();
-        (plan, changed, charged)
+        (changed, charged)
     }
+}
+
+/// What a rebuild of built track does, its pieces and stations as they are named once `carve` is in.
+pub(super) struct Rebuild {
+    pub plan: Plan,
+    pub changed: Vec<u32>,
+    pub charged: Vec<u32>,
+    /// What each pair of built pieces paid for a flat crossing before.
+    crossings: BTreeMap<(u32, u32), f64>,
+    pub carve: super::carve::Carve,
 }
 
 /// The full price of building `edges` (`some`: only those tracks of a piece) and `stations` new as they stand, of the
 /// constructed stretches `beyond` (edge, the node it starts at, metres), and of each pair of constructed pieces whose flat-crossing cost changed (at its new cost, nothing back), US$M.
+/// `cuts`: where the edit cut pieces at their planned junctions. A piece is priced with every part it was cut into.
 fn full_price(
     net: &Network,
+    cuts: &[TrackRemap],
     edges: &[u32],
     some: &[SomeTracks],
     stations: &[u32],
@@ -1243,12 +1277,14 @@ fn full_price(
     before_crossings: &std::collections::BTreeMap<(u32, u32), f64>,
 ) -> f64 {
     // T-4085: tracks still in the blueprint stay there, paid on Construct
-    let crossings: f64 = crate::track::world::flat_crossings_built(net, &[], &[])
+    let crossings: f64 = crate::track::world::flat_crossings_built(net, &[], cuts)
         .into_iter()
         .filter(|(pair, cost)| (before_crossings.get(pair).copied().unwrap_or(0.0) - cost).abs() > 1e-9)
         .map(|(_, cost)| cost)
         .sum();
-    edges.iter().map(|&e| some.iter().find(|s| s.edge == e).map_or_else(|| net.built_edge_cost(e), |s| s.price(net))).sum::<f64>()
+    let cut_off = TrackRemap::cut_roots(&[], cuts).into_iter().filter(|(_, e)| edges.contains(e));
+    let parts: BTreeMap<u32, u32> = edges.iter().map(|&e| (e, e)).chain(cut_off).collect();
+    parts.iter().map(|(&part, &e)| some.iter().find(|s| s.edge == e).map_or_else(|| net.built_edge_cost(part), |s| s.price(net, part))).sum::<f64>()
         + beyond.iter().map(|&(e, from, m)| stretch_price(net, e, from, m)).sum::<f64>()
         + stations.iter().map(|&n| net.station_build_price(n)).sum::<f64>()
         + crossings
@@ -1294,7 +1330,7 @@ impl TrackApi {
     /// What rebuilding constructed track in place would do (T-3059), nothing applied: the picked
     /// constructed `edges` and `stations` on `level` (levels, in fifths; outside -30 to 30, as 99: kept) and as track type `kind`
     /// (TrackKind + 1, zero keeps it). `tracks`: which tracks of each of `edges` the type is for, a bit per slot (none:
-    /// all), only between ordinary and high-speed track. Returns `[price US$M, edges changed, stations charged,
+    /// all); a type they can't have beside the rest takes them out as a piece of their own (T-8607). Returns `[price US$M, edges changed, stations charged,
     /// edges refused, ...the refused ids, ...the changed ids]`; the price is the full price of the changed
     /// track, stations, replacement trains and new or changed flat crossings on built track, nothing back for the old (`issue_kinds()` says why pieces stayed).
     /// T-3241: then, for the track outside the pick that the ramps of
@@ -1302,18 +1338,20 @@ impl TrackApi {
     /// price, not among the changed ids).
     pub fn rebuild_quote(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32, tracks: &[u32]) -> Vec<f64> {
         if !self.begin_quote() { return vec![]; }
-        let (plan, changed, charged) = self.rebuild_plan(edges, stations, level, kind, tracks);
-        let (price, looks) = if plan.take.is_empty() {
+        let Rebuild { plan, mut changed, charged, crossings, carve } = self.rebuild_plan(edges, stations, level, kind, tracks);
+        let (price, mut looks) = if plan.take.is_empty() {
             (0.0, vec![])
         } else {
-            let before_crossings = crate::track::world::flat_crossings_built(&self.w.net, &[], &[]);
             let fleet = self.fleet;
-            let inspect = |w: &TrackWorld| {
-                let price = full_price(&w.net, &changed, &plan.some, &charged, &plan.beyond, &before_crossings);
+            let inspect = |w: &TrackWorld, r: &EditResult| {
+                let price = full_price(&w.net, &r.cuts, &changed, &plan.some, &charged, &plan.beyond, &crossings);
                 (price + trains_to_buy(w, fleet), looks_after(&w.net, &changed))
             };
             self.w.service_trial(Op::Batch(plan.take), inspect, None).map_or_else(|_| (0.0, vec![]), |(_, value)| value)
         };
+        // The app knows only the pieces there are now.
+        changed.iter_mut().for_each(|e| *e = carve.old(*e));
+        looks.chunks_exact_mut(5).for_each(|l| l[0] = carve.old(l[0] as u32) as f64);
         self.rebuild_looks = looks;
         self.money_short = None;
         self.issues = plan.issues;
@@ -1336,7 +1374,8 @@ impl TrackApi {
     /// lines, names and upgrades stay. Pieces the track model refuses are left as they are and counted in
     /// `last_skipped`. 1 when nothing changed or the cash is short (`money_short`).
     pub fn rebuild_pieces(&mut self, edges: &[u32], stations: &[u32], level: f64, kind: i32, tracks: &[u32]) -> u32 {
-        let (plan, changed, charged) = self.rebuild_plan(edges, stations, level, kind, tracks);
+        self.taken_out.clear();
+        let Rebuild { plan, changed, charged, crossings, carve } = self.rebuild_plan(edges, stations, level, kind, tracks);
         self.skipped = plan.refused.len() as u32;
         if plan.take.is_empty() {
             self.money_short = None;
@@ -1347,10 +1386,18 @@ impl TrackApi {
         let fleet = self.fleet;
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at, None);
-        let before_crossings = crate::track::world::flat_crossings_built(&self.w.net, &[], &[]);
         let cash = self.spendable();
         let mut reader = kept::PriceReader::new(&mut self.kept, &mut self.touched);
-        let r = self.w.commit_edit(Op::Batch(plan.take), crate::track::world::HistoryMode::Final, cash, &|w| trains_to_buy(w, fleet), Some(&|w, _| full_price(&w.net, &changed, &plan.some, &charged, &plan.beyond, &before_crossings)), Some(&mut reader));
-        self.settle_with(r, Some(&before), true)
+        let r = self.w.commit_edit(Op::Batch(plan.take), crate::track::world::HistoryMode::Final, cash, &|w| trains_to_buy(w, fleet), Some(&|w, r| full_price(&w.net, &r.cuts, &changed, &plan.some, &charged, &plan.beyond, &crossings)), Some(&mut reader));
+        let r = self.settle_with(r, Some(&before), true);
+        if r == 0 {
+            self.taken_out = carve.pairs();
+        }
+        r
+    }
+
+    /// The pieces the last change of type took picked tracks out of, each followed by the piece those tracks are on now.
+    pub fn last_taken_out(&self) -> Vec<u32> {
+        self.taken_out.clone()
     }
 }

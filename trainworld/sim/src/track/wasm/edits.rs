@@ -300,7 +300,7 @@ impl TrackApi {
         // which leaves none, it is what the services touched)
         match &mut self.last {
             Some(last) => crate::track::world::merge_dirty(&mut last.dirty, d),
-            None => self.last = Some(EditResult { dirty: d, cost_before: 0.0, cost_after: 0.0, built_before: 0.0, built_after: 0.0, rise: 0.0, charge: 0.0 }),
+            None => self.last = Some(EditResult::unpriced(d)),
         }
         true
     }

@@ -4,9 +4,10 @@
 use super::*;
 use crate::track::lateral::beside_s;
 use crate::track::net::{entry_part, path_dir, path_edge, path_key, path_part, path_span, with_part, with_piece, with_span, LineData, Network, PathEntry, PlatformAt, PlatformsAt, Where};
-use crate::track::runs::RunStop;
+use crate::track::runs::{RunStop, EXACT_ONLY};
 use crate::track::tracks::{Tracks, MAX_TRACKS};
 use crate::track::vias::TrackSpot;
+use std::collections::BTreeMap;
 
 /// One piece carried onto a joined piece, with its offset, cut base, track-key map, anchor cut count and stations.
 #[derive(Clone, Debug, PartialEq)]
@@ -55,6 +56,24 @@ impl JoinPart {
     }
 }
 
+/// What an `Op::Carve` made, each with what it was part of.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CarvedFrom {
+    pub(crate) piece: BTreeMap<u32, u32>,
+    pub(crate) node: BTreeMap<u32, u32>,
+}
+
+impl CarvedFrom {
+    /// The piece and the node `e` and `n` were.
+    pub(crate) fn piece(&self, e: u32) -> u32 { self.piece.get(&e).copied().unwrap_or(e) }
+    pub(crate) fn node(&self, n: u32) -> u32 { self.node.get(&n).copied().unwrap_or(n) }
+
+    /// `issue` with the pieces and nodes there were before.
+    pub(crate) fn rename(&self, issue: &mut Issue) {
+        issue.rename(|e| self.piece(e), |n| self.node(n));
+    }
+}
+
 /// How one structural edit renames pieces, track keys, parts and chainage.
 #[derive(Clone, Debug)]
 pub(crate) enum TrackRemap {
@@ -70,6 +89,10 @@ pub(crate) enum TrackRemap {
     /// T-5861: station at `node` given its home piece, with `flip` where that piece runs against the node's axis as it
     /// was, and `keys` naming each old axis slot's track on the home piece (all None for a station by its node's axis).
     Home { node: u32, flip: bool, keys: [Option<u8>; MAX_TRACKS] },
+    /// T-8607: the tracks in `tracks` (each piece, the piece they are on afterwards, and a bit per key) taken out of their
+    /// bundles, keeping their keys. `stops`: each stop node that gave them only some of its platforms, the node those are at
+    /// now, and a bit per place among them; `whole` are the stop nodes all of whose platforms are theirs. Only the lines on them follow.
+    Carve { tracks: Vec<(u32, u32, u16)>, stops: Vec<(u32, u32, u16)>, whole: Vec<u32> },
 }
 
 impl TrackRemap {
@@ -165,8 +188,26 @@ impl TrackRemap {
         match self {
             Self::Split { edge, .. } | Self::Cut { edge, .. } | Self::Uncut { edge, .. } | Self::Plan { edge, .. } | Self::Unplan { edge, .. } => piece == *edge,
             Self::Join { parts, .. } => parts.iter().any(|p| p.piece == piece),
+            Self::Carve { tracks, .. } => tracks.iter().any(|t| t.0 == piece),
             Self::Hand { .. } | Self::Home { .. } => false,
         }
+    }
+
+    /// The piece a `Carve` puts track `key` of `piece` on, None where the track stays.
+    pub(crate) fn carved(&self, piece: u32, key: u8) -> Option<u32> {
+        let Self::Carve { tracks, .. } = self else { return None };
+        tracks.iter().find(|t| t.0 == piece && t.2 >> key & 1 != 0).map(|t| t.1)
+    }
+
+    /// Whether a `Carve` takes line `d` along: its way is on the taken tracks, or it has no way and every platform its stops
+    /// have is on them.
+    fn takes(&self, d: &LineData) -> bool {
+        let Self::Carve { whole, .. } = self else { return true };
+        if d.path.is_empty() {
+            return !d.stops.is_empty() && d.stops.iter().all(|n| whole.contains(n));
+        }
+        // (any of it: a broken line's way can name track that is gone)
+        d.path.iter().any(|&p| self.carved(path_edge(p), path_key(p)).is_some())
     }
 
     /// Split and Cut share one part-splitting rule: part `c` becomes two parts in running order, and parts past `c`
@@ -218,6 +259,7 @@ impl TrackRemap {
                 let np = part.base + if part.flip { cuts.saturating_sub(j) } else { j };
                 (entry_part(*onto, part.key(path_key(p)), np, path_dir(p) ^ part.flip as u32), None)
             }
+            Self::Carve { .. } => (self.carved(path_edge(p), path_key(p)).map_or(p, |to| with_piece(p, to)), None),
             Self::Hand { .. } | Self::Home { .. } => (p, None),
         }
     }
@@ -266,6 +308,7 @@ impl TrackRemap {
                 let p = parts.iter().find(|p| p.piece == piece)?;
                 Some((*onto, p.key(key), p.at(s), p.flip))
             }
+            Self::Carve { .. } => self.carved(piece, key).map(|to| (to, key, s, false)),
             _ => None,
         }
     }
@@ -291,6 +334,7 @@ impl TrackRemap {
                 let nk = keys.get(key as usize).copied().flatten()?;
                 Some((to_edge, nk, Where::End(to_end), *flip))
             }
+            Self::Carve { .. } => self.carved(piece, key).map(|to| (to, key, Where::End(i), false)),
             _ => None,
         }
     }
@@ -368,6 +412,37 @@ impl TrackRemap {
     /// Every reference on a line carried across the remap; returns whether anything changed.
     pub(crate) fn line(&self, d: &mut LineData) -> bool {
         let mut changed = false;
+        if let Self::Carve { stops, .. } = self {
+            let takes = self.takes(d);
+            let at = |n: u32| stops.iter().find(|s| s.0 == n);
+            d.circuit.each_stop(|s| {
+                let was = *s;
+                if let Some(&(_, to, places)) = at(s.node) {
+                    let here = if takes { places } else { !places };
+                    s.keep_listed(here);
+                    // Only a line with no way can have a stop at a platform of the other half.
+                    if s.keys() & here == 0 && s.keys() != 0 {
+                        s.put(s.node, EXACT_ONLY, None);
+                    }
+                    if takes {
+                        s.node = to;
+                    }
+                }
+                if let (true, Some(x)) = (takes, at(s.serves)) {
+                    s.serves = x.1;
+                }
+                changed |= *s != was;
+            });
+            if !takes {
+                return changed;
+            }
+            for n in d.stops.iter_mut().chain(d.only.iter_mut().map(|o| &mut o.0)) {
+                if let Some(x) = at(*n) {
+                    *n = x.1;
+                    changed = true;
+                }
+            }
+        }
         if self.moves_track() {
             let next = self.path(&d.path);
             if next != d.path {
@@ -405,6 +480,8 @@ impl TrackRemap {
             Self::Join { parts, .. } => {
                 net.line_runs(l).iter().flatten().any(|s| (s.side < 2 || s.lit != 0) && parts.iter().any(|p| p.stations.contains(&s.node)))
             }
+            // (a stop on another platform of the station has no piece here)
+            Self::Carve { stops, .. } => net.line_runs(l).iter().flatten().any(|s| stops.iter().any(|x| x.0 == s.node || x.0 == s.serves)),
             _ => false,
         }
     }

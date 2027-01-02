@@ -75,7 +75,7 @@ export function cornersArr(p: CornerInput[]): Float64Array {
 }
 
 /** `why`: the edit's reasons where they are not the track model's own (`issues`) */
-export type Applied = { r: number; noop?: boolean; line?: number; node?: number; stations?: number[]; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string; /** T-7163 */ clickTier?: [number, number] };
+export type Applied = { r: number; noop?: boolean; line?: number; node?: number; stations?: number[]; skipped?: number; takenOut?: number[]; charge?: number; trainCharge?: number; why?: string[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string; /** T-7163 */ clickTier?: [number, number] };
 
 function withClickTier(a: TrackApi, out: Applied): Applied {
   if (out.r !== 0) return out;
@@ -91,7 +91,7 @@ const dropWhy = () => ["DropStop"];
  * the notice (`sayPicked` in game/blueprintPick.ts). */
 function pickChanged(a: TrackApi, r: number): Applied {
   const skipped = a.last_skipped();
-  return { r, skipped, why: r === 0 && skipped ? issues() : undefined };
+  return { r, skipped, takenOut: Array.from(a.last_taken_out()), why: r === 0 && skipped ? issues() : undefined };
 }
 
 /** T-4713: a header record kept by line id, written under the ids the load will give, of the lines there are
@@ -273,7 +273,7 @@ function applyInner(op: EditOp): Applied {
       return pickChanged(a, a.set_edges_kind(new Uint32Array(op.edges), op.kind, new Uint32Array(op.tracks ?? [])));
     case "rebuild": {
       const r = a.rebuild_pieces(...rebuildArgs(op));
-      return { r, skipped: a.last_skipped() };
+      return { r, skipped: a.last_skipped(), takenOut: Array.from(a.last_taken_out()) };
     }
     case "removeEdge":
       return { r: a.delete_edge(op.edge) };

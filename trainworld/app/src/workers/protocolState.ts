@@ -857,6 +857,8 @@ export type FromClock =
       stations?: number[];
       paid?: PaidFor;
       skipped?: number;
+      /** T-8607: a change of type's `TrackApi.last_taken_out` */
+      takenOut?: number[];
       ms?: Record<string, number>;
       early?: boolean;
       /** T-1447: a pasteClip's `TrackApi.last_paste` */

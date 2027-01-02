@@ -469,10 +469,13 @@ impl Network {
     }
 
     pub(crate) fn spare_edge_ids(&self) -> impl Iterator<Item = u32> {
-        let mut free = self.edge_free.clone();
-        let mut next = self.edge_count() as u32..;
-        std::iter::from_fn(move || lowest_free(&mut free).or_else(|| next.next()))
+        spare_ids(&self.edge_free, self.edge_count())
     }
+
+    pub(crate) fn spare_node_ids(&self) -> impl Iterator<Item = u32> {
+        spare_ids(&self.node_free, self.node_count())
+    }
+
     /// T-7578: a new line's id, never one a line had before in this network, since the app holds riders, money and
     /// settings by it. Only an undo or redo gives a line its own id back (`claim_line`); a save numbers lines densely.
     pub fn alloc_line(&mut self) -> u32 {
@@ -817,8 +820,11 @@ impl Network {
     pub(super) fn station_price_built(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
         self.station_base_built(n, wet) + self.spread_split(n as u32).1
     }
-    /// `station_price_built` without the spread.
+    /// `station_price_built` without the spread. Nothing for a stop node whose platforms are all still in the blueprint.
     pub(crate) fn station_base_built(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
+        if self.has_blueprint_platforms(n as u32) && self.platform_tracks_now(n as u32) == 0 {
+            return 0.0;
+        }
         let ends = self.node_ports[n].ends();
         let planned = |e: u32| self.edge_planned(e);
         if !(self.beside_planned(n) || self.has_blueprint_platforms(n as u32)) || self.station_berth(n as u32).is_some() || self.station_road(n as u32).is_some() || self.station_one(n as u32) != 0 {
@@ -1070,6 +1076,12 @@ impl Network {
         let p = &self.node_ports[n as usize];
         p.find(e, which).map(|i| p.side[i])
     }
+}
+
+fn spare_ids(free: &[u32], count: usize) -> impl Iterator<Item = u32> {
+    let mut free = free.to_vec();
+    let mut next = count as u32..;
+    std::iter::from_fn(move || lowest_free(&mut free).or_else(|| next.next()))
 }
 
 fn lowest_free(free: &mut Vec<u32>) -> Option<u32> {

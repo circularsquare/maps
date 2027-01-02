@@ -3,7 +3,7 @@
 // Switching blueprint off or on, its elevation (T-815) and removing the lot (T-829). Main thread only, not saved; the off switch itself lives on the
 // pieces in the track model (`off`, saved with the game) and Construct all and its quote skip what is off.
 
-import { kindsOn, perTrack, REBUILD_TO, rebuildCode, rebuildKindOf, rebuildType, type RebuildKind, specOf, TRACK_SPECS } from "./trackKinds";
+import { joins, kindsOn, perTrack, REBUILD_TO, rebuildCode, rebuildKindOf, rebuildSpec, rebuildType, type RebuildKind, specOf, TRACK_SPECS } from "./trackKinds";
 import { computed, effect, signal } from "@preact/signals";
 import { bigDistance, distance, levelLabel } from "./format";
 import { metresBetween } from "./frame";
@@ -85,7 +85,7 @@ export function validPick(p: BpPicked, keep: (id: number, slot?: number) => bool
 }
 
 function matches(e: TrackEdge | undefined, built: boolean, slot?: number) {
-  return e?.built === built && (slot === undefined || (e.tracks >= 2 && slot < e.tracks));
+  return e?.built === built && (slot === undefined || slot < e.tracks);
 }
 
 /** One kind only (Anita, T-829): any blueprint in it keeps only the blueprint, else constructed; in the Select
@@ -158,10 +158,25 @@ export function trackMasks(tracks: readonly OneTrack[] | undefined, edges: reado
   return edges.map((id) => by.get(id) ?? 0xffffffff);
 }
 
-/** Whether the pick takes type `kind`: with only some tracks of a piece picked, just a change between ordinary and
- * high-speed track (the sim changes the whole piece for any other). */
+/** Whether the pick takes type `kind`: with only some tracks of a piece picked, one the piece can hold beside what it has
+ * (ordinary and high-speed track), or one that joins none of it, which the sim makes a piece of its own. */
 export const typeFits = (kind: RebuildKind, s: { partly: boolean; kinds: ReadonlySet<RebuildKind> }) =>
-  !s.partly || (perTrack(kind) && [...s.kinds].every(perTrack));
+  !s.partly || [...s.kinds].every((k) => (perTrack(k) && perTrack(kind)) || !joins(rebuildSpec(rebuildCode(k)), rebuildSpec(rebuildCode(kind))));
+
+/** The pick `p` after an edit that took picked tracks out of their pieces: `pairs`, each piece and the one its picked
+ * tracks are on now, which is theirs alone. Nothing where the player has picked something else meanwhile. */
+export function followTakenOut(p: Pick<BpPicked, "edges" | "tracks">, pairs: readonly number[] = []) {
+  const cur = bpPicked.peek();
+  if (!pairs.length || cur.edges.some((e) => !p.edges.includes(e))) return;
+  const now = new Map<number, number>();
+  for (let k = 0; k < pairs.length; k += 2) now.set(pairs[k], pairs[k + 1]);
+  const tracks = p.tracks?.map((o) => {
+    const edge = now.get(o.edge);
+    return edge === undefined ? o : { edge, slot: p.tracks!.filter((x) => x.edge === o.edge && x.slot < o.slot).length };
+  });
+  bpPicked.value = validPick({ edges: p.edges.map((e) => now.get(e) ?? e), stations: cur.stations, built: cur.built, tracks });
+  if (tool.peek() === "select") selectPicked();
+}
 
 /** How many tracks a narrowed pick holds: a track running over several pieces counts once, and the two doubles of a
  * bundle (`pairedIn`) count apart. Separate places count as the one with the most. */
@@ -677,7 +692,10 @@ export async function kindPicked(kind: RebuildKind) {
   const tracks = trackMasks(p.tracks, p.edges);
   const op: EditOp = { op: "edgesKind", edges: p.edges, kind: rebuildCode(kind), ...(tracks ? { tracks } : {}) };
   const a = await edit(op, true);
-  if (a.ok) setTrackType(rebuildType(kind)); // T-2474, as for the level
+  if (a.ok) {
+    setTrackType(rebuildType(kind)); // T-2474, as for the level
+    followTakenOut(p, a.takenOut);
+  }
   sayPicked(a, op, t(REBUILD_TO[kind]));
 }
 

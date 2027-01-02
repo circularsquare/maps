@@ -9,7 +9,7 @@ import { queryClock, retryPrice, SKIPPED_QUERY } from "../workers/clockClient";
 import { quoteTick, refreshPrices } from "./quotes";
 import { hasRebuildQuote } from "../workers/protocolEdits";
 import { distance, levelLabel, money } from "./format";
-import { bpPicked, partlyPicked, pickedState, trackMasks, typeFits } from "./blueprintPick";
+import { bpPicked, followTakenOut, partlyPicked, pickedState, trackMasks, typeFits } from "./blueprintPick";
 import type { OneTrack } from "../map/trackPick";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import type { Level } from "./types";
@@ -56,7 +56,7 @@ const version = computed(() => world.value?.version);
 
 /** What to rebuild (built pieces and stations) and what to: the selection bar's pick and choices. A null choice
  * keeps what the pieces have. */
-export interface RebuildTarget { edges: number[]; stations: number[]; tracks?: readonly OneTrack[] }
+export interface RebuildTarget { edges: number[]; stations: number[]; tracks?: OneTrack[] }
 export interface RebuildChoice { level: Level | null; kind: RebuildKind | null }
 
 const opOf = (p: RebuildTarget, c: RebuildChoice) => {
@@ -64,13 +64,14 @@ const opOf = (p: RebuildTarget, c: RebuildChoice) => {
   return { edges: p.edges, stations: p.stations, level: c.level, kind: c.kind ? rebuildCode(c.kind) : 0, ...(tracks ? { tracks } : {}) };
 };
 
-/** The sim's looks are a piece's: on one with only some tracks picked, the chosen type is theirs alone. */
+/** The sim's looks are a piece's: on one with only some tracks picked, the chosen type is theirs alone, and the piece
+ * keeps its track count until they are taken out. */
 function onPicked(looks: Map<number, EdgeLook>, { edges, kind, tracks }: ReturnType<typeof opOf>) {
   const w = world.peek();
   tracks?.forEach((mask, k) => {
     const e = w && edgeOf(w, edges[k]), look = looks.get(edges[k]);
     const slots = e ? partMask(mask, e.tracks) : undefined;
-    if (slots !== undefined && look && kind) looks.set(edges[k], { ...look, kind: rebuildSpec(kind).id, slots });
+    if (e && slots !== undefined && look && kind) looks.set(edges[k], { ...look, tracks: e.tracks, kind: rebuildSpec(kind).id, slots });
   });
   return looks;
 }
@@ -253,6 +254,7 @@ export function rebuildPieces(p: RebuildTarget, c: RebuildChoice, q: RebuildQuot
       if (!a.issues.length) say(t("rebuild.none"), true);
       return;
     }
+    followTakenOut(p, a.takenOut);
     done?.();
     const skipped = a.skipped ?? 0;
     if (level !== null && skipped < n) noteHeight(row, n);

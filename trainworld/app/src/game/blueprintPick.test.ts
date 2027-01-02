@@ -31,9 +31,10 @@ same(runOf(5), [5], "a branch still ends a run");
 same(runOf(12), [11, 12, 13], "the other row");
 same(runOf(21), [21], "a crossover is picked alone");
 
-// T-8494: some of a piece's tracks change between train and high speed only
-const some = (kind: "regular" | "hsr" | "tram") => ({ partly: true, kinds: new Set([kind]) });
+// T-8494, T-8607: some of a piece's tracks change to what the piece can hold beside the rest, or to what joins none of it
+const some = (kind: "regular" | "hsr" | "tram" | "monorail") => ({ partly: true, kinds: new Set([kind]) });
 if (!typeFits("hsr", some("regular"))) throw new Error("some ordinary tracks to high speed");
 if (typeFits("tram", some("regular"))) throw new Error("some tracks to tram");
 if (typeFits("hsr", some("tram"))) throw new Error("some tram tracks to high speed");
+if (!typeFits("monorail", some("regular")) || !typeFits("maglev", some("tram")) || !typeFits("regular", some("monorail"))) throw new Error("some tracks to a type that joins none of the rest");
 console.log("blueprintPick: ok");

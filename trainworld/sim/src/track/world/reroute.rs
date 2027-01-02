@@ -55,6 +55,11 @@ impl TrackWorld {
         self.apply_and_derive_inner(op, LineChecks::watching(check_back_watch), note, true)
     }
 
+    /// `apply_and_derive_with`, hosts kept whole.
+    pub(super) fn apply_and_derive_whole(&mut self, op: Op, check_back_watch: bool, note: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+        self.apply_and_derive_inner(op, LineChecks::watching(check_back_watch), note, false)
+    }
+
     fn apply_and_derive_inner(&mut self, op: Op, checks: LineChecks, note: bool, split_hosts: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let res = if split_hosts { self.apply_host_edit(op) } else { self.apply_raw(op) };
         let inv = match res {
@@ -69,6 +74,24 @@ impl TrackWorld {
         let mut der = self.net.derive_with(&t, checks);
         if note { self.note_lines(&t, &mut der, checks == LineChecks::Watch); }
         Ok((inv, t, der))
+    }
+
+    /// `rest` on the network with `carve` applied. The carve only renames track that stays where it is, so what `rest`
+    /// reads as before the edit (pushes, paths, faults) is the carved network: nothing there is solved or routed again.
+    pub(super) fn apply_carved(&mut self, carve: Vec<Op>, rest: Op, how: Apply) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<LineImpact>), Vec<Issue>> {
+        let note = !how.trial();
+        let watch = note || how.mends();
+        let (inv, mut t, mut der) = self.apply_and_derive_whole(Op::Batch(carve), watch, note)?;
+        match self.apply_checked(rest, how) {
+            Ok((rest_inv, t2, der2, rows)) => {
+                merge_derived(&mut t, &mut der, t2, der2);
+                Ok((Op::Batch(vec![rest_inv, inv]), t, der, rows))
+            }
+            Err(issues) => {
+                let _ = self.apply_and_derive_whole(inv, watch, note);
+                Err(issues)
+            }
+        }
     }
 
     /// A new edit with all its follow-ups, re-deriving only the affected rail lines in one pass (T-5417); lines broken
@@ -817,7 +840,8 @@ const SAME_FAULT_M: f64 = 1.0;
 
 impl TrackWorld {
     /// `issues` of the edit now in place, `t` what it touched. Half a cut piece brings along the faults of the piece it was
-    /// cut from, and a joined piece the crossings of those joined; track that is new (a crossover's own) brings none.
+    /// cut from, and a joined piece the crossings of those joined; track that is new (a crossover's own) brings none. What
+    /// `Op::Carve` made goes by the names there were before.
     pub(super) fn faults(&self, issues: Vec<Issue>, t: &super::net::Touch) -> Vec<Fault> {
         let made_of = |e: u32, joins: &[super::TrackRemap]| {
             let mut was = vec![e];
@@ -831,7 +855,7 @@ impl TrackWorld {
                     super::TrackRemap::Join { onto, parts } if *onto == p => Some(parts),
                     _ => None,
                 }).flatten().map(|part| part.piece);
-                for q in cut.chain(joined) {
+                for q in cut.chain(joined).chain([t.carved.piece(p)]) {
                     if !was.contains(&q) {
                         was.push(q);
                     }
@@ -840,12 +864,14 @@ impl TrackWorld {
             }
             was
         };
-        issues.into_iter().map(|issue| {
+        issues.into_iter().map(|mut issue| {
             let joins = if is_too_close(&issue) { &t.joins[..] } else { &[] };
             let named = issue.named();
             let on = named.pieces().iter().map(|&e| Faulty { was: made_of(e, joins), built: self.net.built_tracks(e) }).collect();
             let at = if let Issue::Geom { edge, issue } = issue { Some(self.net.fault_place(edge, issue)) } else { None };
-            Fault { issue, on, at, built: named.built(&self.net) }
+            let built = named.built(&self.net);
+            t.carved.rename(&mut issue);
+            Fault { issue, on, at, built }
         }).collect()
     }
 

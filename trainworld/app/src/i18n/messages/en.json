@@ -1509,6 +1509,7 @@
   "issues.islandTooFar": "These tracks are too far apart for an island platform.",
   "issues.noRoomForCrossover": "No room for a crossover here.",
   "issues.crossoverOnPlatform": "A crossover can't sit on a platform.",
+  "issues.crossoverBetween": "A crossover here runs over the tracks between.",
   "issues.noRoomToSpread": "No room to spread out tracks here.",
   "issues.noRoomToSpreadSplit": "{tram, select, true {The track branches too close to the stop.} other {The track branches too close to the platform.}}",
   "issues.platformsThere": "These tracks have a platform here already.",
