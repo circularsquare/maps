@@ -48,7 +48,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8732 [P2] {L:releases} {after:T-8720} {waits:T-8720 on master, same file clockClient.ts} Crash counts say why the track model stopped
+- T-8732 [P2] {L:releases} {waits:T-8720 on master, same file clockClient.ts} Crash counts say why the track model stopped
   - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
   - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
 - T-8743 [P3] {L:releases} Each release keeps what its error lines need
@@ -241,12 +241,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8719 [P1] {L:community} {waits:T-5138: taking turns works end to end} Friends comes back together with shared maps
   - Context: Anita 01-01: hold friends back, turn it on once there is a useful feature with it (shared maps, T-5138, next update). Server has SHONEI_FRIENDS=0 since 13:19. Changelog item c120 is hidden; it goes in that update's list.
   - Goal: The update that has shared maps turns friends on, with its changelog line and the dots menu (T-8718).
-- T-8720 [P1] {L:community} {waits:built and reviewed, its last checks are running} Shared maps check in, open, upload and hand over
-  - Context: Landing 3 of part A5 of T-5138 (notes/T-5138-A5-plan.md, sections 1 to 6 and the calls below its file list). Landings 1 and 2 are on master. Anita 01-01: next update, and friends comes back with it.
-  - Goal: With two browsers and a local server, one friend builds while the other watches, hands over, and no edit is lost; players see nothing until the switch.
 - T-8721 [P3] {L:community} {waits:T-8719: one server change for both, when friends comes back} Take back a sent friend request
   - Context: From T-8718's builder: the server's DELETE (twFriendDrop, shonei-server trainworld_friends.go) refuses a person you asked, so a request sent by mistake stays 30 days. Goes with the next server deploy.
   - Goal: A Request sent row can be taken back.
+- T-8769 [P2] {L:community} Taking turns covers other games, leaving and signing out
+  - Context: Landing 4 of notes/T-5138-A5-plan.md, after T-8720 (landing 3). Start menu, leaving and closing, map gone, sharing stopped, sign-out, deleted account, second tab, rename and delete. Shared maps stay switched off. Plan: notes/T-8769-plan.md
+  - Goal: However a shared game is left or taken away, every edit is in the newest version or in an own copy
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -539,9 +539,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} {waits:2027-01-03, the week's count} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8766 [P3] {L:checks} Account saves are checked when the start changes (taking, 2027-01-01, agent shortcloud)
+- T-8766 [P3] {L:checks} Account saves are checked when the start changes
   - Context: T-8765: account games weren't claimed on master and only a chance t988-cloud run saw it. Weighed with the landing agent: the whole check once per release (in publish.md now), and a --short mode of the same file, under 3 minutes, its first five steps, when a landing touches main.ts, StartMenu.tsx, game/account, or workers' clockClient, slots, cloud.
   - Goal: A fault in claiming or uploading account games is seen at the landing that makes it
+- T-8768 [P3] {L:checks} {after:T-8766} Two account checks take turns
+  - Context: t988-cloud.mjs starts its server on port 8083, so a second run fails at once with 'a server already answers' (four times on 01-01). The whole run stops and restarts its server, so waiting for the port alone isn't enough. Also time the --short run apart from its wait for cores: under 3 minutes was the promise (T-8766).
+  - Goal: A second account check waits for the first and then passes
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working

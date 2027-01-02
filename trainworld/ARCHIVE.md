@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8720 [P1] {L:community} Shared maps check in, open, upload and hand over (2027-01-01): closed without code: Done: on master (2a2fcd023); t988-cloud 18 of 18 on the rebased tree.
 - T-8765 [P1] {L:accounts-server} A game opened from the menu reaches the account (2027-01-01): closed without code: Done: on master (2ddfa2052); what the page says early is kept and sent when the worker client is made; t988-cloud 18 of 18. The published 0.6 never had it.
 - T-8752 [P1] {L:map-look} Edits no longer leave straight lines across the map (2027-01-01): closed without code: Done: on master (2acf5a18c); game run on 0.6's code: 448 edits, 0 wrong segments. Players get it with 0.6.1 (T-8758)
 - T-8165 [P4] {L:track-rework} A loop's laps stop wherever their track has a platform (2027-01-01): closed without code: Done: on master (990c49b5d); edit work on both saves the same in all 93 steps, full Rust passed on the evening round.
