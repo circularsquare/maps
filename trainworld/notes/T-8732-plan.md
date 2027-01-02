@@ -1,5 +1,7 @@
 # T-8732: the crash counts say why the track model stopped
 
+**Call made mid-build, 01-02 00:49 (orchestrator, answering whystop's question 1):** A, good that you asked. T-8743 lands tonight at about 3:00. Build everything now with failureLine in modelLine, and keep that call in one place so it is one line to change. Report 'Code written' as usual. Once T-8743 is on master I resume you to rebase, put thrownLine there as the plan says, and run the checks again; the Opus review comes after that. Question: "T-8732-plan.md says Order: round179, then T-8743, then this, and calls T-8743s thrownLine in crashCount.ts. On master right now, T-8743 has not landed so thrownLine does not exist in crashCount.ts. Options: (A) Build T-8732 using failureLine directly in modelLine (no JS stack frames on OOM, avoids conflicting with relmaps); (B) Add thrownLine to crashCount.ts here per T-8743-plan.md so modelLine uses it as planned; (C) Stop with Fate: left until T-8743 lands. I would pick (A) to land T-8732 cleanly without duplicating T-8743s code in crashCount.ts, unless T-8743 is landing imminently (then C)."
+
 Planned 2027-01-01 from reading only, on `.tw-trees/round179` (clockClient.ts as it lands tonight) and `.tw-trees/relmaps` (T-8743 as built so far). No game run.
 Its check ([T-8732-check.md](T-8732-check.md)) passed with two fixes, both worked in.
 **[tried]** = today's strip rules plus the one added here, run over made-up errors in Node. **[R]** read.
