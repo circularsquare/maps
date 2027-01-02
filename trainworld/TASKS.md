@@ -490,7 +490,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8731 [P2] {L:track-rework} Copying track a planned branch starts from no longer crashes (taking, 2027-01-01, agent copycrash)
   - Context: Found 01-01 by random edits on the shipped 0.6 model: ops_for in track/wasm/copy.rs keeps the branch point's old id, then edit.rs:75 is out of bounds. Four copies in a minute stop the track model for good. Repeat: scratch/died06/cliprep.mjs with clip-pre.twt.
   - Goal: Copying such a piece works, without the planned branch, and a test covers it
-- T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
+- T-8738 [P3] {L:track-rework} {waits:T-8607 on master, which changes the same files} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
 - T-8759 [P3] {L:track-rework} {waits:T-8757's browser run on that save; then close it, harmless (notes/T-8759-plan.md)} A New York save opens with the red I8 banner
@@ -542,9 +542,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} {waits:2027-01-03, the week's count} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8766 [P3] {L:checks} Each release checks a signed-in start from the menu
-  - Context: T-8765 (01-01): since the faster start menu, account games weren't claimed on master, and only t988-cloud saw it, run by chance for another tree. Smoke never signs in. Weigh about 12 minutes of t988-cloud once per release, from the release tree, in publish.md's checks, and beside any landing that changes main.ts's start order.
-  - Goal: A release can't go out with account saves broken, without a check on every landing
+- T-8766 [P3] {L:checks} Account saves are checked when the start changes (taking, 2027-01-01, agent shortcloud)
+  - Context: T-8765: account games weren't claimed on master and only a chance t988-cloud run saw it. Weighed with the landing agent: the whole check once per release (in publish.md now), and a --short mode of the same file, under 3 minutes, its first five steps, when a landing touches main.ts, StartMenu.tsx, game/account, or workers' clockClient, slots, cloud.
+  - Goal: A fault in claiming or uploading account games is seen at the landing that makes it
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working

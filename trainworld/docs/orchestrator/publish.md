@@ -123,6 +123,8 @@ unfinished features players don't get.
    for it, run `venv\Scripts\python.exe trainworld/tools/release/riders_check.py <stamp>` on the freeze being built
    (about 30 minutes on 4 cores) and give her the report's full path.
 8. The smoke, from the release tree with `$env:TW_CORES='4'` (light mode only): as under "Smoke" above.
+   Beside it the account check, whole, from the release tree: `node trainworld/checks/t988-cloud.mjs <url of its Vite>` (6 to 12 minutes, 2 cores,
+   needs shonei-server; how: top of the file). Smoke never signs in (T-8765: games opened from the menu weren't saved to the account).
 9. **The bench, both judging saves** (`checks/player-saves.json`): `node trainworld/tools/perf_bench.mjs build <hash> --label <version>`, then `run
    artifacts/trainworld/perfbench/dist/<version> --label <version>`. Anything it flags on memory, bytes or solver work goes to her as a
    trade-off with the numbers, before the yes. Slower or faster comes only from "The full speed test". After the publish:
