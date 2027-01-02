@@ -2,6 +2,7 @@
 
 Written 2027-01-01 against master 9ece37a6b. Design and older counts: `T-4242-design.md`, `T-4242-measured.md` (this plan replaces
 the design's ten period slots). Anita decided on 01-01 that it is a setting; it is **off by default**. Paths are from `trainworld/`.
+Second version, 01-01: the gaps of `T-4242-check.md` are worked in and the open questions are decided.
 No goal in GOALS.md becomes less true: with it off nothing changes, and Performance 2 is judged with it off.
 
 ## Pick
@@ -28,7 +29,8 @@ No goal in GOALS.md becomes less true: with it off nothing changes, and Performa
 
 **The lies, said in the docs:** Saturday and Sunday share one calculation, crowded at the mean of their riders. Map questions (a station's
 catchment, selections, the trip explorer, corridors) keep the weekday's routes on weekend days. Uneven departures (`gaps`) are the weekday's.
-After a city edit the edited group's weekend is the old rule until the quiet refresh 2 minutes after the last edit.
+After a city edit, and after a game loads, weekends are the old rule until the quiet refresh 2 minutes later (a load shows the saved weekend figures
+until its own trips are calculated).
 
 ## Measured (headless Node, this build's WASM, array bytes; `artifacts/trainworld/scratch/t4242b`)
 One process holding every worker's share, so "workers" is the pool's total; in the browser three workers divide it, and the market and packs held
@@ -89,75 +91,112 @@ so the 100% row is what ticking the box does to them as they are.
 - Test, in `everyday/tests.rs` from its own pack helpers: a twin set on other trains matches a freshly opened one to the bit, and the original's
   loads don't move. `demand/mem.rs` counts the twin's own bytes: under the set-up bytes of its original in the same run.
 
-**2. The snapshot carries weekend trains (track Rust and clock worker).**
+**2. The snapshot carries weekend trains (track Rust and clock worker; nothing turns it on).**
 - `Service::demand_tph` takes the kind of day. New `Lattice::weekend`: the weekend pattern as a plain one, which `span::line_span` reads as it is.
-- New `TrackApi::line_rest(id)`: empty where the line runs its weekday trains on weekends, else five rates and then the span, cached by
-  `span_key` beside `spans`.
-- `buildSnapshot` puts it on `SnapshotLine.rest`; `serviceFromSnapshot` passes it on, with a mark that weekends are wanted, only with the setting on, so with it off the
-  network, its keys and the cache are today's to the byte. `packService` returns the weekend's rates and spans beside the network, and the
-  `solve` message carries them as `weekend`, never inside `DemandNetwork`: a period's key (`periodSigs`) then can't see them.
+- New `TrackApi::line_rest(id)`: empty where the line runs its weekday trains on weekends, else five rates and then the span in `line_span`'s own
+  layout, cached by `span_key` beside `spans`.
+- `buildSnapshot` always puts it on `SnapshotLine.rest`. **`serviceFromSnapshot(s, weekend = false)` takes the flag as a parameter**: false leaves `rest`
+  out, so the network and its keys are today's to the byte; true passes it on with a mark that weekends are wanted. No caller passes true
+  yet, and the setting doesn't exist yet, so this landing needs nothing from landing 1 or 3.
+- **Lines whose way back has other stops (`backRun`)**: their span is the way out's stops, then the way back's. `buildSnapshot` cuts the weekend span
+  with the same `slicePer` as the weekday's, the second part going on `backRun`. `packService` turns such a line into two one-way lines, so
+  its weekend spans go through the same `oneWaySpan`, and both halves get the line's weekend rates.
+- `packService` returns the weekend's rates and spans beside the network, in the order and lengths of its own `tph` and `span`; the `solve`
+  message gets an optional `weekend` for them, never inside `DemandNetwork`: a period's key (`periodSigs`) then can't see them.
 - Weekend trains do sit in the service's key. A weekend-only edit solves again with all five weekday periods kept, then the weekend.
-- Test, in `hours_tests.rs` with its `five_rows` helper: a period with trains only on weekends has a rate and a span there; a line at 100% gives nothing.
+- Tests: in `hours_tests.rs` with its `five_rows` helper, a period with trains only on weekends has a rate and a span there, and a line at 100% gives
+  nothing. In `demandKept.test.ts`, which already builds services from snapshots: with the flag off the packed network is the same with and without
+  `rest`; with it on, an ordinary line and a `backRun` line have weekend arrays as long as the weekday's.
 
 **3. The weekend stage and the page's days (the setting exists, no control yet).**
-- New `demandWorkerRest.ts`: `solveRest(r)`, called by `run` after `finishJob`. For each cluster: twins, `setUpPops` on the
-  weekend network (the job's with the two arrays replaced, cut by the same `splitClusters`), then per period free flow, the crowding rounds and
-  the hold, as `step` does, with each population's loads times its rail riders' mean weekend factor before they are added. Then `figures`, as a whole solve's.
-  Ends at once when `state.pending` is set. It never writes `state`, `trail`, `held` or `cities`.
-- New message kind `rest`: `result`'s payload for one period. Parts of split workers are added by the same `addParts`.
-- `SolveGot.rest` holds five results. When all are in, `publishRest` makes the days again from the settled weekday and `rest`.
+- `ui.ts`: `DisplaySettings.weekendTrips`, false, and `weekendTrips()` beside `coarseDemand()`: the setting, and never on a `mobileDevice()` (which covers
+  `tabLimited()`). The three callers of `serviceFromSnapshot` in the app pass it.
+- New `demandWorkerRest.ts`: `solveRest(r)`. For each cluster: twins, `setUpPops` on the weekend network (the job's with the two arrays replaced, cut by
+  the same `splitClusters`), then per period free flow, the crowding rounds and the hold, as `step` does, with each population's loads times its rail
+  riders' mean weekend factor before they are added. Then `figures`, as a whole solve's. Ends at once when `state.pending` is set, the twins freed in a
+  `finally`. It never writes `state`, `trail`, `held`, `cities` or `roundsHeld`, so map questions are answered meanwhile, and it counts no work units.
+- **It doesn't run** without `job.weekend`, in the aux worker, for one zone's rough solve (`job.only`), or where a city edit ended at its
+  local result (`r.endHere`).
+- It also ends when a zone waits to open again at another level (`reopenLater`, which waits while the worker is busy), or a zone's finer detail would wait out the
+  stage, minutes on a big save. The solve that follows the opening ends the stage in the other workers.
+- **`done` is sent after the weekend, not before**: `run` calls `solveRest(r)` and then `finishJob(r)`, also when an edit stopped the stage. Chosen over a second
+  `restDone` message because it needs no new state. Everything that reads `done` then means "this worker is idle": its memory includes the weekend's
+  peak, so `overNeed` doesn't take that for waste and restart it; `solving()` and `quietIn()` hold `memCheck` back; and `solveDone`'s re-deal comes after
+  `publishRest`. Edits don't wait for it: `flush` and `dispatch` never look at `done`.
+  One thing would come late: views whose answer went out of date ask again at `done` (`staleDone`). So `publish` also calls `staleDone()` at the
+  weekday's final when the solve has a weekend.
+- New message kind `rest`: `result`'s payload for one period. Parts of split workers are added by the same `addParts`. One with a hole in its figures drops the
+  weekend (the old rule stays) and never refuses the solve, whose weekday is already shown.
+- `SolveGot.rest` holds five results. When all are in, `publishRest` makes the days again from the settled weekday and `rest`, and settles both.
+- **`settled` keeps `rest`, and `refreshDays` passes it on**, so a holiday coming near doesn't put the weekend back to the old rule.
 - `demandSums.ts`: new `dayResults(input, day)` is the one place that picks the weekend's or the weekday's result. Saturday and Sunday: `dayResult`
   of `rest`. The average: new `blendDays`, (5 weekday + Saturday + Sunday) / 7. Holidays away and rush days stay the weekday's.
-- `cacheSolved` waits for `rest` while the setting is on, so a reload shows weekend figures at once.
-- `demandClientMemory.ts`: new `weekendFits()`: the stage is asked for only while the workers' memory plus a quarter stays under the limit the
-  Cores row turns red at. Measured growth is 10-22% of the workers' peak.
+- **Kept over a reload by `writeCache`** (not `cacheSolved`, which only ends a load's card). The weekday's final is written as now, so leaving the page
+  during the stage loses nothing, and `publishRest` writes again. `writeFinal` skips a network it has already kept, so it gets `cachedRest`, read as
+  `cachedModes` is: skip only if `cachedRest` or these days have no weekend. The load's own weekday final then can't overwrite kept weekend figures.
+- **Room: `weekendRoom()` in `demandClientMemory.ts`**, asked by `dispatch` each time; the message gets `weekend` only on true.
+  - null until this page has solved the whole network once (`solvedHeld()`): before that the workers haven't grown yet, and any answer would be a guess. So a
+    load never asks for the weekend itself; `refreshOwed()` also counts "wanted, not asked for, and there is room", and the quiet refresh does it.
+  - false once `ranOut`, so a worker that ran out of memory in the stage is solved again without it, once, never in a loop.
+  - else `memHeld()` (the workers **and the rest of the page**) plus a quarter of the solving workers' WASM against 0.85 of `memBudget()`, the line the
+    Cores row turns red at, as one shared constant. Measured growth is 10-22%. The quarter is left out once a solve of this page has had its weekend,
+    since the memory then already holds it; otherwise a game near the line would switch back and forth.
+  - Worked out, not measured: on a computer with 8 GB or more the limit is 6.8 GB. The typical and the big save fit, a 7,000-station one may not.
 - Tests: `purposeRows.test.ts`: no `rest` gives today's views to the bit, and `rest` equal to the weekday gives today's Saturday and Sunday to the
-  bit. `demandKept.test.ts`: an edit during the stage frees the twins and is solved as now, and the whole file passes once with the setting on.
+  bit. `demandKept.test.ts`: an edit during the stage frees the twins and is solved as now; memory isn't checked before `done`; `refreshDays` keeps the
+  weekend; the second write isn't skipped and a later weekday final doesn't replace it; after `ranOut` no weekend is asked for. The whole file
+  passes once with the setting on.
 - Stop rule: with the setting off, `figure-net` and `edit-work.mjs --saves typical` equal master in the same run. If not, stop.
 
 **4. The control, docs and wiki.**
-- `SettingsTab.tsx`: new `WeekendCheck` under `CoarseDemandCheck` in Settings > Performance, a copy of that control. Not in the start menu.
+- `SettingsTab.tsx`: new `WeekendCheck` under `CoarseDemandCheck` in Settings > Performance, a copy of that control. Not in the start menu, and **not there on a
+  phone or tablet** (`mobileDevice()`).
+- Under it a muted line when `weekendRoom()` is false, ticked or not. Nothing while it is null. Read again every 2 seconds, as the Cores row is.
 - `demandClient.ts`: a change submits the last network again, as the border table's effect does. Turning it off needs no solve of weekday periods.
 - Docs: M48, demand-runtime.md "Kinds of day", SPEC.md's weekend line, ui-panels.md Settings; wiki `weekends-and-holidays.md` "Trains" and `scheduling.md`.
 
 ## The setting
 - **On this computer, not in the save** (`display`, like "Calculate intercity trips" and "Calculate trips in less detail", which also move
-  money): what it costs is this device's memory and time, and a save opened on a phone shouldn't bring it along. Off by default everywhere.
+  money): what it costs is this device's memory and time. Off by default. Phones and tablets don't have it in this first version.
 - Strings (new, for Anita to read once built):
   - `settingsTab.weekendTrips`: "Calculate weekend trips separately"
   - `settingsTab.weekendTripsTip`: "Weekend riders change with each line's weekend trains. Uses more memory"
+  - `settingsTab.weekendTripsNoRoom`: "Not enough memory to calculate weekend trips in this game"
 - Changelog, one item: "weekend riders can follow each line's weekend trains (off by default, in Settings > Performance)"
 
 ## What the player will see
 Off: nothing changes, and no old save moves. On: after trips are calculated, the weekday shows first and weekend riders, fares and crowding
 follow once the weekend is calculated. A line with fewer weekend trains loses weekend riders, one with more gains some, and one that only runs on
-weekends gets riders. Building isn't slowed: an edit stops the weekend calculation. Ticking the box also moves a
-crowded game at once, with no timetable changed: weekend riders who stayed away from trains that are full only on weekdays come back. 20 of 40 held
+weekends gets riders. After a game loads, weekends catch up about 2 minutes later. Building isn't slowed: an edit stops the weekend calculation. Ticking the box also moves a
+crowded game at once, with no timetable changed: weekend riders who stayed away from trains that are full only on weekdays come back (settled 01-01:
+that is fine). 20 of 40 held
 saves (6 games) have a line with different weekend trains.
 
 ## Edit time
 Nothing is added to an edit with the setting off. On: `line_rest` returns at once for lines without their own weekend and is cached for the rest;
-the stage runs only after a whole solve and stops between two populations, where solves already stop.
+the stage runs only after a whole solve and stops between two populations, where solves already stop. A new edit is sent without waiting for `done`.
 
 ## Derived state
-`SolveGot.rest` and the twins. Both belong to one solve: replaced with it, freed with it, never patched.
+`SolveGot.rest`, its copy in `settled`, and the twins. All belong to one solve: replaced with it, freed with it, never patched. `cachedRest` says what the
+kept file holds and is set where `cachedHash` is.
 
 ## Readers (grep of app/src, sim/src, checks, tools)
 - `demand_tph`: wasm/schedule.rs:384 (owner of the export), hours_tests.rs:93, :111. Export read by clockDemand.ts:558, frontier.rs:284, edit_fuzz.rs:543, daily.rs:563.
 - `line_span` export: clockDemand.ts:494; tests only otherwise. `span::line_span`: wasm/service.rs:63.
 - `dayResult`: demandSums.ts:815 only. `dayViews`: demandSums.worker.ts:15, demandClientPublish.ts:251, marketWindow.test.ts:52, purposeRows.test.ts:28.
-- `daysOf`: demandClientPublish.ts:293 (`refreshDays`) and :371 (the final) pass `rest`; :485, :524, :676, :722, :788, :796 are estimates and local results and don't.
-- `settled`: demandClientPublish.ts:100, :104, :144, :287, demandClient.ts:311. `cacheSolved`: demandClientPublish.ts:414, :452.
-- `serviceFromSnapshot`: demandClient.ts:624, demandClientCache.ts:427, :449, checks/figure-net.mjs:74.
+- `daysOf`: demandClientPublish.ts:293 (`refreshDays`), :371 (the final, no `rest` yet) and the new `publishRest`; `rest` is optional, and the estimates and local results
+  at :334, :485, :524, :676, :722, :788, :796 and demandAside.ts:339, :343, :376 don't pass it.
+- `settled`: demandClientPublish.ts:100, :104, :144, :287, demandClient.ts:311. `writeCache`: demandClientPublish.ts:410, :573 (local results only), demandKept.test.ts.
+- `done`: demandClientSolve.ts:562. What it drives: `doneBy` (demandClientMemory.ts:430, demandClientPublish.ts:159), `solveDone`, `staleDone`, `respawn`, `memSoon`.
+- `memHeld`: demandClientMemory.ts:412, :498. `ranOut`: demandAside.ts:130, :134, demandClientMemory.ts:192, :341. `refreshOwed`: demandClientPublish.ts, `solveDone`, `refreshSoon`, `refreshNow`.
+- `serviceFromSnapshot`: demandClient.ts:624, demandClientCache.ts:427, :449 (these three pass the setting from landing 3); checks/figure-net.mjs:74,
+  cityBubbles.test.ts:683, demandKept.test.ts:1138 keep the default.
+- `packService`: demandClientSolve.ts (`dispatch` takes `weekend`, `roughSoon` and `endWork` don't), demandAside.ts, demandClientCache.ts, checks/figure-net.mjs.
 - `demandByDay` weekend readers take whatever view is there: clockFeeds.ts:33 (the clock's riders), money.ts:147, :160, editNote.ts:192, points.ts:117 (weekday only).
 - `settledDemand` (stars, goals, achievements) reads the average day, so with the setting on weekend trains count there, as less detail does.
 
 ## Deletes
 Nothing old stays beside the new: the weekday rule is the fallback and is still what every holiday uses. The design note's ten slots are dropped.
-
-## Not asked for
-- A muted line under the checkbox when `weekendFits()` says no: "Not enough memory to calculate weekend trips in this game". Recommended, since the
-  box would otherwise be ticked and do nothing. Ask Anita: should the box say when a game is too big for it?
 
 ## Production files
 - trainworld/sim/src/demand/everyday.rs#EverydayApi#EverydayPack(new)#twin(new)#beside#mem_into
@@ -177,21 +216,45 @@ Nothing old stays beside the new: the weekday rule is the fallback and is still 
 - trainworld/app/src/workers/demandWorkerTools.ts#sumAll#jobTools
 - trainworld/app/src/workers/solveGot.ts#SolveGot
 - trainworld/app/src/workers/demandClientSolve.ts#dispatch#receive
-- trainworld/app/src/workers/demandClientPublish.ts#daysOf#settle#refreshDays#cacheSolved#publishRest(new)
-- trainworld/app/src/workers/demandClientMemory.ts#weekendFits(new)
+- trainworld/app/src/workers/demandClientPublish.ts#daysOf#settle#refreshDays#publish#publishRest(new)#refreshOwed#refreshNow
+- trainworld/app/src/workers/demandClientCache.ts#writeFinal#cachedRest(new)
+- trainworld/app/src/workers/demandClientMemory.ts#weekendRoom(new)
 - trainworld/app/src/workers/demandSums.ts#DayInput#dayViews#dayResults(new)#blendDays(new)
 - trainworld/app/src/workers/demandClient.ts#constructor
-- trainworld/app/src/game/ui.ts#DisplaySettings
-- trainworld/app/src/ui/SettingsTab.tsx#WeekendCheck(new)#SettingsTab
+- trainworld/app/src/game/ui.ts#DisplaySettings#weekendTrips(new)
+- trainworld/app/src/ui/SettingsTab.tsx#WeekendCheck(new)#SettingsTab#CoresRow
 
 ## Done command and checks
-Landings 1 and 2: `agent_cargo.py test --full`. 3 and 4: typecheck, the two test files, and one game run with `checks/play.mjs` on New York
-(`artifacts/trainworld/saves/T-007-real-nyc.save`): setting on, one busy line to 10% on weekends, its Saturday riders fall and its weekday riders
-don't. Landing 3 adds one `perf_bench` run on the typical save with the setting on against off, judged on worker memory. The fixture is that save and
-`five_rows`; if the game run doesn't show it in 2 tries, stop and report.
+- Landings 1 and 2: `agent_cargo.py test --full`; 2 also the typecheck and `demandKept.test.ts` (`npm run test:ts`). New Rust tests cite `docs/demand-runtime.md` "Kinds of day" in
+  their doc comment.
+- 3 and 4: typecheck, the two test files, and one game run with `checks/play.mjs` on New York (`artifacts/trainworld/saves/T-007-real-nyc.save`). In 3 the run sets the
+  setting itself, in 4 by the box: one busy line to 10% on weekends, its Saturday riders fall and its weekday riders don't. 4 adds a screenshot of Settings.
+- 3 adds one memory run on the typical save, setting on against off, judged on worker memory. A builder can't start `perf_bench.mjs` by itself, only as
+  `powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/bench_hold.ps1 -Cores 4 -Run "node trainworld/tools/perf_bench.mjs run ..."`.
+- The fixture is that save and `five_rows`; if the game run doesn't show it in 2 tries, stop and report.
 
-## Estimate and builder
-From landings of this kind (T-7916 376 min, T-3744 276, T-8034 265, T-8411 270, T-8341 225): landing 1 about 150 min, 2 about 100, 3 about 270, 4 about 70.
-Landing 3 is over 90 minutes and doesn't split cleanly: half of it shows nothing that can be checked. Opus for 1 and 3, Sonnet for 2 and 4.
+## The four landings, to file
+Minutes from landings of this kind (T-7916 376, T-3744 276, T-8034 265, T-8411 270, T-8341 225). The third is over the 150 a task should take: split,
+its first half would show nothing that can be checked.
+
+**1. City and outing populations can be solved on a second set of trains** (Opus, about 150 min; can start now)
+- Context: First of T-4242's four landings, Rust only, no figure moves. What an opened zone reads from its pack moves into one shared struct, so a
+  second set costs 37 MB on the typical save, not 95. Plan: notes/T-4242-plan.md, landing 1.
+- Goal: A second set of a zone's populations gives the same riders as a freshly opened one and leaves the first untouched.
+
+**2. Demand can be told each line's weekend trains** (Sonnet, about 110 min; can start now, beside 1)
+- Context: Second of T-4242's four landings. The network sent to demand carries weekend trains and hours, also for lines whose way back has other stops. A
+  parameter, off everywhere, decides whether they are read. Plan: notes/T-4242-plan.md, landing 2.
+- Goal: Weekend trains an hour and hours of service reach the demand workers' message, and with the parameter off nothing sent changes.
+
+**3. Weekend riders are calculated on weekend trains** (Opus, about 280 min; after 1 and 2)
+- Context: Third of T-4242's four landings. A weekend stage after the weekday's, the page's Saturday, Sunday and average from it, kept over a reload,
+  skipped where memory is short. The setting exists, off, with no control. Ends with a memory run under bench_hold. Plan: notes/T-4242-plan.md, landing 3.
+- Goal: With the setting on, a line cut to 10% on weekends loses weekend riders and keeps its weekday ones; off, every figure is today's.
+
+**4. Settings has "Calculate weekend trips separately"** (Sonnet, about 70 min; after 3)
+- Context: Last of T-4242's four landings. The box in Settings > Performance, not on phones, a line under it when the game is too big, the docs, the wiki and one
+  changelog item. Three new strings for Anita. Plan: notes/T-4242-plan.md, landing 4.
+- Goal: Players can have weekend riders follow weekend trains, and are told when their game is too big for it.
 
 VERDICT: simplest
