@@ -44,8 +44,8 @@ Changelog, draft:
 | 6 | T-8317 | The speed rule (T-8595 is part of it). `T-8317-plan.md` | 80 | Astra, Opus review | 1 | **yes** |
 | 7 | T-7723 buses | Hills in the bus speed. `T-8777-plan.md` | 45 | Astra | 6; its effect needs 4 | **yes** |
 | 8 | T-7723 cars | Hills in the demand model. `T-8778-plan.md` | 60 | Astra | 5; its effect needs 4 | **riders** |
-| 9a | T-8319 | Seats and the 100% load in each vehicle's own row. `T-8319-plan.md` | 75 | Astra | 1, 8, boardstop's landing round | double deckers only |
-| 9b | T-8319 | Coach. Same plan | 60 | Neon | 6, 9a, T-8769 | no |
+| 9a | needs a task | How many a vehicle seats, in its own row. `T-8779-plan.md` | 75 | Astra | 1, 8, boardstop's landing round | double deckers only |
+| 9b | T-8319 | Coach. `T-8319-plan.md` | 60 | Neon | 6, 9a, T-8769 | no |
 | 10 | T-8317 | The hover on average speed, the Modes window, languages. Same plan as 6 | 60 | Neon | 6, T-8607, T-8769 | no |
 | 11 | - | Measure once (section 3) and tune | 60, and the runs | Astra | 1, 4, 6 to 10 | - |
 | 12 | T-8320 F | Roads with separate sides. No plan yet; can wait for a later update | 60 to plan, 90 or more to build | settled in its plan | 2E, played | no |
@@ -62,9 +62,9 @@ The minutes are guesses from T-5565 (340 lines) and T-7840 (102 minutes).
 | Depot simulation | 3.1 | `track/building.rs`, `track/net/`, `wasm/buildings.rs` |
 
 - 1 and 5 share no file and are being built now. They were the only two that could start before T-8607 and T-8769.
-- Right after 1: **6, 8 and 3.1**. 8 and 3.1 share no file. 6 and 8 share `effective_table.rs`, one line each. 6 and 3.1 share only the test file `wasm/bus_tests.rs` and the docs. 2A can join once T-8607 and T-8769 are in: it changes other functions of `bus.rs` and `wasm/bus.rs` than 6.
+- Right after 1: **6, 8 and 3.1**. 8 shares no file with 6 or 3.1. 6 and 3.1 share only the test file `wasm/bus_tests.rs` and the docs. 2A can join once T-8607 and T-8769 are in: it changes other functions of `bus.rs` and `wasm/bus.rs` than 6.
 - The one function two rows both change is `bus_quote` (6 and 2C), so 6 goes first. `hill_x` in `shared/mod.rs` comes with 7 or 8, whichever lands first.
-- 9a waits for 8 because both change demand's rules and tests, and for the round with `boardstop`, which changes most of its demand files.
+- 9a waits for 8 because both change `shared/mod.rs` and demand's tests, and for the round with `boardstop`, which changes most of its demand files.
 - **An update cut in the middle has either none or all of 6, 7 and 8**, so that old lines change once. 7 without 8 makes a bus slower than a car on the same mountain road.
 
 **T-8595 doesn't land on its own.** Landing 6 deletes the code it mends. Its two test cases are in `T-8317-plan.md`; its changelog item (`tbus-1`) doesn't land.
@@ -77,7 +77,7 @@ The minutes are guesses from T-5565 (340 lines) and T-7840 (102 minutes).
 | The worst | 581N in the Belgrade game, 83 to 103 minutes (+24%). It was 100 before 0.6. 17 of the 19 are in that game, where no route has its motorways marked; redrawing a line marks them |
 | By save | San Francisco -1.0% (worst line +11%), Sao Paulo -0.5%, Belgrade -0.7%, Poland -2.0%, all lines together |
 | Needed buses | They follow the trip time where a line is set by headway: about even overall, up to a quarter more on the worst line. A line set by number of buses runs less often instead |
-| Cost | A bus-km costs the same. By reading: missing buses are bought by the next edit that costs money, $0.6M each, so that edit can look dear |
+| Cost | A bus-km costs the same. Opening a player's own game buys the buses its lines now need, $0.6M each, with a notice; sandbox and shared maps pay nothing |
 | BRT | Its "in town" part shrinks a little, 360 to 353 km on the 29 BRT lines scanned, and the upkeep with it |
 | Riders and profit | **Not known.** Earlier case: T-7866 made 143 of Belgrade's 231 lines faster, riders +0.9% |
 | Hills, buses | **Not known**, no save scanned says which ground its lines are on. If every km of those 632 lines were mountain: +4% in all and +83% on the worst; high hills +3%. Town lines hardly move, as they are at the 25 km/h floor already |

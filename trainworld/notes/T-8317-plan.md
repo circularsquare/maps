@@ -1,6 +1,6 @@
 # T-8317 plan: the road sets a bus's speed, and each stop costs it time
 
-Rewritten 2027-01-01 against master a9fe873df, by reading; nothing built. Landings 6 and 10 of `bus-update-plan.md`. T-8595 is part of landing 6 and doesn't land on its own. Needs T-8318's table of bus types.
+Rewritten 2027-01-01 against master a9fe873df, by reading; nothing built. Landings 6 and 10 of `bus-update-plan.md`. T-8595 is part of landing 6 and doesn't land on its own. Needs T-8318's table of bus types. Fixes from `T-8317-check.md` are in.
 Anita, 12-31: yes to rule A as the design page shows it (`scratch/busdesign/index.html`): streets 25 in town and 50 outside, city buses up to 70.
 
 **This landing moves existing lines**, on purpose. Figures at the end.
@@ -30,15 +30,15 @@ Anita, 12-31: yes to rule A as the design page shows it (`scratch/busdesign/inde
 - **Modes window:** bus 25 to 70, BRT 35 to 70, busway 60 to 70 (now 25 to 52, 35 to 52, 60). The figures change by themselves in landing 6. The hover "Bus speeds are for towns..." is then wrong and goes in landing 10.
 
 ## Landing 6: the rule (80 minutes, Astra, with an Opus review beside Neon's since it moves BRT's money)
-Everything above but the hover and the text in landing 10. **The wiki's Buses page is in this landing**: it reads four of the deleted constants by name, so it would stop building. New text for its "How fast":
+Everything above but the hover and the text in landing 10. **The wiki's Buses page is in this landing**: it reads four of the deleted constants by name, so it would stop building. The page's "In the code" line names `bus_speed_kmh` in place of `bus_kmh`. New text for its "How fast" (numbers in braces are code markers, as `wiki/RULES.md` wants):
 > **How fast.** The road sets how fast a bus moves. That's {25} km/h on streets in town and up to {50} outside it, or {35} to {70} on a highway. Each stop costs it {28} seconds. In a dense center, with a stop every {400} m, that comes to about {17} km/h. [[brt|BRT]] is faster.
 
 ## Landing 10: why a line is slow (60 minutes, Neon)
 - **The hover on Average speed in a bus line's panel**, for one trip one way. Lines with nothing are left out:
   "One way" / "Streets: 21 min" / "Highways: 8 min" / "Busways: 5 min" / "Stops: 14 min"
   The first line is `lineInspector.oneWay`, or `lineInspector.lap` on a ring. Times through `duration`, in that order, as an optional `tip` of `AverageSpeed`.
-- From one new read, `TrackApi::bus_minutes(line)`: seconds on streets, highways and busways summed over `Pace`'s steps, and the rest of run 0's time as stops. `BusInspector` asks it as `linePeriods` is asked, only while the panel is open, so no edit does more work. Ferries share the panel and get no hover.
-- Modes window: `modesSheet.speedTip` goes, from all 16 language files. No new text for it.
+- From one new read, `TrackApi::bus_minutes(line)`: seconds on streets, highways and busways, summed over `Pace` from run 0's first stop to its last, and the rest of run 0's time as stops. Where the drive comes to more than the run's time (very short hops), the three are scaled down to it, so the four always add up. `BusInspector` asks it as `linePeriods` is asked, only while the panel is open, so no edit does more work. Ferries share the panel and get no hover.
+- Modes window: `modesSheet.speedTip` goes, from all 16 files in `i18n/messages/` and the 15 in `i18n/sources/` (the i18n check fails on a source with no message). No new text for it.
 - The four new texts go to every language. Changelog, two items: "changed bus speeds: a bus goes as fast as its road, and each stop costs 28 seconds" and "a bus line's average speed has a hover with its time on streets, on highways and at stops".
 
 ## Readers (grep on master a9fe873df)
@@ -61,7 +61,7 @@ Everything above but the hover and the text in landing 10. **The wiki's Buses pa
 - Landing 10: `modesSheet.speedTip`.
 
 ## What the player will see
-Bus lines outside town get faster on streets, and slower on empty roads where they ran up to 94. Trip times, buses needed and fares follow at the first solve after the update. **Not asked for:** nothing. Old saves: nothing stored changes. Highway marks can't be added on load, since they come from the map tiles along the route; redrawing a line adds them.
+Bus lines outside town get faster on streets, and slower on empty roads where they ran up to 94. Trip times follow on load, riders and fares at the first solve. **A player's own game pays for the extra buses its lines now need when it is opened**, with T-8016's notice (`buy_missing`); sandbox and shared maps pay nothing. So no later edit looks dear. Most lines need none; the worst needs a quarter more, at $0.6M a bus. **Not asked for:** nothing. Old saves: nothing stored changes. Highway marks can't be added on load, since they come from the map tiles along the route; redrawing a line adds them.
 
 ## Edit time and derived state
 `Pace` samples the same steps; each hop does one pass where it did up to three. Derived state: none. Goals: none further away.
@@ -71,6 +71,7 @@ Bus lines outside town get faster on streets, and slower on empty roads where th
 - `trainworld/sim/src/app_tables.rs#bus_figures`, `trainworld/sim/src/demand/kernel/effective_table.rs#*`, `trainworld/app/src/game/trackSpecs.ts#*` (generated), `trainworld/app/src/game/modeFigures.ts#*`
 - `trainworld/app/src/workers/protocolEdits.ts#*`, `trainworld/app/src/workers/clockQueries.ts#*`, `trainworld/app/src/workers/clockClient.ts#PANEL_READS`, `trainworld/app/src/ui/inspector/schedule.tsx#AverageSpeed`, `trainworld/app/src/ui/inspector/BusInspector.tsx#*`
 - `trainworld/app/src/map/busDraw.ts#*`, `trainworld/app/src/map/townArea.ts#*` (comments), `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`, `trainworld/app/src/i18n/messages/ar.json`, `trainworld/app/src/i18n/messages/ca.json`, `trainworld/app/src/i18n/messages/de.json`, `trainworld/app/src/i18n/messages/es.json`, `trainworld/app/src/i18n/messages/fr.json`, `trainworld/app/src/i18n/messages/id.json`, `trainworld/app/src/i18n/messages/it.json`, `trainworld/app/src/i18n/messages/ja.json`, `trainworld/app/src/i18n/messages/ko.json`, `trainworld/app/src/i18n/messages/pl.json`, `trainworld/app/src/i18n/messages/pt.json`, `trainworld/app/src/i18n/messages/ru.json`, `trainworld/app/src/i18n/messages/tr.json`, `trainworld/app/src/i18n/messages/zh-Hans.json`, `trainworld/app/src/i18n/messages/zh-TW.json`
+- `trainworld/app/src/i18n/sources/ar.json`, `trainworld/app/src/i18n/sources/ca.json`, `trainworld/app/src/i18n/sources/de.json`, `trainworld/app/src/i18n/sources/es.json`, `trainworld/app/src/i18n/sources/fr.json`, `trainworld/app/src/i18n/sources/id.json`, `trainworld/app/src/i18n/sources/it.json`, `trainworld/app/src/i18n/sources/ja.json`, `trainworld/app/src/i18n/sources/ko.json`, `trainworld/app/src/i18n/sources/pl.json`, `trainworld/app/src/i18n/sources/pt.json`, `trainworld/app/src/i18n/sources/ru.json`, `trainworld/app/src/i18n/sources/tr.json`, `trainworld/app/src/i18n/sources/zh-Hans.json`, `trainworld/app/src/i18n/sources/zh-TW.json`
 - `trainworld/docs/track-and-service.md` (6.7 Run, Money, Busways), `trainworld/docs/ui-inspectors.md`, `trainworld/wiki/buses.md`, `trainworld/wiki/brt.md`, `trainworld/changelog/next.json` (through `tools/changelog.py`)
 - Tests: `trainworld/sim/src/track/bus/tests.rs`, `trainworld/sim/src/track/streets/tests.rs`, `trainworld/sim/src/track/wasm/bus_tests.rs`
 
@@ -79,10 +80,10 @@ No new track test function. Changed expected results, approved here, each with t
 - `bus/tests.rs`: `a_hop_is_the_cars_time_at_its_share_plus_the_stop`, `a_trunk_road_runs_at_highway_speed_even_on_a_short_hop`, `a_hop_takes_the_time_of_the_streets_it_crosses`, `a_trunk_road_is_capped_at_its_share_over_the_street_speed_and_brt_keeps_its_floor` (names follow the rule). Two cases of T-8595 go in here: 40 km of dense street runs at 25 however far the stops are, and a marked highway keeps its speed.
 - `streets/tests.rs`: the first three functions, and the last line of `the_car_speed_is_demands` (it pins two deleted constants; the rest stays).
 - `wasm/bus_tests.rs`: `a_bus_in_dense_streets_runs_slower_and_needs_more_buses` (548), `a_brt_line_runs_at_its_floor_is_paid_for_saved_and_undone` (799, 814), and the two busway tests (1225, 1293), where a Standard bus now tops out at 70.
-- `trackSpecs.ts` written again: the three bus rows. `effectiveTable.ts` must not change.
+- `trackSpecs.ts` written again: the four rows of `BUS_FIGURES` (T-8318 adds the double decker's) and `topKmh` in `BUS_TYPES`. `effectiveTable.ts` must not change.
 
 Commands, landing 6: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test bus` while working, `test --demand streets`, `test write_track_specs --ignored`, `test --full` once at the end, `wasm`, typecheck; `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then `big`, no worse than master in the same run; `node trainworld/checks/gates.mjs --change feature`.
-Landing 10: `wasm`, typecheck, `node trainworld/checks/i18n.mjs`, one game run with a picture of the hover on a line with streets, a highway and a busway. Its four figures add up to the one-way time.
+Landing 10: `wasm`, typecheck, `node trainworld/checks/i18n.mjs`, one game run on `artifacts/trainworld/perfbench/saves/sao-paulo-buses-day207.save` with a picture of the hover on the first line whose `bus_minutes` has highway time. The busway line is a case in `a_busway_costs_runs_buses_at_its_speed_and_saves`, where the four add up to the one-way time. If two runs don't show a highway line, stop and report.
 Landing 6's figure diff moves bus lines and riders near them, nothing else. Landing 10's is empty.
 
 ## Existing games (632 lines of 12 saves, door to door)

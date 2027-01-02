@@ -376,7 +376,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8318 [P3] {L:buses} Double decker buses (taking, 2027-01-01, agent doubledeck)
   - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Real figures, articulated too: research/bus-types.md; her reference is Mexico City. All bus types at one speed is fine (hers, 12-31). She sees prices and sizes first.
   - Goal: A bus line can run double deckers, better on busy lines with few stops
-- T-8319 [P3] {L:buses} {waits:T-8317 on master, the speed rule} Coaches for long bus lines
+- T-8319 [P3] {L:buses} {waits:T-8317, T-8779 and T-8769 on master} Coaches for long bus lines
   - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
   - Goal: A long line with few stops is faster with coaches than with city buses
 - T-8320 [P3] {L:buses} {waits:T-8318 on master, same files} Laying bus stops and routes feels natural
@@ -402,6 +402,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8778 [P2] {L:buses} {after:T-8776} Hills slow cars by the map's ground classes
   - Context: Landing 8 of notes/bus-update-plan.md, Anita's 1.5 and 2.5 from T-7723: in the demand model, so transit gets more riders there. Goes out in the same update as the speed rule and the buses. Plan: notes/T-8778-plan.md
   - Goal: A drive in hilly country takes about as long as it really does
+- T-8779 [P2] {L:buses} {after:T-8318 and T-8778} Each vehicle type has its own number of seats
+  - Context: Landing 9a of notes/bus-update-plan.md: seats per vehicle in the table, the 100% load follows from it, the cable car's exception by name goes; the coach (T-8319) and the double decker's real seats need it. Plan: notes/T-8779-plan.md
+  - Goal: A double decker has its 86 seats, and no other type's riders change
 - T-8333 [P2] {L:edit-speed} {waits:package F waits for T-8203 and T-8370 on master} Small changes no longer go through the whole network
   - Context: Package F: the sim's whole-list scans, after T-8203 and T-8370.
   - Goal: Pointer, map moves, clock states and edits on a big save do only the changed or visible part, each checked place fixed or named with a reason
@@ -560,6 +563,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} {waits:2027-01-03, the week's count} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
+- T-8780 [P4] {L:checks} Cleanup preview counts linked files once
+  - Context: World data, 01-01: disk.py --prune --dry-run lists an undo copy at its full size though most files are hard links shared with freezes; four copies listed at 24 GB would free 3.2.
+  - Goal: Each undo copy's line says what deleting it would really free
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
@@ -567,7 +573,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less (taking, 2027-01-01, agent hoverkeep)
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
-- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts
+- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts (taking, 2027-01-01, agent linetail)
   - Context: Seen 01-01 on ttcm's save in a dev run (T-8733): after bursts of stop edits the T-4214 check logs that the patched rows differ from the state's, line N's paths, with and without the straight-line repair. Not looked into. Start from the code; earlier case T-5155.
   - Goal: The check stays silent after a burst of edits, so a line never draws on an old path until the next full state
 
