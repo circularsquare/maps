@@ -127,8 +127,8 @@ export function planPatch(old: SlotLayout, runs: Int32Array, n: number): SlotPla
   const place = new Int32Array(iG.length).fill(-1);
   const firstItem = (j: number) => (j === 0 ? 0 : kept[j - 1] + 1), lastItem = (j: number) => (j === m ? iG.length : kept[j]);
   const spans: number[] = [];
-  // the last stretch laid out again: a later one reaching into it takes it whole
-  let prevA = -1, prevB = -1;
+  // the stretches laid out again (first and last gap), apart and in order: a later one reaching into one takes it whole
+  const again: [number, number][] = [];
   for (let j = 0; j <= m; j++) {
     if (want[j + 1] === want[j]) continue;
     if (want[j + 1] - want[j] <= hi(j) - lo(j)) {
@@ -148,7 +148,7 @@ export function planPatch(old: SlotLayout, runs: Int32Array, n: number): SlotPla
       const left = a > 0 ? iC[kept[a - 1]] : Infinity, right = b < m ? iC[kept[b]] : Infinity;
       if (left <= right) a--;
       else b++;
-      if (a <= prevB) a = Math.min(a, prevA);
+      if (again.length && a <= again[again.length - 1][1]) a = again.pop()![0];
     }
     // (a window reaching past the last kept item takes room an eighth of its segments, not all left in the buffers)
     const total = content(a, b), from = lo(a), span = b === m ? Math.min(hi(b) - from, Math.ceil(total * 9 / 8) + 64) : hi(b) - from;
@@ -163,8 +163,7 @@ export function planPatch(old: SlotLayout, runs: Int32Array, n: number): SlotPla
     // spans already taken in the window's gaps are its own now
     while (spans.length && spans[spans.length - 2] >= from) spans.length -= 2;
     spans.push(from, from + span);
-    prevA = a;
-    prevB = b;
+    again.push([a, b]);
     j = b;
   }
   // the new layout: every item where it was kept or placed, runs of consecutive slots one block
