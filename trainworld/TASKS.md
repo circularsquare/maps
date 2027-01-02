@@ -112,7 +112,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: The packed game passes its hidden trial (notes/T-8753.md), then the installer
   - Goal: One file a player downloads, installs and plays with
 - T-8772 [P3] {L:steam} Offline play window picks and downloads places
-  - Context: Landing 7 of notes/T-3853-plan.md; pictures and strings in notes/T-8735-design.md, Anita's yes 01-01 ('yes offline play'). Satellite is one tick. Downloads carry on closed and by themselves after a lost connection; one Update for all. Needs a plan, and the land between zones for whole countries.
+  - Context: Landings 2 to 7 of notes/T-8772-plan.md; at the next release compare the list's totals with scratch/standalone/place_sizes.txt, then delete place_sizes.py
   - Goal: A player picks cities or a country, sees the size, downloads and plays them offline
 - T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded
   - Context: Landings in notes/T-8773-plan.md: 1 Construct never asks about water (for everyone, can start now), 2a and 2b leave pieces out by zone, 3 no waiting for missing water, 4 shade and messages. Anita 01-01: build the rest, leave out what has a part in a zone that isn't downloaded. Plan: notes/T-8773-plan.md
@@ -126,7 +126,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8793 [P3] {L:steam} Street map packed per zone for the download
   - Context: notes/T-8772-plan.md. OpenFreeMap's tiles, only the layers the game reads, zoom 0 to 14, in the tile file of T-8740, 40 km around a zone where no other zone lies, a world file to about zoom 6. Singapore first, about 14 MB in 660 tiles: needs Anita's yes. Neon, one Opus review of the layers.
   - Goal: Singapore's streets, water and names are in one checked file, and the game draws and routes as online
-- T-8794 [P3] {L:steam} {waits:T-8772's first landing on master} Satellite pictures cut per zone for the download
+- T-8794 [P3] {L:steam} Satellite pictures cut per zone for the download (taking, 2027-01-02, agent satzones)
   - Context: notes/T-8772-plan.md, end. tools/satellite.py makes a whole country; the download wants a file a zone, with sizes the list of places reads. satellite.py is at 1,995 of its 2,000 lines, so the cutting goes in a file of its own. Neon.
   - Goal: Each zone of Hong Kong and Puerto Rico has its satellite file, and no tile on a shared edge is missing
 - T-8795 [P3] {L:steam} {after:T-8793 and T-8792} Downloaded game reads the street map from disk
@@ -532,7 +532,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8785 [P3] {L:edit-speed} Find why the T-4149 samples check speaks after bursts
   - Context: notes/T-8785.md. Ruled out by reading: clicks between a state's pieces, price questions, Construct's layout. Left: the check's message names which samples differ and how far (about 15 lines), then one 60-burst run on ttcm's save, then the mend. One gap is known: a run's first stretch also hangs on the other run.
   - Goal: The cause is known, and mended if a train can be drawn off its track
-- T-8798 [P2] {L:edit-speed} City streets landing during a click don't misplace trains (taking, 2027-01-02, agent streetsland)
+- T-8798 [P2] {L:edit-speed} City streets landing during a click don't misplace trains
   - Context: Streets land about 28 s after a load and settle owed edits behind the follow-up: trains of clicked lines jump up to 890 m and more for a second, up to 30 s with quick clicks. Found by T-8785, plan from its review.
   - Goal: Only the follow-up settles owed edits, and streets landing away from every bus move no train
 
