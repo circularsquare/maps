@@ -8,7 +8,7 @@ import { t, tDate, type MessageKey } from "../i18n";
 import { attachClockTrace, editTrace, noteSnapshotWhy, trace, tracing } from "../game/freezeTrace";
 import { clearClockTroubles, clockTroubles, noteClockTrouble } from "../game/diagnosticsExport";
 import { batch, effect, signal } from "@preact/signals";
-import { backPathOf } from "../map/runRows";
+import { linePatchDiffers, type LinePatchCheck } from "./clockPatchLines";
 import { clock } from "../game/clock";
 import { activeCity, HOME_CITY, viewedZone } from "../game/cities";
 import { setDemandFineSink, setGameOpened, setOpenedSink } from "../game/openedZones";
@@ -892,52 +892,73 @@ export class ClockClient {
     return patch && through !== undefined && upTo > through && canLayPatch(patch) ? patch : undefined;
   }
 
-  /** Compare only when patches cover every change in these rows. */
+  /** Dev check: way backs deferred while `ClockState.servicesOwed`, checked once the same `upTo` settles. */
+  private deferredBack: { upTo: number; backs: Map<number, number[]> } | null = null;
+
+  /** Compare only when patches cover every change in these rows; deferred way backs check on every state. */
   private checkPatched(st: ClockState) {
-    const through = clickUpTo();
-    if (through === undefined) return;
-    const before = pendingRows().filter((e) => e.armed <= st.upTo);
-    if (before.length && before.length === st.upTo - through) {
-      const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, { path: number[]; back: number[]; broken?: true; ok?: boolean; running?: boolean } | null>() };
-      // (a line new to the page came whole: all its fields are checked)
-      const rows = new Map<number, ClockLine>();
-      for (const { patch: p } of before) {
-        for (const l of p.newLines ?? []) { rows.set(l.id, l); pr.lines.delete(l.id); }
-        for (const l of p.lines ?? []) rows.delete(l.id);
-        for (const id of p.goneLines ?? []) rows.delete(id);
-        for (const l of p.lines ?? []) pr.lines.set(l.id, {
-          path: l.path,
-          back: l.back ?? [],
-          ...(l.broken ? { broken: true as const, ok: false, running: false } : { ok: l.ok, running: l.running }),
-        });
-        for (const id of p.goneLines ?? []) pr.lines.set(id, null);
-        for (const r of p.edges) pr.edges.set(r.id, r);
-        for (const id of p.goneEdges) pr.edges.set(id, null);
-        for (const r of p.nodes) pr.nodes.set(r.id, r);
-        for (const id of p.goneNodes) pr.nodes.set(id, null);
-      }
-      const bad: string[] = [];
-      for (const k of ["edges", "nodes", "lines"] as const) {
-        const now = new Map<number, object>((st[k] as { id: number }[]).map((r) => [r.id, r]));
-        for (const [id, r] of k === "lines" ? rows : pr[k]) {
-          const s = now.get(id);
-          if (!r || !s) { if (!r !== !s) bad.push(`${k} ${id} ${r ? "patched in, not in the state" : "patched out, in the state"}`); continue; } // i18n-ignore: diagnostics, not shown to players
-          const x = r as unknown as Record<string, unknown>, y = s as Record<string, unknown>;
-          const fields = Object.keys({ ...x, ...y }).filter((f) => JSON.stringify(x[f]) !== JSON.stringify(y[f]));
-          if (fields.length) bad.push(`${k} ${id}: ${fields.join(", ")}`);
+    const bad: string[] = [];
+    const owed = !!st.servicesOwed;
+    if (this.deferredBack) {
+      if (st.upTo > this.deferredBack.upTo) {
+        this.deferredBack = null;
+      } else if (st.upTo === this.deferredBack.upTo && !owed) {
+        const byId = new Map(st.lines.map((x) => [x.id, x]));
+        for (const [id, back] of this.deferredBack.backs) {
+          const s = byId.get(id);
+          if (s) bad.push(...linePatchDiffers(id, { back }, s, false).diffs);
         }
+        this.deferredBack = null;
       }
-      for (const [id, l] of pr.lines) {
-        const s = st.lines.find((x) => x.id === id);
-        if (!s) continue;
-        if (!l) bad.push(`line ${id} patched out, in the state`); // i18n-ignore: diagnostics, not shown to players
-        else {
-          const snap = { path: s.path, back: backPathOf(s.runRows), broken: s.broken, ok: s.ok, running: s.running };
-          if (Object.entries(l).some(([k, v]) => JSON.stringify(v) !== JSON.stringify(snap[k as keyof typeof snap]))) bad.push(`line ${id}'s paths`); // i18n-ignore: diagnostics, not shown to players
-        }
-      }
-      if (bad.length) console.error(`T-4214 check: the patched rows differ from the state's: ${bad.slice(0, 8).join("; ")}`);
     }
+    const through = clickUpTo();
+    if (through !== undefined) {
+      const before = pendingRows().filter((e) => e.armed <= st.upTo);
+      if (before.length && before.length === st.upTo - through) {
+        const pr = { edges: new Map<number, object | null>(), nodes: new Map<number, object | null>(), lines: new Map<number, LinePatchCheck | null>() };
+        // (a line new to the page came whole: all its fields are checked)
+        const rows = new Map<number, ClockLine>();
+        for (const { patch: p } of before) {
+          for (const l of p.newLines ?? []) { rows.set(l.id, l); pr.lines.delete(l.id); }
+          for (const l of p.lines ?? []) rows.delete(l.id);
+          for (const id of p.goneLines ?? []) rows.delete(id);
+          for (const l of p.lines ?? []) pr.lines.set(l.id, {
+            path: l.path,
+            back: l.back ?? [],
+            ...(l.broken ? { broken: true as const, ok: false, running: false } : { ok: l.ok, running: l.running }),
+          });
+          for (const id of p.goneLines ?? []) pr.lines.set(id, null);
+          for (const r of p.edges) pr.edges.set(r.id, r);
+          for (const id of p.goneEdges) pr.edges.set(id, null);
+          for (const r of p.nodes) pr.nodes.set(r.id, r);
+          for (const id of p.goneNodes) pr.nodes.set(id, null);
+        }
+        for (const k of ["edges", "nodes", "lines"] as const) {
+          const now = new Map<number, object>((st[k] as { id: number }[]).map((r) => [r.id, r]));
+          for (const [id, r] of k === "lines" ? rows : pr[k]) {
+            const s = now.get(id);
+            if (!r || !s) { if (!r !== !s) bad.push(`${k} ${id} ${r ? "patched in, not in the state" : "patched out, in the state"}`); continue; } // i18n-ignore: diagnostics, not shown to players
+            const x = r as unknown as Record<string, unknown>, y = s as Record<string, unknown>;
+            const fields = Object.keys({ ...x, ...y }).filter((f) => JSON.stringify(x[f]) !== JSON.stringify(y[f]));
+            if (fields.length) bad.push(`${k} ${id}: ${fields.join(", ")}`);
+          }
+        }
+        for (const [id, l] of pr.lines) {
+          const s = st.lines.find((x) => x.id === id);
+          if (!s) continue;
+          if (!l) bad.push(`line ${id} patched out, in the state`); // i18n-ignore: diagnostics, not shown to players
+          else {
+            const { diffs, deferBack } = linePatchDiffers(id, l, s, owed);
+            bad.push(...diffs);
+            if (deferBack !== undefined) {
+              if (!this.deferredBack || this.deferredBack.upTo !== st.upTo) this.deferredBack = { upTo: st.upTo, backs: new Map() };
+              this.deferredBack.backs.set(id, deferBack);
+            }
+          }
+        }
+      }
+    }
+    if (bad.length) console.error(`T-4214 check: the patched rows differ from the state's: ${bad.slice(0, 8).join("; ")}`);
   }
 
   /** The state's network made whole from the last (`mergeNet`); false when it cannot be. */
@@ -1135,6 +1156,7 @@ export class ClockClient {
       case "ready":
         pendingClear(); // a worker started again answers nothing it had
         clickNetClear();
+        this.deferredBack = null;
         this.shares.clear();
         clockWorkerStatus.value = `ready in ${msg.initMs.toFixed(0)} ms`; // i18n-ignore
         this.wasmReady = true;

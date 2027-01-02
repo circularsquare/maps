@@ -635,6 +635,8 @@ export interface ClockState {
   rowsRead?: number;
   /** Worker only. A network with the previous trains leaves their changes pending for the next post. */
   trainsKept?: boolean;
+  /** Dev only: the track model still owed services when these rows were read (`TrackApi.owes`), so `runRows` can still hold the old service's way back. */
+  servicesOwed?: boolean;
   /** T-4149: what the edits since the last state posted touched, the one list a reader patches by: the ids of the edges,
    * nodes and lines whose rows changed or are gone, the lines whose drawn run samples or bends differ from the last network
    * posted's (`paths`), and those whose phase tables may (`phases`). `all`: everything may have changed, the state or its

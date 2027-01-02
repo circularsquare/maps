@@ -122,6 +122,44 @@ export function applyLinePatch(baseLines: ClockLine[], patchLines: PatchLine[] =
   return out;
 }
 
+export interface LinePatchCheck {
+  path?: number[];
+  back?: number[];
+  broken?: boolean;
+  ok?: boolean;
+  running?: boolean;
+}
+
+export interface LinePatchDiff {
+  diffs: string[];
+  deferBack?: number[];
+}
+
+/** Dev check (`clockClient.ts#checkPatched`): fields in which a patched line differs from a state's row, by name.
+ * While services are owed and `patch.ok` is true, `runRows` can still carry the old service's way back, so `back` is
+ * returned to compare once the settled state arrives; when `patch.ok` is false, `back` is `[]` and compared at once. */
+export function linePatchDiffers(
+  id: number,
+  patch: LinePatchCheck,
+  row: Pick<ClockLine, "path" | "runRows" | "broken" | "ok" | "running">,
+  owed: boolean,
+): LinePatchDiff {
+  const diffs: string[] = [];
+  let deferBack: number[] | undefined;
+  if (patch.path !== undefined && !same(patch.path, row.path)) diffs.push(`line ${id}'s path: patch ${patch.path.length} pieces, state ${row.path.length}`);
+  if (patch.back !== undefined) {
+    if (owed && patch.ok) deferBack = patch.back;
+    else {
+      const stateBack = backPathOf(row.runRows);
+      if (!same(patch.back, stateBack)) diffs.push(`line ${id}'s way back: patch ${patch.back.length} pieces, state ${stateBack.length}`);
+    }
+  }
+  if (patch.broken !== undefined && patch.broken !== row.broken) diffs.push(`line ${id}'s broken: patch ${patch.broken}, state ${row.broken}`);
+  if (patch.ok !== undefined && patch.ok !== row.ok) diffs.push(`line ${id}'s ok: patch ${patch.ok}, state ${row.ok}`);
+  if (patch.running !== undefined && patch.running !== row.running) diffs.push(`line ${id}'s running: patch ${patch.running}, state ${row.running}`);
+  return { diffs, ...(deferBack !== undefined ? { deferBack } : {}) };
+}
+
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;

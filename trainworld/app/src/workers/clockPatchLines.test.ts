@@ -4,7 +4,7 @@
 import type { TrackApi } from "../wasm/track/sim";
 import type { ClockLine } from "./protocol";
 import { LINE_COL, LINE_INFO_STRIDE } from "./infoRows";
-import { applyLinePatch, drawnLine, lineStatus, movedPaths, NEED_SETTLE } from "./clockPatchLines";
+import { applyLinePatch, drawnLine, linePatchDiffers, lineStatus, movedPaths, NEED_SETTLE } from "./clockPatchLines";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -413,6 +413,49 @@ function makeFakeApi(opts: { noted: number[]; edited?: number[]; stamped?: numbe
     assert(backOf(running, owes, []) === "", `a way back that now mirrors the path is empty (running ${running}, owed ${owes})`);
   }
   assert(backOf(false, true, [17, 11], true) === "", "a broken line has no way back");
+}
+
+// 15. docs/architecture.md "Edits that owe services": linePatchDiffers names field diffs and defers way back while owed
+{
+  const runRowsOf = (backPieces: number[]): ClockLine["runRows"] => ({
+    mirror: !backPieces.length,
+    runsOn: [false, false],
+    places: [[], []],
+    own: [5, 0, 0, 1, 0, 0, -1],
+    back: backPieces.flatMap((p) => [p >> 1, 0, 0, 1, p & 1, 0, -1]),
+    throat: [0, 0],
+    alt: [],
+    walks: [],
+  });
+  const oldRow = makeLineRow(37, { path: [10, 12], runRows: runRowsOf([17, 11, 9]) });
+  const newRow = makeLineRow(37, { path: [10, 12], runRows: runRowsOf([17, 11]) });
+
+  // Changed path is named whether owed or not
+  const pathOwed = linePatchDiffers(37, { path: [10], back: [17, 11], ok: true, running: true }, oldRow, true);
+  assert(pathOwed.diffs.length === 1 && pathOwed.diffs[0] === "line 37's path: patch 1 pieces, state 2", `path diff while owed: ${JSON.stringify(pathOwed)}`);
+  assert(JSON.stringify(pathOwed.deferBack) === "[17,11]", "still defers way back while owed");
+
+  // Changed way back when nothing is owed is named with piece counts
+  const backSettled = linePatchDiffers(37, { path: [10, 12], back: [17, 11], ok: true, running: true }, oldRow, false);
+  assert(backSettled.diffs.length === 1 && backSettled.diffs[0] === "line 37's way back: patch 2 pieces, state 3", `way back diff when settled: ${JSON.stringify(backSettled)}`);
+  assert(backSettled.deferBack === undefined, "does not defer when settled");
+
+  // Changed way back while owed (ok: true) is deferred and names nothing
+  const backOwed = linePatchDiffers(37, { path: [10, 12], back: [17, 11], ok: true, running: true }, oldRow, true);
+  assert(backOwed.diffs.length === 0 && JSON.stringify(backOwed.deferBack) === "[17,11]", `owed way back deferred: ${JSON.stringify(backOwed)}`);
+
+  // Owed patch with ok: false (no service yet, back: []) compares at once against a row with no runRows and does not defer
+  const noServiceRow = makeLineRow(38, { path: [10, 12], ok: false, running: false, runRows: undefined });
+  const noServiceOwed = linePatchDiffers(38, { path: [10, 12], back: [], ok: false, running: false }, noServiceRow, true);
+  assert(noServiceOwed.diffs.length === 0 && noServiceOwed.deferBack === undefined, `owed ok:false not deferred: ${JSON.stringify(noServiceOwed)}`);
+
+  // Checking the deferred way back against the settled row: matching passes, wrong is still caught (T-5155's kind)
+  const deferredOk = linePatchDiffers(37, { back: backOwed.deferBack }, newRow, false);
+  assert(deferredOk.diffs.length === 0, `settled row matches deferred way back: ${JSON.stringify(deferredOk)}`);
+  const deferredWrong = linePatchDiffers(37, { back: backOwed.deferBack }, oldRow, false);
+  assert(deferredWrong.diffs.length === 1 && deferredWrong.diffs[0] === "line 37's way back: patch 2 pieces, state 3", `wrong settled way back caught: ${JSON.stringify(deferredWrong)}`);
+  const emptyWrong = linePatchDiffers(37, { back: [] }, oldRow, false);
+  assert(emptyWrong.diffs.length === 1 && emptyWrong.diffs[0] === "line 37's way back: patch 0 pieces, state 3", `empty vs non-empty way back caught: ${JSON.stringify(emptyWrong)}`);
 }
 
 console.log("clockPatchLines.test.ts: all assertions passed");

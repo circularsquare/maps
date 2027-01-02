@@ -58,7 +58,7 @@ it with the old trains' samples. A second stored way back on every line row is w
 1. **`protocolState.ts#ClockState`**: new optional `servicesOwed`, dev builds only.
 2. **`clockMain.ts#buildStateSteps`**: sets it when the model still owes services (`owes`) as the rows are read.
 3. **`clockPatchLines.ts`**, new pure function `linePatchDiffers`: the fields in which a patched line differs from a state's row, by name, with the way
-   back's piece counts. Given "owed", it leaves the way back out and hands it back to be compared later.
+   back's piece counts. Given "owed" and `ok` true, it leaves the way back out and hands it back to be compared later; when `ok` is false, it compares the way back at once.
 4. **`clockClient.ts#checkPatched`**: uses it in place of its own comparison. A way back handed back is kept with the state's edit number (`upTo`).
    The message names the field: `line 37's way back: patch 12 pieces, state 9`. At each state, for what is kept:
    - same edit number, services still owed (rows alone, then the network, say): kept on;

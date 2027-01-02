@@ -279,4 +279,29 @@ console.log("stateRows: edits after a water mask keep their quick reply; ok");
   const second = readRows().lines.find((l) => l.id === fresh)!;
   assert(a.owes() && !second.ok && second.path.length && drawnLine(second), `its route is in the row: ${JSON.stringify(second)}`);
   console.log("stateRows: a new line's route is in its row at its second stop; ok");
+
+  // docs/architecture.md "Edits that owe services": while services are owed and the old track still stands, the row's
+  // `runRows` still carries the old service's way back while `line_back_path` (and `movedPaths`) already names the new.
+  {
+    const ownBack = a.new_line_id();
+    assert(a.set_line_with_trains(ownBack, Uint32Array.from(stops), 4, 2, 0, 0, 0, "B") === 0, "line B");
+    const viaBack = at(900);
+    assert(a.add_line_via(ownBack, viaBack.edge, 1, viaBack.at) === 0, `return waypoint: ${a.issue_kinds()}`);
+    assert(a.construct_all() === 0, "build B");
+    a.settle_owed();
+    const beforeB = readRows().lines;
+    const oldBack = backPathOf(beforeB.find((l) => l.id === ownBack)!.runRows);
+    assert(oldBack.length > 0 && JSON.stringify(oldBack) === JSON.stringify([...a.line_back_path(ownBack)]), `premise: line B has a way back of its own: ${oldBack}`);
+    a.set_answer_first(true);
+    assert(a.toggle_stop(ownBack, stops[2]) === 0 && a.owes(), `last stop off: ${a.issue_kinds()}`);
+    const newBack = [...a.line_back_path(ownBack)];
+    assert(JSON.stringify(newBack) !== JSON.stringify(oldBack), `new way back differs: old ${oldBack}, new ${newBack}`);
+    const owedRow = readRows().lines.find((l) => l.id === ownBack)!;
+    assert(a.owes() && a.line_run_rows(ownBack).length > 0, "old track still stands so run rows remain");
+    assert(JSON.stringify(backPathOf(owedRow.runRows)) === JSON.stringify(oldBack), `owed row keeps old way back: ${backPathOf(owedRow.runRows)} vs ${oldBack}`);
+    a.settle_owed();
+    const settledRow = readRows().lines.find((l) => l.id === ownBack)!;
+    assert(JSON.stringify(backPathOf(settledRow.runRows)) === JSON.stringify(newBack), `settled row matches new way back: ${backPathOf(settledRow.runRows)} vs ${newBack}`);
+    console.log("stateRows: owed row keeps old way back until settled; ok");
+  }
 }
