@@ -154,10 +154,8 @@ buttons, snaps, speed, low levels, station length and platforms) is hidden in it
   number above up to four lines, and it is on for any count above 2. Price and upkeep scale with track count
   (`tracksShare`). Single is 0.6x double and each additional track adds 0.4x. More can be high speed. Busway and
   Cable car have no count buttons.
-  While Monorail is offered (the Modes window above), **Monorail** has no real-network snap, and
-  no level below its
-  lowest (ground) is offered for it, here or for a pick holding it in the selection bar. Picking it raises a lower drawing level. While offered, **Rubber-tired metro** has no
-  real-network snap, at every level. **Maglev** has the same level and snap choices.
+  While offered (the Modes window above), **Monorail**, **Rubber-tired metro** and **Maglev** have no
+  real-network snap, at every level.
   **Cable car** starts at +3 and goes down to +1. It keeps automatic ramps and has no real-network snap.
   Its two tracks run one each way, 4 m apart, with a fixed design speed of 21.6 km/h.
   Tram and Busway share a level starting at ground. Leaving a type that forced a level restores the
@@ -829,7 +827,7 @@ ends within E14's reach. This lets a click on the far half of the old station re
 
 - **A station kind is one row of `STATION_KINDS`** (`game/modes.ts`), which names the track it stands on; its platform
   range is that track's in the simulation, in 20 m steps, and each kind remembers its own length. A monorail station
-  goes on monorail track only, or lays its own on open ground, at ground level or higher.
+  goes on monorail track only, or lays its own on open ground.
 - **A click draws the station at once** (`map/stationAhead.ts`, `game/pending.ts`): the ghost's box
   is drawn as the placed station (bus and open-ground stations too, an open-ground one with its piece of track) until
   the network holding it is drawn, kept while other spots near are tried; a refusal takes it away with the notice.

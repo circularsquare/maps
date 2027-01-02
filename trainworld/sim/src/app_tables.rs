@@ -77,12 +77,13 @@ fn render_ts() -> String {
             format!("joinGroup: {}", s.join_group), format!("lowestLevel: {}", s.lowest_level.levels()),
             format!("vCapKmh: {}", s.v_cap_kmh), format!("minRadius: {}", s.min_radius),
             format!("priceScale: {scale}"), format!("levelMult: {:?}", s.level_mult.map(|m| m / scale)),
-            format!("terrain: {}", s.terrain_mult / scale), format!("water: {}", s.water_mult / scale),
+            format!("terrain: {}", s.terrain_mult / scale), format!("terrainUnder: {}", s.terrain_at(-1) / scale),
+            format!("water: {}", s.water_mult / scale),
             format!("upkeep: {}", s.upkeep), format!("upkeepCut: {}", s.upkeep_cut), format!("platform: {:?}", [s.platform.0, s.platform.1]),
             format!("quoteRows: {:?}", [s.quote_rows.0, s.quote_rows.1]),
             format!("grade: {}, stationM: [{}]", LEVEL_H / s.ramp_floor, stations.join(", ")),
         ];
-        row(&mut out, &name, fields, &[7, 13]);
+        row(&mut out, &name, fields, &[7, 14]);
     }
     out.push_str("} as const;\n\nexport const TRAIN_TYPES = {\n");
     for kind in TrainType::ALL {

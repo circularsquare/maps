@@ -33,7 +33,7 @@ for (const type of ["monorail", "tram", "monorail", 2] as const) {
   setTrackType(type);
   levels.push(buildLevel.peek());
 }
-same(levels, [-2, 0, 0, 0, -2], "-2, Monorail, Tram, Monorail, Regular");
+same(levels, [-2, -2, 0, -2, -2], "-2, Monorail, Tram, Monorail, Regular");
 setTrackType("cable");
 same(buildLevel.peek(), 3, "cable starts at +3");
 setTrackType(2);

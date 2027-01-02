@@ -173,7 +173,7 @@ fn at_grade_the_route_ramps_over_and_off_it_crosses_flat() {
 }
 
 #[test]
-fn t4484_monorail_ramps_over_rail_and_never_under() {
+fn t4484_monorail_ramps_over_rail_or_under() {
     let (span, n, _, _) = cross(5, true, 2, false);
     assert_eq!((span, n), ((0.0, LEVEL_H), 0));
     let (span, n, _, _) = cross(5, false, 2, false);
@@ -181,7 +181,7 @@ fn t4484_monorail_ramps_over_rail_and_never_under() {
     let (span, n, _, _) = cross(0, true, 2, true);
     assert_eq!((span, n), ((-LEVEL_H, 0.0), 0));
     let (span, n, _, _) = cross(5, true, 2, true);
-    assert_eq!((span, n), ((0.0, 0.0), 1));
+    assert_eq!((span, n), ((-LEVEL_H, 0.0), 0));
 }
 
 fn ends_lv(a: &TrackApi, from: (f64, f64), l0: f64, to: (f64, f64), l1: f64) -> [f64; 10] {

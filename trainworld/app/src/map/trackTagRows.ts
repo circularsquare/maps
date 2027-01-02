@@ -149,15 +149,16 @@ const WATER_PATH = "M1.5 6.5q1.6-1.6 3.25 0t3.25 0 3.25 0 3.25 0M1.5 10.5q1.6-1.
 const addText = (v: number) => v.toFixed(Math.abs(v * 10 - Math.round(v * 10)) > 1e-9 ? 2 : 1);
 
 /** The icon and a chip for the roughest terrain class a route crosses where it is charged (T-1394),
- * with what it adds to the multiplier (T-1890; times `scale`, street tram track's half, T-2928), from
- * the preview's metres per class (`TrackApi.preview_ground`, flat to mountains); null without a surcharge. */
-export function terrainFact(ground: ArrayLike<number> | undefined, scale = 1): HTMLSpanElement | null {
-  if (!ground || !scale) return null;
+ * with what it adds to the multiplier (T-1890, in preview units, from `TrackApi.preview_ground[7]`);
+ * null without a surcharge. */
+export function terrainFact(ground: ArrayLike<number> | undefined): HTMLSpanElement | null {
+  if (!ground) return null;
   const k = [3, 2, 1].find((c) => (ground[c] ?? 0) >= 1);
-  if (k === undefined) return null;
+  const add = ground[7] ?? 0;
+  if (k === undefined || !(add > 0)) return null;
   const s = document.createElement("span");
   s.className = "tag-fact";
-  s.append(icon(TERRAIN_PATH, t("trackTagRows.terrain")), chip(t("trackTagRows.terrainAdds", { terrain: TERRAIN_NAMES[k], mult: addText(TERRAIN_SURCHARGES[k] * scale) }), TERRAIN_COLOURS[k], 0.6));
+  s.append(icon(TERRAIN_PATH, t("trackTagRows.terrain")), chip(t("trackTagRows.terrainAdds", { terrain: TERRAIN_NAMES[k], mult: addText(add) }), TERRAIN_COLOURS[k], 0.6));
   return s;
 }
 
@@ -324,7 +325,7 @@ export function placementTag(pv: PreviewAnswer, level: number, share: TrackSpec)
   if (pv.ok && pv.noFlyover) out.push(div(t("trackTagRows.noFlyover")));
   const [first, ...more] = placedLevels(pv.pts, pv.verts, level);
   out.push(factRow(trackCountIcon(), elevationFact(first, ...more), speedFact(top)));
-  const ground = [terrainFact(pv.ground, share.terrain), waterFact(pv.ground, share.water), roadFact(pv.ground, (pv.lengthM / 1000) * groundShare(pv.pts))].filter((f) => f !== null);
+  const ground = [terrainFact(pv.ground), waterFact(pv.ground, share.water), roadFact(pv.ground, (pv.lengthM / 1000) * groundShare(pv.pts))].filter((f) => f !== null);
   if (ground.length) out.push(factRow(...ground));
   return out;
 }

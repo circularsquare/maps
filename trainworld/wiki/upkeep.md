@@ -14,7 +14,7 @@ A km of double track costs this much a game day:
 | Cable car | | ${{sim/src/track/params.rs:(UPKEEP_VIADUCT_KM*CABLE_TRACK.upkeep-CABLE_TRACK.upkeep_cut)*ECONOMY/1000}}k | | |
 | Busway | ${{sim/src/track/params.rs:(UPKEEP_GROUND_KM*BUSWAY_TRACK.upkeep-BUSWAY_TRACK.upkeep_cut)*ECONOMY/1000}}k | ${{sim/src/track/params.rs:(UPKEEP_VIADUCT_KM*BUSWAY_TRACK.upkeep-BUSWAY_TRACK.upkeep_cut)*ECONOMY/1000}}k | ${{sim/src/track/params.rs:(UPKEEP_CUT_KM*BUSWAY_TRACK.upkeep-BUSWAY_TRACK.upkeep_cut)*ECONOMY/1000}}k | ${{sim/src/track/params.rs:(UPKEEP_BORED_KM*BUSWAY_TRACK.upkeep-BUSWAY_TRACK.upkeep_cut)*ECONOMY/1000}}k |
 
-A piece's upkeep is its length times the rate for its kind and the dearest structure on it. Monorail stays at ground level or above and a cable stays up in the air, so neither pays a tunnel or underground station rate.
+A piece's upkeep is its length times the rate for its kind and the dearest structure on it. A cable stays up in the air, so it pays no tunnel or underground station rate.
 
 A piece of track pays the dearest thing it touches, so a ramp down into a tunnel makes the whole piece a tunnel. Upkeep follows the same rule as the price of [[tracks]]. Four tracks on one piece cost {{sim/src/track/params.rs:SINGLE_TRACK_COST + 3 * TRACK_SHARE_PER}} times as much to maintain as double track, whichever way the trains run.
 

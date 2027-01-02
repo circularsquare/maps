@@ -243,8 +243,9 @@ pub struct TrackApi {
     /// The world's coarse water (`add_world_water`, T-1285), deciding where no pack raster does.
     world_water: Option<Arc<RunMask>>,
     /// Metres of the last preview by terrain class and over water (`preview_ground`, `ground_metres`),
-    /// then the roads it crosses at ground level, weighted, and their price (T-1929).
-    preview_ground: [f64; 7],
+    /// then the roads it crosses at ground level, weighted, and their price (T-1929), then the terrain
+    /// surcharge charged (in preview units) for the roughest charged class.
+    preview_ground: [f64; 8],
     /// The boarding account (T-164): demand's riders per period, and each train's load and each
     /// platform's crowd worked out from them. Never saved.
     boarding: Boarding,
@@ -482,7 +483,7 @@ impl TrackApi {
             building_last: (u32::MAX, 0.0),
             rasters: vec![],
             world_water: None,
-            preview_ground: [0.0; 7],
+            preview_ground: [0.0; 8],
             boarding: Boarding::default(),
             spans: vec![],
             gaps: Default::default(),

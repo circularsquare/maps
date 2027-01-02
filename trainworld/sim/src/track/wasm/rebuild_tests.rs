@@ -107,13 +107,20 @@ fn track_changes_type_with_all_it_joins() {
     let kinds = |kind: TrackKind| live(&a).into_iter().filter(|&e| (a.w.net.edge_kind[e as usize], a.w.net.edge_tracks[e as usize]) == (kind, 2)).count();
     assert_eq!([TrackKind::Monorail, TrackKind::RubberTyred].map(kinds), [2, 2]);
 
-    for (kind, level, why) in [(TrackKind::Cable, 1., "KeepsKind:Cable"), (TrackKind::Busway, 0., "KeepsKind:Busway"), (TrackKind::Regular, -1., "Geom:LevelRange")] {
+    for (kind, level, why) in [(TrackKind::Cable, 1., "KeepsKind:Cable"), (TrackKind::Busway, 0., "KeepsKind:Busway")] {
         let mut a = api();
         a.set_route_kind(kind as u8);
         assert_eq!(a.add_route(&[0., 0., 0., 0., level, 0., 0., 1000., 0., level], &[], 2, false), 0, "{}", a.issues());
         assert_eq!(a.set_edges_kind(&live(&a), mono, &[]), 1);
         assert_eq!(a.last_skipped(), 1);
         assert_eq!(a.issue_kinds(), why);
+    }
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&[0., 0., 0., 0., -1., 0., 0., 1000., 0., -1.], &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.set_edges_kind(&live(&a), mono, &[]), 0, "{}", a.issues());
+        assert_eq!(a.last_skipped(), 0);
+        assert_eq!(a.w.net.edge_kind[live(&a)[0] as usize], TrackKind::Monorail);
     }
     let mut a = api();
     assert_eq!(a.add_route(&[0., 0., -1000., 0., 0., 0., 0., 0., 0., 0.], &[], 2, false), 0, "{}", a.issues());

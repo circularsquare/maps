@@ -882,8 +882,9 @@ export type FromClock =
       /** the track's price over its length at the base price (level, water and terrain averaged, T-085) */
       mult: number;
       /** metres of a route preview on flat, rolling, hilly and mountain ground where the terrain is
-       * charged (T-1270, `TrackApi.preview_ground`), over water (T-1887), then the roads it crosses
-       * at ground level, weighted, and their price in US$M (T-1929) */
+       * charged (T-1270, `TrackApi.preview_ground`), over water (T-1887), the roads it crosses
+       * at ground level, weighted, and their price in US$M (T-1929), then the terrain surcharge
+       * actually charged (in preview units) for the roughest charged class */
       ground?: number[];
       issues: string[];
       /** per vertex: x, y (local units; the middle of its curve), radius m (0 = no arc), speed

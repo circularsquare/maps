@@ -108,6 +108,7 @@ fn terrain_reprices_blueprints_and_spares_bored_tunnels() {
     assert!(a.load(&saved));
     assert!((a.blueprint_cost() - after).abs() < 1e-6);
     an_old_save_converts_the_same_on_any_ground();
+    preview_ground_surcharge_matches_price();
 
     // T-7737: a block prices the track on its own ground again, and nothing else is priced or read
     let near = |a: &TrackApi| { let ll = a.to_lonlat(3000.0, 2500.0); terrain_block(ll[0], ll[1], 3) };
@@ -463,4 +464,46 @@ fn a_partly_built_line_pays_no_upkeep_until_constructed() {
     assert!((share(-1.0) - a.upkeep()[0]).abs() < 1e-9, "{s:?}");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.svc.lines[l as usize].running);
+}
+
+fn preview_ground_surcharge_matches_price() {
+    let preview = |class: u8, kind: TrackKind, len: f64, l0: f64, l1: f64| {
+        let mut a = api();
+        let y = 2500.0;
+        let ll = a.to_lonlat(1500.0, y);
+        assert!(a.add_terrain(&terrain_block(ll[0], ll[1], class)));
+        a.set_route_kind(kind as u8);
+        let out = a.preview_route(&[0.0, 0.0, 500.0, y, l0, 0.0, 0.0, 500.0 + len, y, l1], &[], 2, false);
+        assert_eq!(out[0], 1.0, "{kind:?} class {class} {l0}->{l1}: {}", a.issues());
+        a.preview_ground()
+    };
+    let check = |class: u8, kind: TrackKind, len: f64, l0: f64, l1: f64, want_m: bool, want_add: f64| {
+        let g = preview(class, kind, len, l0, l1);
+        assert_eq!(g.len(), 8, "{kind:?} class {class} {l0}->{l1}: {g:?}");
+        assert_eq!(g[class as usize] >= 1.0, want_m, "{kind:?} class {class} {l0}->{l1}: {g:?}");
+        assert!((g[7] - want_add).abs() < 1e-9, "{kind:?} class {class} {l0}->{l1}: got {}, want {want_add} ({g:?})", g[7]);
+    };
+    // Monorail: half surcharge at 0 and up, full at -1, none at -2; ramps take the dearer end, fractional levels blend
+    check(3, TrackKind::Monorail, 2000.0, 0.0, 0.0, true, 1.5);
+    check(3, TrackKind::Monorail, 2000.0, 1.0, 1.0, true, 1.5);
+    check(3, TrackKind::Monorail, 2000.0, -1.0, -1.0, true, 3.0);
+    check(3, TrackKind::Monorail, 2000.0, -2.0, -2.0, false, 0.0);
+    check(3, TrackKind::Monorail, 2000.0, 0.0, -1.0, true, 3.0);
+    check(3, TrackKind::Monorail, 2000.0, 0.0, -2.0, true, 1.5);
+    // Pure 260 m ramp 0->-2 in high hills: Monorail is dearer at -2 (1.6 vs 1.2, no surcharge); Regular is dearer at 0 (1.7 vs 1.6)
+    check(2, TrackKind::Monorail, 260.0, 0.0, -2.0, false, 0.0);
+    check(2, TrackKind::Regular, 260.0, 0.0, -2.0, true, 1.2);
+    check(3, TrackKind::Monorail, 2000.0, -0.4, -0.4, true, 2.1);
+
+    // Other kinds unchanged: Regular, Maglev (in preview units, over price_scale), Cable (0 surcharge)
+    for kind in [TrackKind::Regular, TrackKind::Maglev] {
+        check(3, kind, 2000.0, 0.0, 0.0, true, 3.0);
+        check(3, kind, 2000.0, 1.0, 1.0, true, 3.0);
+        check(3, kind, 2000.0, -1.0, -1.0, true, 3.0);
+        check(3, kind, 2000.0, -2.0, -2.0, false, 0.0);
+        check(3, kind, 2000.0, 0.0, -1.0, true, 3.0);
+        check(3, kind, 2000.0, 0.0, -2.0, true, 3.0);
+    }
+    check(3, TrackKind::Cable, 2000.0, 1.0, 1.0, false, 0.0);
+    check(3, TrackKind::Cable, 2000.0, 1.0, 2.0, false, 0.0);
 }

@@ -14,7 +14,7 @@ A km of double track costs this much a game day:
 | Cable car | | $10k | | |
 | Busway | $35k | $50k | $100k | $130k |
 
-A piece's upkeep is its length times the rate for its kind and the dearest structure on it. Monorail stays at ground level or above and a cable stays up in the air, so neither pays a tunnel or underground station rate.
+A piece's upkeep is its length times the rate for its kind and the dearest structure on it. A cable stays up in the air, so it pays no tunnel or underground station rate.
 
 A piece of track pays the dearest thing it touches, so a ramp down into a tunnel makes the whole piece a tunnel. Upkeep follows the same rule as the price of [tracks](tracks.md). Four tracks on one piece cost 1.8 times as much to maintain as double track, whichever way the trains run.
 

@@ -443,8 +443,13 @@ pub const MONORAIL_KMH: f64 = 80.0;
 pub const MONORAIL_RAMP_FLOOR: f64 = 86.0;
 pub const MONORAIL_RAMP_AIM_FLOOR: f64 = 135.0;
 const MONORAIL_MULT: [f64; LEVELS] = {
-    let mut prices = scaled(LEVEL_MULT, 0.75);
+    let mut prices = LEVEL_MULT;
     prices[TABLE_REACH as usize] = 0.6;
+    let mut i = TABLE_REACH as usize + 1;
+    while i < LEVELS {
+        prices[i] = LEVEL_MULT[i] * 0.75;
+        i += 1;
+    }
     prices
 };
 
@@ -482,6 +487,8 @@ pub struct TrackSpec {
     pub level_mult: [f64; LEVELS],
     /// What terrain (hills, mountains) and what water add to a level's multiplier are scaled by.
     pub terrain_mult: f64,
+    /// Override for `terrain_mult` below ground (`level < 0`); `None` uses `terrain_mult`.
+    pub terrain_under: Option<f64>,
     pub water_mult: f64,
     /// What the preview's price multiplier is measured against (`cost::price_scale`).
     pub price_scale: f64,
@@ -529,6 +536,7 @@ const REGULAR: TrackSpec = TrackSpec {
     ring: false,
     level_mult: LEVEL_MULT,
     terrain_mult: 1.0,
+    terrain_under: None,
     water_mult: 1.0,
     price_scale: 1.0,
     upkeep: 1.0,
@@ -555,6 +563,7 @@ const HIGH_SPEED_TRACK: TrackSpec = TrackSpec {
     ring: false,
     level_mult: scaled(LEVEL_MULT, HSR_COST),
     terrain_mult: HSR_COST,
+    terrain_under: None,
     water_mult: HSR_COST,
     price_scale: HSR_COST,
     upkeep: HSR_COST,
@@ -582,6 +591,7 @@ const STREET_TRAM_TRACK: TrackSpec = TrackSpec {
     level_mult: STREET_TRAM_MULT,
     // T-2928: half the water street tram track pays (Anita, 2026-11-09)
     terrain_mult: TRAM_TERRAIN,
+    terrain_under: None,
     water_mult: 0.5,
     price_scale: 1.0,
     upkeep: STREET_TRAM_UPKEEP,
@@ -608,6 +618,7 @@ const TRAM_TRACK: TrackSpec = TrackSpec {
     ring: false,
     level_mult: TRAM_MULT,
     terrain_mult: TRAM_TERRAIN,
+    terrain_under: None,
     water_mult: 1.0,
     price_scale: 1.0,
     upkeep: 1.0,
@@ -635,6 +646,7 @@ const BUSWAY_TRACK: TrackSpec = TrackSpec {
     ring: false,
     level_mult: scaled(TRAM_MULT, BUSWAY_COST),
     terrain_mult: TRAM_TERRAIN,
+    terrain_under: None,
     water_mult: 1.0,
     price_scale: 1.0,
     upkeep: 1.0,
@@ -654,11 +666,11 @@ const BUSWAY_TRACK: TrackSpec = TrackSpec {
 const MONORAIL_TRACK: TrackSpec = TrackSpec {
     family: 3,
     join_group: 2,
-    lowest_level: Lv::GROUND,
     v_cap_kmh: MONORAIL_KMH,
     min_radius: MONORAIL_MIN_RADIUS,
     level_mult: MONORAIL_MULT,
     terrain_mult: 0.5,
+    terrain_under: Some(1.0),
     ramp_floor: MONORAIL_RAMP_FLOOR,
     ramp_aim: MONORAIL_RAMP_AIM_FLOOR,
     conflict_s: 150.0,
@@ -738,6 +750,12 @@ const MAGLEV_TRACK: TrackSpec = TrackSpec {
 pub static TRACK_SPECS: [TrackSpec; TRACK_KINDS] = [
     REGULAR, HIGH_SPEED_TRACK, STREET_TRAM_TRACK, TRAM_TRACK, BUSWAY_TRACK, MONORAIL_TRACK, RUBBER_TRACK, CABLE_TRACK, MAGLEV_TRACK,
 ];
+
+impl TrackSpec {
+    pub fn terrain_at(&self, level: i8) -> f64 {
+        if level < 0 { self.terrain_under.unwrap_or(self.terrain_mult) } else { self.terrain_mult }
+    }
+}
 
 impl TrackKind {
     pub const ALL: [TrackKind; TRACK_KINDS] = [TrackKind::Regular, TrackKind::HighSpeed, TrackKind::StreetTram, TrackKind::Tram, TrackKind::Busway, TrackKind::Monorail, TrackKind::RubberTyred, TrackKind::Cable, TrackKind::Maglev];
@@ -1540,6 +1558,7 @@ mod kind_tests {
         use super::super::cost::{track_cost, track_cost_t};
         use TrackKind::{Monorail, Regular};
         let cost = |kind, z| track_cost(1000.0, &[[0.0, z], [1000.0, z]], &[], 2, kind);
+        let mtn = |kind, z0, z1| track_cost_t(1000.0, &[[0.0, z0], [1000.0, z1]], &[], &[[0.0, 1000.0, 3.0]], 2, kind);
         for (level, price) in [45.0, 56.25, 84.375, 112.5].into_iter().enumerate() {
             assert!((cost(Monorail, level as f64 * LEVEL_H) - price).abs() < 1e-9);
         }
@@ -1549,6 +1568,13 @@ mod kind_tests {
         }
         let hill = |kind| track_cost_t(1000.0, &[[0.0, 0.0], [1000.0, 0.0]], &[], &[[0.0, 1000.0, 1.0]], 2, kind) - cost(kind, 0.0);
         assert!(hill(Regular) > 0.0 && (hill(Monorail) - hill(Regular) / 2.0).abs() < 1e-9);
+        for level in [-1, -2, -5] {
+            let z = Lv::of(level).m();
+            assert!((cost(Monorail, z) - cost(Regular, z)).abs() < 1e-9, "flat level {level}");
+            assert!((mtn(Monorail, z, z) - mtn(Regular, z, z)).abs() < 1e-9, "mountains level {level}");
+        }
+        assert!((track_cost(1000.0, &[[0.0, 0.0], [1000.0, -LEVEL_H]], &[], 2, Monorail) - cost(Regular, -LEVEL_H)).abs() < 1e-9);
+        assert!((mtn(Monorail, 0.0, -LEVEL_H) - mtn(Regular, -LEVEL_H, -LEVEL_H)).abs() < 1e-9);
     }
 
     #[test]
@@ -1587,7 +1613,7 @@ mod kind_tests {
     }
 
     #[test]
-    fn t4483_monorail_starts_at_ground() {
+    fn cable_starts_at_one() {
         use super::super::{geom::GeomIssue, net::Issue};
         use TrackKind::{Cable, Monorail, Regular};
         let check = |kind, level| line_net([kind; 2], Lv::of(level)).validate(&[0, 1], &[0, 1, 2], &[]);
@@ -1595,18 +1621,17 @@ mod kind_tests {
             Issue::Geom { edge, issue: GeomIssue::LevelRange(v) } => Some((edge, v)),
             _ => None,
         }).collect::<Vec<_>>();
-        assert_eq!(vertices(check(Monorail, -1)), [(0, 0), (1, 0)]);
         // set_node rejects heights outside the global range before edge validation.
         let mut net = line_net([Monorail; 2], Lv::MIN);
         let mut d = net.edge_data(0).unwrap();
         d.pis.push(super::super::geom::Corner::new(250.0, 0.0, 0.0));
         d.ramps.push(super::super::heights::LaidRamp::new(50.0, 250.0, Lv::of(-31)));
         net.set_edge(0, Some(d)).unwrap();
-        let mut bad = vertices(net.validate(&[0], &[], &[]));
-        bad.sort_unstable();
-        assert_eq!(bad, [(0, 0), (0, 1)]);
+        let bad = vertices(net.validate(&[0], &[], &[]));
+        assert_eq!(bad, [(0, 1)]);
         assert_eq!(vertices(check(Cable, 0)), [(0, 0), (1, 0)]);
         assert!(check(Cable, 1).is_empty());
+        assert!(check(Monorail, -1).is_empty());
         assert!(check(Monorail, 0).is_empty());
         assert!(check(Monorail, 1).is_empty());
         assert!(check(Regular, -1).is_empty());

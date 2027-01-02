@@ -26,7 +26,7 @@ Each stretch of an edge costs its length, times the base price a km, times its l
 
 High-speed track is 1.5 times the price of train track. For train, high-speed, tram, monorail, rubber-tired metro and maglev track, a piece with four tracks costs 1.8 times as much as double track. Two separate doubles each cost the full double track price. Where train and high-speed tracks share a piece, each track pays its share at its own type's price. Single track costs 0.6 of that price.
 
-**Other track.** Rubber-tired metro track is priced like train track. Monorail track costs a little more than train track on the ground and less above it, and it can't go underground. Maglev track is US$168.8M a km on the ground, 4.5 times the price of train track, on the ground and underground. A maglev viaduct costs only a little more than the ground. A [cable](cable-cars.md) is US$10M a km at any height.
+**Other track.** Rubber-tired metro track is priced like train track. Monorail track costs a little more than train track on the ground, less above it, and the same as train track underground. Maglev track is US$168.8M a km on the ground, 4.5 times the price of train track, on the ground and underground. A maglev viaduct costs only a little more than the ground. A [cable](cable-cars.md) is US$10M a km at any height.
 
 **Ground isn't always cheap.** Ground-level track through a city has to knock things down, so it adds US$10M for every road it crosses, more for a motorway. A viaduct or a tunnel goes past all of them, so past about 3.8 roads a km a viaduct is cheaper than the ground. Out in the country there's hardly a road to cross and the ground stays cheapest.
 

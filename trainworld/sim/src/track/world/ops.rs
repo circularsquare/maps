@@ -1168,23 +1168,32 @@ impl TrackWorld {
 
     /// Metres of a fitted alignment for the track tool's tag: in each terrain class where the class
     /// is charged (T-1270: off water, at elevation -1 and above), then over water at any level
-    /// (T-1887).
-    pub fn ground_metres(&self, f: &super::geom::Fit) -> [f64; 5] {
+    /// (T-1887), and the terrain surcharge actually charged (in preview units, over `price_scale`)
+    /// for the roughest charged class.
+    pub fn ground_metres(&self, f: &super::geom::Fit, kind: super::params::TrackKind) -> ([f64; 5], f64) {
         let mut out = [0.0; 5];
+        let mut adds = [0.0f64; 4];
         let ground = self.ground_of(f);
         let mut wet = vec![];
         super::cost::water_spans(f.len, |s| { let (x, y, _) = super::geom::pos_at(&f.pieces, s); (x, y) }, self.net.water_mask.as_ref(), &mut wet);
         if ground.is_empty() && wet.is_empty() {
-            return out;
+            return (out, 0.0);
         }
-        super::cost::track_cost_parts_t(f.len, &f.vert, &wet, &ground, 2, super::params::TrackKind::Regular, |level, w, _, class, m, _| {
+        let spec = kind.spec();
+        super::cost::track_cost_parts_t(f.len, &f.vert, &wet, &ground, 2, kind, |level, w, _, class, m, _| {
             if w {
                 out[4] += m;
             } else if level > Lv::of(TERRAIN_MIN_LEVEL - 1) {
-                out[class.min(3) as usize] += m;
+                let c = class.min(3) as usize;
+                let add = level.blend(|l| super::cost::terrain_surcharge(l, class) * spec.terrain_at(l)) / spec.price_scale;
+                if c == 0 || add > 0.0 {
+                    out[c] += m;
+                    adds[c] = adds[c].max(add);
+                }
             }
         });
-        out
+        let add = [3, 2, 1].into_iter().find(|&c| out[c] >= 1.0).map_or(0.0, |c| adds[c]);
+        (out, add)
     }
 
     /// Resources at or above 75% for a level (what T-031 marks on the map).

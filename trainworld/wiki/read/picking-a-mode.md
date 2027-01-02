@@ -7,7 +7,7 @@ Each mode is good at something.
 - **Intercity**: faster than a Train with longer stops, for towns far apart.
 - **High speed**: the fastest thing on rails, for cities far apart. It charges more.
 - **Tram**: cheap track along the streets, with stops near people. Its trains are short.
-- **Monorail**: its own track above the ground. It can't go underground.
+- **Monorail**: its own track, cheaper than train track above the ground.
 - **Rubber-tired metro**: pulls away fast, for stations close together. Its cars cost more to run.
 - **Maglev**: faster than High speed, and much dearer to build. For very long hops.
 - **[Cable car](cable-cars.md)**: little cabins for a short hop over hills or water.

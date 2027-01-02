@@ -744,7 +744,7 @@ fn track_cost_parts_span(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrai
         let wet = water.iter().any(|s| m >= s[0] && m < s[1]);
         // over water the water's surcharge stands for the crossing; the ground's class adds nothing
         let class = if wet { 0 } else { terrain.iter().find(|s| m >= s[0] && m < s[1]).map_or(0, |s| s[2] as u8) };
-        let dear = |l: Lv| l.blend(|w| at_level(&spec.level_mult, w) + terrain_surcharge(w, class) * spec.terrain_mult);
+        let dear = |l: Lv| l.blend(|w| at_level(&spec.level_mult, w) + terrain_surcharge(w, class) * spec.terrain_at(w));
         let i = vert.partition_point(|p| p[0] <= m).clamp(1, vert.len().max(2) - 1);
         let (level, ramp) = if vert.len() < 2 {
             (level_of(vert.first().map_or(0.0, |p| p[1])), false)

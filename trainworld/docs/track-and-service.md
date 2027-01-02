@@ -2746,7 +2746,9 @@ US$100-150M a tunnelled km with its stations (T-805):
 | US$M per km | 225 | 187.5 | 150 | 112.5 | 75 | 37.5 | 75 | 120 | 150 | 180 | 210 |
 
 Past +1 each level up adds 0.5, past -2 each level down 0.4 (T-3691 carried both on). Tram track's table is rail's
-less 0.4 off the ground: 2.6, 2.1, 1.6, 1.1, 0.6 from +5 to +1 and 0.6, 1.2, 1.6, 2.0, 2.4 from -1 to -5.
+less 0.4 off the ground: 2.6, 2.1, 1.6, 1.1, 0.6 from +5 to +1 and 0.6, 1.2, 1.6, 2.0, 2.4 from -1 to -5. Monorail track
+is 0.6x at ground level and 0.75x of train track's multiplier above ground (with half the terrain surcharge), and matches
+train track's multiplier and full terrain surcharge below ground.
 
 In a **sandbox** game [T-728] every price, fare and cost is the same, but no edit is refused for
 money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-panels.md).

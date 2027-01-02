@@ -118,7 +118,8 @@ function rowTip(r: BlueprintItem, noun = "item") {
     // "Cost factor × 3"
     // (tram track pays a share of each, T-2928, T-3004)
     const adds: [string, number][] = [];
-    if (r.ground > 0 && spec.terrain) adds.push([TERRAIN_NAMES[r.ground] ?? t("blueprint.roughGround"), (TERRAIN_SURCHARGES[r.ground] ?? 0) * spec.terrain]);
+    const terrain = level < 0 ? spec.terrainUnder : spec.terrain;
+    if (r.ground > 0 && terrain) adds.push([TERRAIN_NAMES[r.ground] ?? t("blueprint.roughGround"), (TERRAIN_SURCHARGES[r.ground] ?? 0) * terrain]);
     if (r.wet && spec.water) adds.push([t("blueprint.overWater"), WATER_SURCHARGE * spec.water]);
     if (adds.length) {
       factors.push([levelName(level), "=", mult(level)], ...adds.map(([a, m]): [string, string, number] => [a, "+", m]));
