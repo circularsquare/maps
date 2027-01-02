@@ -99,7 +99,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
-- T-8775 [P2] {L:small-fixes} Show the lost graphics box above open windows (taking, 2027-01-01, agent lostbox)
+- T-8775 [P2] {L:small-fixes} Show the lost graphics box above open windows
   - Context: notes/T-7628-leaderboard.md point 4, certain from the code: with a window open (leaderboard, saves) the box sits behind it, Submit feedback can't be clicked and Esc is blocked. The box becomes a modal like every window, open windows stay under it with their text; the kept loss line names them. No player text. Plan: notes/T-8775-plan.md
   - Goal: When the box comes it is on top and its button and keys work; reports name the open window
 - T-4242 [P2] {L:timetables} {waits:T-8763 and T-8764 on master} Weekend riders follow weekend trains
@@ -221,7 +221,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8687, T-8680 and T-8684 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8234 [P3] {L:passing-tracks} Trains trap each other on single track
+- T-8234 [P3] {L:passing-tracks} Trains trap each other on single track (taking, 2027-01-01, agent trapped)
   - Context: Two players: Qiufen at a switchback, Connor at Braintree with a save (Discord 1586381753667428384). Trains stand facing each other for good. Same landing: a late train turning back partway leaves at once, its turnaround cut to nothing. Anita 01-01: clear fixes first. Plan and check (pass, fixes in): notes/T-8234-plan.md
   - Goal: No two trains wait for each other on single track, and a late train turning back partway stands at least 60 s
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
@@ -503,11 +503,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-8165 (its notes, Opening, left out): opening an exact ring with one-way stops repeats one and loses the other; on an automatic line a one-way stop can change to the other way. Stops vanish or the route gets longer.
   - Goal: Opening a loop gives each way the stops its lap made, as both laps are cut at a place on the path
 - T-8729 [P3] {L:track-rework} People change stations along passages, inside the station
-  - Context: Anita 01-01: in a station complex, people changing stations move as a grey bubble in a straight line. She wants them to go along the passageways and platforms and never leave the white station area.
+  - Context: Measure against the commit before it: draw time on the big save and at New York's Penn Station, and the last network piece at load. The landing agent does it tonight.
   - Goal: Every change inside a complex is drawn along passages and platforms, with no frame rate loss on the big save
-- T-8731 [P2] {L:track-rework} Copying track a planned branch starts from no longer crashes
-  - Context: Found 01-01 by random edits on the shipped 0.6 model: ops_for in track/wasm/copy.rs keeps the branch point's old id, then edit.rs:75 is out of bounds. Four copies in a minute stop the track model for good. Repeat: scratch/died06/cliprep.mjs with clip-pre.twt.
-  - Goal: Copying such a piece works, without the planned branch, and a test covers it
 - T-8738 [P3] {L:track-rework} {waits:T-8607 on master, which changes the same files} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
@@ -532,9 +529,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8680 [P2] {L:timetables} Riders who board don't pay a stop's extra time
-  - Context: T-8676, played 01-01: a stop's whole length is added to the ride (app/src/workers/demandPack.ts:173), for people boarding there too, on top of half the gap, so they wait twice; a player reported 'Wait counted twice at timed transfers'. Express stop 31 s to 11:10: 63,250 transit trips to 58,057.
-  - Goal: A longer stop costs the riders staying aboard, and those who board wait once.
 - T-8684 [P2] {L:timetables} {waits:T-8680 on master} A well-timed change shortens riders' wait
   - Context: Anita, 01-01: 'we should try to aim for a well timed change really shortening riders wait if theres a way to do that without tanking performance. people do want it.' Today a change always waits half the gap (sim/src/demand/kernel/search.rs:222); T-4514 reads real gaps only on shared track. Measured in notes/T-8676.md; a sketch in notes/T-7838-plan.md. T-8680, the double count, comes first.
   - Goal: Two lines timed to meet lose riders less waiting than two that just miss, and trip calculation takes at most 5 percent longer on the big save.
@@ -550,9 +544,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8763 [P2] {L:timetables} {waits:T-8680 and T-8607 on master (boardstop holds clockDemand.ts, sometracks holds wasm.rs)} Demand can be told each line's weekend trains
   - Context: Second of T-4242's four landings. The network sent to demand carries weekend trains and hours, also for lines whose way back has other stops. A parameter, off everywhere, decides whether they are read. Plan: notes/T-8763-plan.md.
   - Goal: Weekend trains an hour and hours of service reach the demand workers' message, and with the parameter off nothing sent changes
-- T-8764 [P2] {L:timetables} City and outing populations solve on a second train set
-  - Context: First of T-4242's four landings, Rust only, no figure moves. What an opened zone reads from its pack moves into one shared struct, so a second set costs 37 MB on the typical save, not 95. Plan: notes/T-8764-plan.md.
-  - Goal: A second set of a zone's populations gives the same riders as a freshly opened one and leaves the first untouched
 
 ## Code health
 - T-7596 [P1] {L:accounts-server} {waits:the first deleting pass, done about 12-30} The account's old backups are deleted on the server
