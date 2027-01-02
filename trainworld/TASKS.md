@@ -496,9 +496,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8770 [P2] {L:track-rework} Monorail can go underground
   - Context: Anita 01-01 ~22:00: 'we should probably let monorail go underground oops. turns out they do that a lot irl', then 'actually maybe same cost as normal trains would be fine'. A player asked too (Discord 21:16). Levels as trains, full train price and hill surcharge below ground. Plan: notes/T-8770-plan.md
   - Goal: Monorail track and stations can be built below ground at the price of normal train track there
-- T-8771 [P2] {L:track-rework} A platform waiting on planned track is always charged
-  - Context: T-8607's second review (artifacts/trainworld/review/sometracks-T-8607-final-20270101215159837824-opus.md, finding 1, with its fix): a built station's plain platform on a planned track is never charged once that track is taken out as another type. Also Tram's greyed-out hover says only regular and high speed can be set for some tracks; rubber-tired, monorail and maglev can now too.
-  - Goal: Construct charges that platform once, and the hover names no wrong list
+- T-8771 [P2] {L:track-rework} The greyed Tram button names a wrong list
+  - Context: Since T-8607 some tracks can also become rubber-tired, monorail or maglev, but the greyed Tram button's hover still says regular or high speed only. The line goes. The platform that is never charged is left: six exact clicks, no report, and the repair could charge saves twice (notes/T-8771-plan.md, Left out).
+  - Goal: The hover says only to select all tracks, in every language
 - T-8781 [P2] {L:track-rework} {after:T-8234} A train reversing partway stands fully on its platform
   - Context: Qiufen, Discord 01-01, picture 1: the train's front stops at the platform's middle and half the train stands outside. Line ends already draw this right. Plan and check: notes/T-8781-plan.md, after T-8234 (same guard function). Anita 01-01: clear fixes first
   - Goal: A train reversing partway stands centred on its platform, as far as built track goes on past the stop
