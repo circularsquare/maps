@@ -263,7 +263,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8693 [P3] {L:map-look} {waits:a player meeting it, or the next data run after 0.6 (second plan in report r-aca4235f, about 15 files)} Travel times use the far city's detours and islands
   - Context: Left from T-8685: with the pin in Shizuoka, Toba still counts as about 137 min across the bay, and islands of other cities count as mainland. The detours are in market-zones.bin, but which square is which is only in each city's market pack. Likely way: each city's square list with its land in that file (pipeline/market_drives.py, a data build).
   - Goal: Between two cities the travel time map agrees with the trips in both directions.
-- T-8733 [P1] {L:map-look} {waits:its own short plan from landing 1, being written 01-02} The game notices stray lines and reports them
+- T-8733 [P1] {L:map-look} {waits:T-8732 on master (crashCount.ts)} The game notices stray lines and reports them
   - Context: The cause is found and repaired in T-8752. Left is landing 1 of notes/stray-lines-plan.md, cut down 01-01: a catch in setNetwork that frees both sets and draws once more, one count through T-8743's thrownLine, and a stray-line check when a player sends a report.
   - Goal: A failed map update draws itself again, is counted, and a player's report says if stray lines are on the map
 - T-8742 [P3] {L:map-look} {after:T-8733} Track on Adreno phones without spikes, second try
