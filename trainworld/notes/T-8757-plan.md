@@ -125,3 +125,9 @@ None.
 - trainworld/app/src/workers/stateRows.test.ts
 
 VERDICT: simplest
+
+## Seen later (2027-01-01, the last game run of the straight lines repair)
+60 bursts on ttcm's save, `?patch=check`, log `artifacts/trainworld/scratch/stray-lines/final/run.log`. Besides T-4214: T-4460 (also on plain 0.6 in 12
+bursts), and once each T-1029 (`sampleBand`, `sampleCurve`) and T-4149, which 12 bursts didn't give again on either code. All are made in the worker.
+The builder reads what each compares and says whether this plan's rule mends it too. If one has another cause, it is reported with a
+title, context and goal, not repaired here. Also: I8 names pieces 1283 and 1069 joined 3 m apart (node 1307) after the first edits (T-8759).

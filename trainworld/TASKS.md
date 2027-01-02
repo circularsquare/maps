@@ -496,9 +496,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8759 [P3] {L:track-rework} {waits:T-8757's browser run on that save; then close it, harmless (notes/T-8759-plan.md)} A New York save opens with the red I8 banner
   - Context: ttcm's save (artifacts/trainworld/scratch/stray-lines/saves/rateast.save) opens on 0.6's code with I8, 2 places, worst node 1112: a platform's pushed rail has a 3 m kink on piece 938. Dev builds show the banner, players only see the kink. Earlier case T-8365, an old platform that fills its piece.
   - Goal: The save opens without the banner, or the kink is straightened when it loads
-- T-8760 [P1] {L:track-rework} {waits:T-8607 on master (issues and text files), and the joins run on 0.6} Maglev and monorail track snaps to built track
-  - Context: Discord 01-01 19:02, 0.6. No fault by reading: own type snaps like rail, other types are passed over by rule R109 without a word. First one game run: join a double monorail's and maglev's end and middle with the same type; if it fails it's a real bug. Else a tag over track that can't be joined. notes/maglev-snap-2027-01-01.md.
-  - Goal: The track tool says why it doesn't snap to track of another type, and joins its own type at ends and middles
+- T-8760 [P1] {L:track-rework} {waits:T-8607 on master (issues and text files)} Tell players why track or stations can't go there
+  - Context: Max Xiong, 01-01: maglev and monorail cannot snap to built track. Run on 0.6: both join their own type at ends and middles, so only the silent pass over another type is left. Anita's yes 19:33 for a tag, and the same for stations. Plan and two checks in notes/T-8760-plan.md.
+  - Goal: Resting a tool on track it can't use says why, and never where a click would work
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first

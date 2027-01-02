@@ -169,4 +169,4 @@ VERDICT: simplest
   gets the reason only when the track it is on is on the same level.
 - `wrongTrack` gives nothing when `edgesNear` gives null (zoomed far out), so it never scans the whole network.
 - The new key goes in its alphabetical place in en.json and context.json; run checks/i18n.mjs.
-- The monorail and maglev joins (step 1) are run on 0.6's code apart from this task; start only when that run has reported.
+- Step 1 is done (01-01, 0.6's code): double monorail and double maglev join their own type at the end and the middle, both ways, eight of eight.
