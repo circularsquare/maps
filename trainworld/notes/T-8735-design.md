@@ -33,8 +33,9 @@ What is known while drawing: zones within 4.5 km of a downloaded one come whole,
 | Curves, ramps, crossings, platforms, room | Yes, needs no map | Same answer |
 
 Why: Construct checks each piece again, and a fault a blueprint already had still counts once the piece is built (`same_fault`, `world/reroute.rs`).
-**Smallest rule: water refuses track and stations when they are drawn or changed, never at Construct.** In `same_fault`, these three faults are let
-through if the piece had them before Construct. No marker to save: drawing refuses known water, so only water learned later gets through.
+**Smallest rule: water refuses track and stations when they are drawn or changed, never at Construct.** Construct says it is
+Construct, and the check drops these three faults (`T-8773-plan.md`). A change in `same_fault` alone, as this note said first, would still refuse a built piece
+that was dragged and waits to be constructed. No marker to save: drawing and dragging refuse known water, so only water learned later gets through.
 It is priced as over water. The player sees flat track across a river, and can raise it. R120's wording changes to "refused when drawn".
 Shipping all water in the app instead is too big: 325 MB zipped for 4,953 zones [measured].
 
@@ -50,7 +51,8 @@ disabled move. Landing 8 treats "not downloaded" as disabled, decided by place (
 - **Message**: some built: "Constructed for $303M. Johor Bahru isn't downloaded, so the blueprint there stays." Nothing built: "Johor Bahru isn't downloaded."
 
 ### Also for landing 8
-- Decide by zone outline, never by missing map: with only Singapore's map pieces v0.6 constructed 11 km into Johor Bahru [seen]. Land in no zone is outside.
+- Decide by zone outline, never by missing map: with only Singapore's map pieces v0.6 constructed 11 km into Johor Bahru [seen].
+  A place is there if its nearest zone within 40 km is downloaded; zones have gaps between them (Canada's cover 24% of its land).
 - Construct waits for the water of every zone whose **box** is within 2 km, so a far zone with a big box could block it inside a downloaded place. Skip those.
 - A missing mask is asked for again, after a second, at every preview. The app must answer "not downloaded" at once, or drawing there lags.
 - Near coasts out there the coarse map can call land sea, so a ground station can be refused while drawing. One level up works.

@@ -20,7 +20,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: The data run, after 0.6's release branch, together with T-8634's and T-8642's. Every download is approved and the map reading tool is installed. Then attractions.json, the doc counts and the changelog item.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
-- T-7723 [P3] {L:world-tooling} {waits:the bus planner's own plan for the first step, asked 01-01 22:10} Driving in the hills inside a zone is too fast
+- T-7723 [P3] {L:world-tooling} {waits:the bus planner's own plan for the first step, asked 01-01 22:10} Driving in the hills inside a zone is too fast (taking, 2027-01-01, agent hillspacks)
   - Context: Settled by Anita 01-01: main roads and highways take 1.5 times as long in high hills and 2.5 times in mountains, by the map's classes round both ends, buses too. Goes with the bus update after 0.6, its data as the last data pass. Plan checked: notes/T-7723-plan.md. Pipeline part world data's, sim halves the trainworld orchestrator's.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
@@ -100,8 +100,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
 - T-8775 [P2] {L:small-fixes} Show the lost graphics box above open windows
-  - Context: notes/T-7628-leaderboard.md point 4, certain from the code: with a window open (leaderboard, saves) the box sits behind it, Submit feedback can't be clicked and Esc is blocked. Same task: the kept graphics loss line names the open window or none, so the next report tells chance from cause. No player text.
-  - Goal: When the box comes, open windows close and its button and keys work; reports name the window
+  - Context: notes/T-7628-leaderboard.md point 4, certain from the code: with a window open (leaderboard, saves) the box sits behind it, Submit feedback can't be clicked and Esc is blocked. The box becomes a modal like every window, open windows stay under it with their text; the kept loss line names them. No player text. Plan: notes/T-8775-plan.md
+  - Goal: When the box comes it is on top and its button and keys work; reports name the open window
 - T-4242 [P2] {L:timetables} {waits:T-8763 and T-8764 on master} Weekend riders follow weekend trains
   - Context: Her yes 01-01 19:33. A setting, off by default, not on phones. Plan notes/T-4242-plan.md: landings 1 (T-8764) and 2 (T-8763) first; 3, weekend riders calculated on weekend trains (Opus, 280 min), and 4, the control in Settings, are this task.
   - Goal: With the setting on, weekend riders follow each line's weekend trains; off, every figure is today's
@@ -393,6 +393,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 01-01, in her words file: draw a depot like a station box, its size is its capacity. Lines ending nearby keep buses there overnight by themselves and cost slightly less. While placing you see which lines could use it, then how full it is. The line isn't drawn to it. Part of the bus update.
   - Goal: A player places one depot, sees which lines use it and how full it is, and those buses cost less
   - Plan: notes/bus-depots-plan.md
+- T-8776 [P2] {L:buses} One function gives a drive's minutes everywhere
+  - Context: First step of the bus update that can start before the double decker (notes/bus-update-plan.md landing 5, for T-7723's hills): a car's speed at each end of a trip comes from one place, no figure changes. Plan: notes/T-8776-plan.md
+  - Goal: Hills can be added to driving in one place; every trip figure stays equal to the bit
 - T-8333 [P2] {L:edit-speed} {waits:package F waits for T-8203 and T-8370 on master} Small changes no longer go through the whole network
   - Context: Package F: the sim's whole-list scans, after T-8203 and T-8370.
   - Goal: Pointer, map moves, clock states and edits on a big save do only the changed or visible part, each checked place fixed or named with a reason
@@ -555,7 +558,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
+- T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less (taking, 2027-01-01, agent hoverkeep)
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
 - T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts
