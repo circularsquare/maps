@@ -1,5 +1,7 @@
 # T-8784 plan: a train's sideways place is kept only for the samples it was worked out from
 
+**Call made mid-build, 01-02 01:21 (orchestrator, to bandkeep):** Opus passed your work with nothing to fix. One thing is open: you call the T-6974 stopClick error of 't4153-net.mjs 2 12' on rateast.save pre-existing, but there is no result from master. Run master's own check, unchanged, from the maps root with the same save and seeds (node trainworld/checks/t4153-net.mjs 2 12 <the same save argument>), and compare. If master gives the same error: say so with both lines. If master passes, the stand-in worker that now places lines brings it out: say which value differs, by how much, on which line and run, and from the code whether a player would see it (a train drawn off its track when a stop is removed?) or whether only the check's stand-in differs from the real worker. Don't repair it, change no files except a few lines in notes/T-8784.md. At most 10 lines.
+
 Written 2027-01-01 against master. Cause of the T-1029 message: read in the code and replayed. Cause of the T-4149 message: not found.
 T-4460: its own cause, read only. No goal is made less true, nothing differs from the ask except that T-4149 stays open (see "Left open").
 
