@@ -114,7 +114,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8740 [P3] {L:steam} Real railways packed per country for the download
   - Context: notes/T-8740-plan.md, landing 1: tools/offline_layers.py plan, rails and check, from noritetsu's held files, no download. Only OpenStreetMap's names and places go in.
   - Goal: A country's real railways are packed from held files, with only OpenStreetMap's names and places
-- T-8741 [P3] {L:steam} Free satellite pictures are made for one country (taking, 2027-01-02, agent satfix)
+- T-8741 [P3] {L:steam} Free satellite pictures are made for one country
   - Context: Hong Kong is made and looked at, then Puerto Rico
   - Goal: One country's tiles to zoom 14 look like the samples, with size and time measured
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
@@ -137,7 +137,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: notes/T-8772-plan.md. OpenFreeMap's tiles, only the layers the game reads, zoom 0 to 14, in the tile file of T-8740, 40 km around a zone where no other zone lies, a world file to about zoom 6. Singapore first, about 14 MB in 660 tiles: needs Anita's yes. Neon, one Opus review of the layers.
   - Goal: Singapore's streets, water and names are in one checked file, and the game draws and routes as online
 - T-8794 [P3] {L:steam} {after:T-8741} Satellite pictures cut per zone for the download
-  - Context: notes/T-8772-plan.md, end. tools/satellite.py makes a whole country; the download wants a file a zone, with sizes the list of places reads. Neon.
+  - Context: notes/T-8772-plan.md, end. tools/satellite.py makes a whole country; the download wants a file a zone, with sizes the list of places reads. satellite.py is at 1,995 of its 2,000 lines, so the cutting goes in a file of its own. Neon.
   - Goal: Each zone of Hong Kong and Puerto Rico has its satellite file, and no tile on a shared edge is missing
 - T-8795 [P3] {L:steam} {after:T-8793 and T-8792} Downloaded game reads the street map from disk
   - Context: notes/T-8772-plan.md, end. One more row in T-8792's lookup. The map's index comes from the web first and from disk when that fails; the lookup ignores the date in a tile's address, since OpenFreeMap changes it with every edition. Astra.

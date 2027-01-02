@@ -97,3 +97,9 @@ None: the rule is replaced in place. The old sentence in the doc and the functio
 Estimate: 60 minutes to landed. Builder: **Astra**. One function, the rule and the exception are settled, and the tests and the count catch a wrong answer. Opus isn't needed; the usual review after it.
 
 VERDICT: simplest
+
+## After the plan check (orchestrator, 01-02 05:00; these win over the text above)
+Check: notes/T-8797-check.md, passed with fixes. Astra builds it, an Opus review follows (it changes which train runs what on every line that cuts trains).
+- **One more reader:** `sim/src/track/gap_pass.rs` takes `t.next` and `t.takes` from `line_trips_plain` and works out how far a departure may shift (`room`). With the later train on the departure there is less room, so the 90 s gap and auto-spaced lines sharing track can move by seconds in hours when trains are cut. `timing::floor` reads those moves too, not only the player's. Read both; the landing's figure comparison names the lines that moved and why.
+- In `hand_over` the waiting train is replaced in its place (`*wait.front_mut() = i`), never popped and pushed back, so a train held over an edit keeps its turn.
+- `count.js` takes its ready time from the moved draw time, so a train the player moved can show up as a swap: explain those, don't chase them. On a busy computer its 8 s wait can run out before the hour's trips are there: wait for them.
