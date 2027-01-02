@@ -118,7 +118,8 @@ with no flat portion.
 
 **Balance.** The native Furness solve ships each cell's zone and two factors per zone.
 `joint_gravity` balances groups of packs connected by pairs within the cutoff. Each scales to
-its own jobs, with exact worker rows and Anderson mixing to column tolerance. Compare each column
+its own jobs, with exact worker rows and Anderson mixing to column tolerance. Each step also sets
+one factor per solved pack so that its commuters in and out agree. Compare each column
 factor divided by jobs to its pack's job-weighted geometric mean under the same curve (M7).
 Capped zones can leave jobs empty or take surplus workers. All uncapped columns in that pack
 share the resulting fill ratio, keeping net exchange zero. The gravity header records the band,

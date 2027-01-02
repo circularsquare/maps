@@ -482,11 +482,12 @@ over every job in reach, in its own zone or another, so moving a zone line moves
   harder or more weakly than its pack's mean, its pack's other zones filled at one ratio so the
   pack's net exchange stays nil.
 - **The balance** (T-297) is solved per group of packs joined by any pair within the cut (groups
-  share no commuter). Each group runs Furness steps with Anderson mixing of the last 12 steps, until
-  every column inside the pull band meets its pack's fill of its jobs to 1e-8 relative (its homes
-  exactly), about 40 steps; a group of thin packs held hard at the band takes several hundred. The tolerance is
-  tight because weakly joined packs and regions leave slow modes: a looser residual leaves factors
-  percents off (notes/T-297.md).
+  share no commuter). Each group runs Furness steps with Anderson mixing of the last 12 steps.
+  Each step ends with one factor per solved pack (T-8726) so that as many commuters come into a
+  pack as leave it. Without this correction, commutes between packs were 4 to 6% off at the stop.
+  The solve stops when every column changes by less than 0.5% (`intercity.SETTLED`, 20 to 22 steps
+  for Romania). After 20 steps without a smaller maximum change, the solver gives up and
+  `intercity.py` refuses the result.
 - **Groups form themselves** (T-539, `intercity.py --group auto [ids]`): two registered packs are in
   one group when their outlines (`<id>.boundary.geojson`) come within 50 km of each other, chained,
   across national borders too; a pack with no neighbour that close stands alone and is not solved.

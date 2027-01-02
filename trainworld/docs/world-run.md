@@ -323,7 +323,8 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   Use `build` or `rebuild` to gate it again. A rebuild restores a missing registry entry for a
   gated row along with its market pack (a register failure there is
   a run fault, the rows staying gated; so is a solve whose max column error is still over `intercity.SETTLED` at its
-  step cap or out of time, the stage dropped before anything merges, T-5913; intercity itself writes no pack,
+  step cap, after 20 steps without gain, or out of time, the stage dropped before anything merges,
+  T-5913; intercity itself writes no pack,
   commutes or report from an unsettled solve). A unit's successful solve and re-gate stamps `gate_sha` again on every gated
   member. A pack with no country in its header (tor, lon, par, sao) takes the registry's
   `country`. Each solve unit a gated pack joined is solved once. A unit covers one country's part

@@ -294,22 +294,28 @@ pub fn solve(args: Vec<String>) {
         }
         s
     };
-    // one half step over the zones `zs`: for each zone g, sum_h v_h w(g, h) over its pack and across.
+    // one half step over the zones `zs`: for each zone g, sum_h v_h w(g, h) over its pack and across, by h's pack.
     // Threads take blocks of zones as they free up: a New York zone costs ten of a small pack's.
-    let sums = |v: &[f64], rows: bool, zs: &[usize]| -> Vec<f64> {
-        let vals = par_map(zs, threads, &|g| {
+    let split = |v: &[f64], rows: bool, zs: &[usize]| -> joint_balance::Split {
+        let one = |g: usize| {
             let p = &packs[zp[g] as usize];
             // the decay is symmetric within a pack; across packs the home end's curve
-            let mut acc = within(p, g - p.off, v);
-            cross(g, rows, &mut |h, w| acc += v[h] * w);
-            acc
-        });
-        let mut out = vec![0f64; nz];
-        for (&g, x) in zs.iter().zip(vals) {
+            let mut by = vec![(zp[g], within(p, g - p.off, v))];
+            // `cross` goes pack by pack
+            cross(g, rows, &mut |h, w| match by.last_mut() {
+                Some(l) if l.0 == zp[h] => l.1 += v[h] * w,
+                _ => by.push((zp[h], v[h] * w)),
+            });
+            by
+        };
+        let vals = par_blocks(zs.len(), 16, threads, &|| (), &|_, r| zs[r].iter().map(|&g| one(g)).collect::<Vec<_>>());
+        let mut out = vec![vec![]; nz];
+        for (&g, x) in zs.iter().zip(vals.into_iter().flatten()) {
             out[g] = x;
         }
         out
     };
+    let sums = |v: &[f64], rows: bool, zs: &[usize]| joint_balance::whole(&split(v, rows, zs));
 
     // ---- groups of packs joined by a pair within the cut: they share no commuter, so each is
     // balanced alone and stops when it has converged
@@ -507,11 +513,11 @@ pub fn solve(args: Vec<String>) {
     let mut band = vec![(0f64, f64::INFINITY); np];
     let mut fill = vec![1f64; np];
     let mut edge = vec![false; nz];
-    let (mut iters, mut err) = (0, 0f64);
+    let (mut iters, mut err, mut in_minus_out) = (0, 0f64, 0f64);
     for grp in &groups {
         let zs: Vec<usize> = grp.iter().flat_map(|&pi| packs[pi].off..packs[pi].off + packs[pi].z.n).collect();
         let name = grp.iter().map(|&p| packs[p].id.as_str()).collect::<Vec<_>>().join("+");
-        let b = joint_balance::balance(&ob, &db, &col, &base_row, &base_col, &zs, &zp, np, cap, &|v, rows| sums(v, rows, &zs), tol, max_iters, mix, &mut |k, e, g| {
+        let b = joint_balance::balance(&ob, &db, &col, &base_row, &base_col, &zs, &zp, np, cap, &|v, rows| split(v, rows, &zs), tol, max_iters, mix, &mut |k, e, g| {
             if k % 10 == 0 {
                 let p = &packs[zp[g] as usize];
                 eprintln!("  {name}: step {k}, max column change {e:.2e} (in {} zone {}), {:.0} s", p.id, g - p.off, (now_ms() - t0) / 1000.0);
@@ -527,6 +533,11 @@ pub fn solve(args: Vec<String>) {
             fill[pi] = b.fill[pi];
         }
         eprintln!("{name}: {} Furness steps, max column change {:.2e} (rows exact), {:.0} s", b.steps, b.err, (now_ms() - t0) / 1000.0);
+        let gap = |pi: usize| (b.exchange[pi].0 - b.exchange[pi].1).abs();
+        let most = grp.iter().copied().max_by(|&x, &y| gap(x).total_cmp(&gap(y))).unwrap();
+        let share = grp.iter().map(|&pi| gap(pi)).sum::<f64>() / b.between.max(1e-300);
+        eprintln!("  in minus out: {:.3}% of {:.0} commuters between packs, most at {}: {:.0} in, {:.0} out", 100.0 * share, b.between, packs[most].id, b.exchange[most].0, b.exchange[most].1);
+        in_minus_out = in_minus_out.max(share);
         iters = iters.max(b.steps);
         err = err.max(b.err);
     }
@@ -801,7 +812,7 @@ pub fn solve(args: Vec<String>) {
         "curves": packs.iter().map(|p| (p.id.clone(), json!([p.curve.pow, p.curve.km, p.curve.flat_km]))).collect::<serde_json::Map<_, _>>(),
         "by_pack": by_pack,
         "commuters": tj, "within": total_within, "cross": total_cross,
-        "border_pairs": table, "iterations": iters, "max_error": err, "cut_km": cut_km,
+        "border_pairs": table, "iterations": iters, "max_error": err, "in_minus_out": in_minus_out, "cut_km": cut_km,
         "pull_cap": if cap.is_finite() { json!(cap) } else { Value::Null },
         "held": packs.iter().enumerate().filter(|(_, p)| !p.fixed).map(|(pi, p)| (p.id.clone(), json!(held[pi]))).collect::<serde_json::Map<_, _>>(),
         "long": {"share": long_share, "km": [r0, r1], "commuters": long_km.0, "mean_km": long_km.1 / long_km.0.max(1e-9), "within_pack": long_km.2},
@@ -1170,12 +1181,12 @@ mod tests {
             let bf = if (i < 2) == (j < 2) { 1.0 } else { 0.05 };
             bf * (-((px[i] - px[j]).abs() / 1000.0) / 20.0).exp()
         }).collect();
-        let sums = |v: &[f64], rows: bool| -> Vec<f64> {
-            (0..4).map(|g| (0..4).map(|h| v[h] * if rows { w[g * 4 + h] } else { w[h * 4 + g] }).sum()).collect()
-        };
         let zs = vec![0, 1, 2, 3];
         let z0 = vec![0.0; 4];
         let part = vec![0u16, 0, 1, 1];
+        let sums = |v: &[f64], rows: bool| -> joint_balance::Split {
+            (0..4).map(|g| (0..4).map(|h| (part[h], v[h] * if rows { w[g * 4 + h] } else { w[h * 4 + g] })).collect()).collect()
+        };
         let base = joint_balance::balance(&o, &jobs, &jobs, &z0, &z0, &zs, &part, 2, f64::INFINITY, &sums, 1e-10, 500, 8, &mut |_, _, _| {});
 
         let empty_net = border_slice::parse_net_commuting(&json!({"rows": []}));
