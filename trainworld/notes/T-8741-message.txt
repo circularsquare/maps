@@ -1,0 +1,13 @@
+Subject: using Earth Index Imagery in a game
+
+Hi!
+
+I make trainsworld, a game where you build train lines on a map of the real world. I'd like to use your Sentinel-2 mosaics (Earth Index Imagery V7, plus the 2022 and 2023 yearly ones) as the satellite view in the version people download. They look great, and the CC BY license is a big help.
+
+To make the tiles I'd read about 2.5 TB once, 4 TB at most, from the public Source Cooperative bucket. I'd keep it slow, spread it over a day or so, and then serve the finished tiles from my own storage, so players would never load anything from you.
+
+The game would credit you as "Earth Genome, CC BY 4.0, contains modified Copernicus Sentinel data" with a link.
+
+Is that okay with you? If there's a better time or place to read from, or you'd like the credit worded differently, tell me and I'll do that.
+
+Thank you for making these!

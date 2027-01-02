@@ -130,9 +130,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8740 [P3] {L:steam} {waits:T-8739, which gives every layer one address} Hills and real railways packed per place for the download
   - Context: notes/T-8736-plan.md: hills at zoom 12 (1 MB Singapore, 28 MB New York), railways per country (up to 49 MB). Try the hill packer on Singapore and Toronto first; read the railway sources' terms that are unread. Anita 01-01 wants them in the first release.
   - Goal: A downloaded place has its hills and real railways without internet, within the licences
-- T-8741 [P3] {L:steam} {waits:its agent checks the seams (01-01 evening)} Seams between squares of the free satellite pictures are checked
-  - Context: Anita 01-01 ~21:50 on satellite-compare-2.png: 'yes this is fine. can have the 2 versions': today's pictures online, the free ones in the download. One world rule mends 12 of 13 weak cities (notes/T-8741.md). Left: two neighbouring squares may pick different years. Then the size and cost of a run, and a message to Earth Genome that Anita sends.
-  - Goal: No visible line where two squares meet, or a rule that hides it
+- T-8741 [P3] {L:steam} Free satellite pictures are made for one country
+  - Context: Rule settled and seams hidden (notes/T-8741.md; Anita 01-01 'yes this is fine. can have the 2 versions'). Left: the program that makes the tiles, tried on one country here, before the whole world on a rented machine (10-15 hours, about 14-32 dollars, her own yes) and after Earth Genome has answered her message.
+  - Goal: One country's tiles to zoom 14 look like the samples, with size and time measured
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
 - T-8753 [P3] {L:steam} {after:T-8736} {waits:T-8736 (Anita 01-01 19:10: start unsigned, both packing tools may be downloaded)} The downloadable game is packed into an installer for Windows
   - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list. The page put in desktop/dist/ must be without the lines deploy.py puts ahead of the doctype, or the app refuses it. Plan: notes/T-8753-plan.md
