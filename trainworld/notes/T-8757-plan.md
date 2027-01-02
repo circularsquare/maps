@@ -1,5 +1,7 @@
 # T-8757: the early patch and the full state name different ways back after a stop edit
 
+**Call made mid-build, 01-01 23:05 (orchestrator, to linetail):** Rust runs are free again, if your task needs one (agent_cargo.py, through the cores ledger).
+
 Planned 2027-01-01 from reading only. Nothing run, no code changed. **[read]** in code, **[log]** in saved console lines, **[likely]** not proven.
 
 **Short answer: the patch is right, and the colored line is drawn on the new path at once. The check compares two different things. The fix is in the check.**
