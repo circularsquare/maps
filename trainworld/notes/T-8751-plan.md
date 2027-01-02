@@ -1,5 +1,7 @@
 # T-8751 plan: the trip explorer's walks between stations follow the passages
 
+**Call made mid-build, 01-02 03:45 (orchestrator, to walkline):** Good, the code is right and the one reader is what I wanted. One thing in your picture of Tokyo: at a dead end the line goes from the dot up to the platform's middle and then back down to the passage, so it runs past the passage and doubles back. Where the dot differs from the walk's end, the dot takes that end point's place instead of being added before it (both ends alike, so a walk of two points becomes dot to dot). Same picture again, typecheck, the test, gates, report.
+
 Anita 01-01, asked whether the trip explorer and "Random rider" should follow the passages where they draw a change between stations as a straight dashed line: "yea sure".
 
 Starts after T-8729 has landed. Read on master and in T-8729's tree (`walkways`, unfinished on 2027-01-01), so check the names below against what landed. Nothing was run.
