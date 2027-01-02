@@ -5,7 +5,7 @@ For the big picture, read [the code tour](code-tour.md). Paths start at `trainwo
 `artifacts/`, `venv/`, `.tw-trees/`, `.tw-snap-target/` and `.github/` are at the maps root.
 Run commands from the maps root. For Python steps shown by script name, use `venv/Scripts/python.exe` and the path from that root.
 
-[Simulation](#sim-the-rust-crate) · [Browser](#app-the-browser-game) · [URL switches](#url-switches) · [Build](#build) · [Checks](#checks-standing-checks) · [Tools](#tools-orchestrator-benches-deploy-and-ops) · [Pack build order](#pack-build-order)
+[Simulation](#sim-the-rust-crate) · [Browser](#app-the-browser-game) · [URL switches](#url-switches) · [Build](#build) · [Downloadable game](#desktop-the-downloadable-game) · [Checks](#checks-standing-checks) · [Tools](#tools-orchestrator-benches-deploy-and-ops) · [Pack build order](#pack-build-order)
 
 ## sim/: the Rust crate
 
@@ -484,6 +484,14 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `tools/release/riders_check.py` compares [riders on real networks](world-run.md#riders-on-real-networks) across freezes using `tools/perf_bench.mjs`.
 - `app/public/`: `preview.png` (1200x630), `manifest.webmanifest` + icons (installable web app, no service worker), `fonts/`
 
+## desktop/: the downloadable game
+
+An Electron window on the built page, plain JavaScript with no build step. `package.json` names the Electron version; nothing is installed by npm.
+
+- `main.cjs`: the window, its locks (what the page may ask for, where links open) and closing, which waits for the page's save through `twClosing` (`app/src/main.ts`). A crashed page is loaded again. Saves live in `trainsworld` under the user's app data.
+- `files.cjs`: answers every `app://` request: the built game's files, and the web's files under `net/<host>/` from `files/<host>/` in the app's data folder, else from the web. It holds the one list of web hosts.
+- `trial.mjs`: runs the app on a hidden desktop against Chrome on the same build. `files.test.mjs`: the answers and the lists, in Node.
+
 ## checks/: standing checks
 
 [Checks index](../checks/INDEX.md) lists the checks. Regenerate with `venv/Scripts/python.exe trainworld/tools/checks_index.py`.
@@ -535,6 +543,7 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 - `changelog.py`, `checks_index.py`, `agent_tokens.py`, `code_health.py`, `verdict.py`: changelog, checks index, tokens, health metrics, verdicts
 - `agent_cargo.py` keeps a build folder under `.tw-trees/_build/` until the tree closes. `snap_wasm.py` shares full builds in `.tw-snap-target/wasm-store` and marks `app/src/wasm/full.json`.
   See `win_pin.py` for Windows core and I/O pinning at spawn and ending a build with its process.
+- `hidden_desktop.py` runs a Windows program on a desktop of its own, where nothing it opens can show on the screen. `desktop/trial.mjs` uses it.
 - `gemini_agent.py`, `claude_agent.py` and `codex_agent.py` run unattended workers. Use `worker_messages.py` and `question.py` for communication with the orchestrator. Each runner has a matching audit script.
 - `rebuildq.py`, `inbox.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, orchestrator pipe inbox, locks, scratch sweep, quiet tests
 - `stalled.py`: queue jobs Anita asked for that failed or waited over a day, in her words (the world-data orchestrator runs it)

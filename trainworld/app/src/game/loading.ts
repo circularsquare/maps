@@ -377,7 +377,7 @@ if (typeof document !== "undefined") {
 /** T-2545, T-7121: iOS may reload a page that ran out of memory without a word. A flag in sessionStorage is set
  * when a game starts loading, stays through play (`playing: true`) once in a slot, and is cleared only when the page
  * leaves on purpose (`pagehide`) or starts the next pick; found still set at the next start, the last game died, and
- * main.ts retries it or says so. */
+ * main.ts retries it or says so. desktop/main.cjs reads `playing` too. */
 const LOAD_FLAG = "tw-load-started";
 /** T-3927: what the flag also holds, so a report after a died load says which game it was: the kind, the zones, the
  * save's station and line counts, the last step reached and when (ms since the pick). No slot name or account.

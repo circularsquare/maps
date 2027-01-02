@@ -313,7 +313,10 @@ render(h(MapTopLeft, null), demandSelectorRoot); // the demand buttons and the s
 let earlyClient: ClockClient | null = null;
 const saveGame = () => earlyClient ? earlyClient.saveBeforeReload() : Promise.resolve();
 // T-4408: through the slot switch's own save, which waits for the write and says if it failed
-retryLoadsInPage(() => new Promise<void>((done, fail) => (earlyClient ? saveThen(done, fail) : done())), stayInSlot); // T-3933: a load the page sees run out of memory opens again one step lighter
+const saveToLeave = () => new Promise<void>((done, fail) => (earlyClient ? saveThen(done, fail) : done()));
+retryLoadsInPage(saveToLeave, stayInSlot); // T-3933: a load the page sees run out of memory opens again one step lighter
+// for the downloadable game's window (desktop/main.cjs), which saves before it closes
+Object.assign(window, { twClosing: { save: saveToLeave, stay: stayInSlot } });
 // T-3582: the browser refused the page graphics mid-game: the game is saved before the player reloads
 onGraphicsGone(() => { void saveGame(); });
 // T-5512: single top-centre stack so tool bars, selection bar, and error notices (T-2657, T-2962, T-3314, T-4109) never overlap

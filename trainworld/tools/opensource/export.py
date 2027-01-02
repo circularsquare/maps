@@ -34,7 +34,7 @@ FILES = os.path.join(HERE, "files")
 
 # paths under trainworld/ that are copied (prefix match on whole path parts)
 INCLUDE = [
-    "app", "sim", "pipeline", "checks", "docs", "wiki", "tools", "SPEC.md",
+    "app", "desktop", "sim", "pipeline", "checks", "docs", "wiki", "tools", "SPEC.md",
 ]
 
 # removed from INCLUDE; a trailing / means a folder, otherwise fnmatch on the whole path
@@ -50,7 +50,7 @@ EXCLUDE = [
     "checks/agent-tree.mjs", "checks/dev-nowatch.mjs", "checks/snapbuild*.cmd", "checks/smoke8800.cmd",
     "checks/keep_hunks.py", "checks/token_usage.py", "checks/runner_fixes.py",
     # generated or heavy and rebuilt locally
-    "*/__pycache__/*", "*.pyc", "app/node_modules/", "app/dist/", "app/src/wasm/", "sim/target/",
+    "*/__pycache__/*", "*.pyc", "app/node_modules/", "desktop/node_modules/", "desktop/dist/", "app/dist/", "app/src/wasm/", "sim/target/",
     "wiki/.gitignore",
 ]
 

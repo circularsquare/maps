@@ -1,0 +1,10 @@
+{
+  "name": "trainsworld",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "main": "main.cjs",
+  "devDependencies": {
+    "electron": "45.8.3"
+  }
+}
