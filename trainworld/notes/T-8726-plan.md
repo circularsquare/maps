@@ -1,5 +1,7 @@
 # T-8726 plan: one factor per pack in every step of a country's solve (closes T-5848 too)
 
+**Call made mid-build, 01-02 00:23 (orchestrator, to newtonfit):** You were right to stop: workers change nothing through git, and the plan's step 1 was wrong to ask for it. Step 1 is corrected: write the patch's change into joint_balance.rs and joint_solve.rs with your editing tool, as your own edit, then compare your git diff of both files with the patch file line by line; they must say the same. Then the three docs, the filtered tests, gates and check, as planned. World data's solve waits for this from about 2:40, so aim for 'Code written' within 30 minutes; leave test --full to the landing. The cores are full: claim through the ledger as usual.
+
 Planned 2027-01-01 on master 8b7e32c4d, whose two solver files are those of 526eef01d. The code is written and tried; the builder applies it:
 `artifacts/trainworld/scratch/romania/plan/T-8726.patch` (two files, +238/-32). Figures: `artifacts/trainworld/scratch/romania/result3.md`.
 Track rules, edit time, controls and saves: don't apply (an offline program; the game never runs it).
@@ -29,7 +31,7 @@ At today's stop, a country's packs are all too high or too low together against 
 - **Neighbor units are still held at the factors they have** when a unit is solved, as today. This makes each unit's own solve right; it doesn't solve India's states together.
 
 ## Steps
-1. `git apply artifacts/trainworld/scratch/romania/plan/T-8726.patch` from the tree's root (give the full path). No other code.
+1. Write the change of `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/romania/plan/T-8726.patch` into the two sim files with your editing tool (workers may not use `git apply`), then read `git diff` of both files against the patch line by line: they must say the same. No other code.
 2. Docs, below.
 3. `agent_cargo.py check`, then `agent_cargo.py test joint_` and `agent_cargo.py test --full` as a landing needs.
 
