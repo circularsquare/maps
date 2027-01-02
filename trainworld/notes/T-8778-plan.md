@@ -1,5 +1,7 @@
 # T-7723, the car half: driving is slower in high hills and mountains
 
+**Call made mid-build, 01-02 04:54 (orchestrator, to hillcars):** Opus passes it with no findings (artifacts/trainworld/review/hillcars-T-8778-code-written-20270102045318788013-opus.md). The fixture is yours to put right: read the incomplete market pack without the unwrap, so that the test sees the refusal itself; the expected result stays. Then agent_cargo.py check, test hill_drive, gates, and report. Leave test --full and the figure comparison on both saves to the landing: the computer is full tonight.
+
 Planned 2027-01-01 against master a9fe873df and the code `T-8776-plan.md` makes, by reading; nothing built. Landing 8 of `bus-update-plan.md`. The rule, its strength and its evidence are `T-7723-plan.md`'s (checked; Anita's yes 01-01); this is that plan's "Demand" half, made smaller by T-8776.
 Needs T-8776 on master. `HIGH_HILLS_X`, `MOUNTAINS_X` and `hill_x` in `shared/mod.rs` come with whichever half lands first (`T-8777-plan.md` has their shape). The data can come before or after.
 
