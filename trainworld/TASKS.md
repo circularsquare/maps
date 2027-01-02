@@ -111,7 +111,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8753 [P3] {L:steam} The downloadable game is packed into an installer for Windows
   - Context: The packed game passes its hidden trial (notes/T-8753.md), then the installer
   - Goal: One file a player downloads, installs and plays with
-- T-8772 [P3] {L:steam} Offline play window picks and downloads places (taking, 2027-01-02, agent offlist)
+- T-8772 [P3] {L:steam} Offline play window picks and downloads places
   - Context: Landing 7 of notes/T-3853-plan.md; pictures and strings in notes/T-8735-design.md, Anita's yes 01-01 ('yes offline play'). Satellite is one tick. Downloads carry on closed and by themselves after a lost connection; one Update for all. Needs a plan, and the land between zones for whole countries.
   - Goal: A player picks cities or a country, sees the size, downloads and plays them offline
 - T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded

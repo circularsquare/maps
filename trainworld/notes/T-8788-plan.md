@@ -53,62 +53,98 @@ Nothing simpler works:
 
 ## What changes
 
-1. `app/src/map/networkLines.ts`
-   - `LineEntry` also keeps the run rows its run paths, windows and strokes were laid by.
-   - `buildLines`, per line, only in a state with `trainsKept`: where the line's row has no own rows and the kept entry has some, the kept
-     rows give `runPath`, `backPath` and the windows. The entry made keeps those rows again, so a second click before the settle works the same way.
-   - `rowStrokes` / `drawingRows`: kept rows have no usable `drawing` (it numbers the old plan's rows). Each entry takes the spine rows on the same piece in
-     the same direction, its own run's first, then the other run's.
-   - `runSamples`, only with `trainsKept`: the same numbers in the path, same count and same `xyHash` as the last record mean the record's lengths are used.
-     An entry whose piece is gone, or whose length now differs from the record's, gets **no stroke and no cuts**: those samples have
-     stroke -1 and band 0, so a train there stands on its own rail.
-   - **The step that goes wrong quietly:** the cuts. My trial first cleared only the stroke; the cuts of piece 347 (line 2, last stop, a split piece) still
-     put 64 samples on a stroke that ends before them, up to 394 m off.
-   - `buildSpeeds` takes the same lengths where the path is the same, as `networkMarks.ts` already does for its path table. Read only, not run: look at Speed view once.
-2. `checks/t4153-net.mjs#runOwedStopClick`, see below.
-3. `docs/architecture.md`, "A line's drawn runs are sampled again only where...": the rule, in one sentence.
+Changed after `notes/T-8788-check.md`, which is right that `NetCache` must stay a pure cache: the earlier trial (kept rows on the cache's
+`LineEntry`) gives a T-1029 error on every kept state once `patchMode` is `'check'` (`out11.txt`, second half). The form below gives none.
 
-## Proof: the same change put into the bundle in memory (`see4.mjs`, `FIXES=2`, `out9.txt`)
+1. `app/src/workers/clockMain.ts` (`buildStateSteps`, `stateSteps`) and `protocolState.ts#ClockRender`
+   - **The source:** the line rows of the last state built **without** `trainsKept`, held beside `runningLines` and set at the same place, after the
+     network is built. Not `posted.lines`: rows are posted ahead of the network, so they may be the new plan's already. A second or third click
+     before the settle leaves it alone, so all of them use the rows from before the first click.
+   - **`s.render.keptRuns`** (worker only, never posted), made only in a state with `trainsKept`, before the network: per line whose own rows are gone, or
+     whose run has a piece that is gone or changed in length: the kept run rows, and for the way out and the way back the kept piece lengths plus
+     which entries are still the same length. Lengths come from `posted.net`'s `pathTable`, `pathEntry`, `pathLen`, the same network the
+     kept samples are from, found with `backSlotOf` for the way back. Compare at 0.01 m, as `pathLen` is Float32. If the path there isn't the rows' path, keep nothing for that line.
+   - **The network gets its own copy of the line row** (`lines` in `ns`, and in `lineWayWorld`), with the kept rows and no `drawing` (it numbers the old plan's rows),
+     where the line has none of its own. The posted row and the panel's `LineStats.runRows` keep the new ones.
+2. `app/src/map/networkLines.ts`, all from `s.render.keptRuns`, so a build from the cache and one from nothing read the same
+   - `rowStrokes` / `drawingRows`: with kept rows each entry takes the spine rows on the same piece in the same direction, its own run's first, then the other run's.
+   - `runSamples`: the kept lengths. An entry whose piece is gone or changed in length gets **no stroke and no cuts**: stroke -1, band 0, so a train there stands on its own rail.
+   - **The step that goes wrong quietly:** the cuts. Clearing only the stroke left 64 samples of line 2 up to 394 m off.
+   - `buildSpeeds`: the same kept lengths. On a split piece the old speeds are squeezed onto the shorter stroke until the settle; the pieces after it are right.
+3. `checks/t4153-net.mjs`, see "The check".
+4. `docs/architecture.md`, "A line's drawn runs are sampled again only where...": the rule and what ends it, in two sentences.
+
+## What ends the keeping
+
+`keptRuns` exists only in a state with `trainsKept`, which needs `a.owes_trains()`. The first state that owes nothing has none. Nothing has to be cleared.
+
+What could still keep the old path is the cache, in the two ways the check names:
+- **A faded line** with no own run rows before and after the settle, same `l` and `lr`: the rebuild test (`sameRow`) skips it.
+- **A straight split** where the sample points don't move: `xyHash` is the same, so the samples with no stroke are used again.
+
+One key closes both: `LineEntry` records the line's `keptRuns` entry it was made from (or none), and is made again when this state's isn't the same one.
+`LineSamples` needs no key of its own, which differs from the check: `runSamples` uses a record again only when `sm.c === c`, so a new entry drops its
+samples. `LineSpeeds` doesn't hang on the entry, so it records the same thing.
+
+**Not shown yet:** I left the key for the way out away on three clicks (`LEAK=1`, `out12.txt`) and no error came: in those the entry was made again for other
+reasons. So both tests below must be seen failing without the key before they count. If one can't be made to fail, say so in the report, and keep the key.
+
+## Proof: this form put into the bundle in memory, `patchMode = 'check'` on (`see6.mjs`, `FIXES=4`, `out10.txt`, `out13.txt`)
 
 | Zoom 15 | Master | With the change |
 |---|---|---|
-| Service stale | 14 clicks: 629 of 1,238 off, worst 324 px | 18 clicks: 43 of 1,478 off, worst 10 px |
-| Service alive | 9 clicks: 43 of 677 off, worst 154 px | 14 clicks: 1 of 993 off, worst 2.8 px, the same as before the click |
+| Service stale | 14 clicks: 629 of 1,238 off, worst 324 px | 7 clicks: 20 of 582 off, worst 10.1 px |
+| Service alive | 9 clicks: 43 of 677 off, worst 154 px | 7 clicks: 2 of 420 off, worst 3.3 px |
 | Line 0, first stop | 51 of 74 off, worst 221 px | 2 of 74 off, worst 5 px |
 | A second click before the settle, line 0 | 12 of 18 off, worst 221 px | 1 of 18 off, worst 3.5 px |
 
-- What is left are trains on the piece that was split, on their own rail until the settle. Worst at zoom 13: 4.5 px. Leave it.
-- Furthest a sample is from the stroke it names, beyond its line's nearest stroke: 3.53 m before the clicks, 648 m on master after one (line 0),
-  3.53 m with the change. After a second click before the settle it is 11.8 m at worst.
-- Samples without a stroke, stale clicks: 1,363 of 21,562 with the change. On master the whole way back has none (430 of line 0's 860).
-- The runs on both sides stop at a time limit, so the numbers of clicks differ. The first clicks are the same ones in the same order.
+- No T-1029 error and no console error in any state: the click, a second click, its undo, the settle, both undone.
+- A second click undone before the settle gives the first click's gaps back. After everything is undone and settled, the path, lengths and strokes equal those
+  from before the click, on all five clicks compared (lines 0, 8, 12, 17, 22; `out14.txt`, `out15.txt`).
+- Trains on their own rail don't move with the change (0 m). With the earlier trial 2 moved by up to 12.6 m, and on master too.
+- What is left are trains on the piece that was split, on their own rail until the settle. Leave it.
+- Making `keptRuns` takes 4 to 7 ms on this save, 0 to 5 lines kept a click.
+- The runs stop at a time limit, so the click counts differ. Line 0's are the same clicks.
 
 If the builder's figures for line 0's first stop differ from this table, stop and report before changing anything more.
 
 ## The check
 
-`runOwedStopClick` asks which piece the **new** rows put a train end on. With a stale service there are no new rows, so `pieceAtRunOffset` answers from
-nothing or from the way back alone. Those are the three lines in `notes/T-8784.md`. With a live service it walks the new lengths, which is wrong after a split.
+`runOwedStopClick` asks which piece the **new** rows put a train end on. With a stale service there are none, so `pieceAtRunOffset` answers from nothing or
+from the way back alone (the three lines in `notes/T-8784.md`). With a live one it walks the new lengths, wrong after a split.
 
-It asks this instead, over all samples of the clicked line, out and back, in the owed network:
-- A sample that names a stroke names one of its own line, and is no further from it than from the line's nearest stroke plus the worst such gap before the click.
-- A sample that names none has band 0 and lies on a piece that the click removed or changed in length.
-- The faded question stays only where the line has run rows of its own. With a stale service the whole line is rightly faded.
+It asks this instead, over all samples of the clicked line, out and back, in the owed network. `preNet` is the network before the click:
+- **Which piece a sample is on:** its distance along the run, looked up in `preNet`'s `pathTable`, `pathEntry`, `pathFrom`, `pathLen` (0.5 m of slack at the ends gives two answers; either will do).
+- **Changed:** that piece isn't in `posted.edges`, or its length there isn't `pathLen`. Derived here, never read from `keptRuns`.
+- **A sample that names a stroke** (`sampleStroke` itself; `sampleCurve` is 0 on lines without `places`) names one of its own line, on its piece or on the piece its row is drawn by, and the piece isn't changed.
+- **A sample that names none** has band 0. Its piece is changed, or the new plan has no row on it.
+- The faded question stays only where the line has run rows of its own.
 
-`see4.mjs` has both measures working (`oracle`, `gaps`); copy from there. The second click before the settle goes in as one more step of `stopClickCheck`.
+Tried with `askOf` in `see9.mjs` on five clicks (`out16.txt`), samples with a wrong answer, both clicks together:
+
+| | Before the click | After one click | After two | Settled |
+|---|---|---|---|---|
+| Master | 0 | 2,762 of 5,816 | 4,554 of 5,816 | 0 |
+| With the change | 0 | 1 of 5,816 | 2 of 5,816 | 0 |
+
+The 3 left name no stroke on a 36 to 40 m piece that has a row and kept its length. They have band 0, so nothing is drawn wrong; why is not known. The check allows
+3 samples a click of that one kind and none of the others.
+
+Not to use: my earlier measure, "no further from its stroke than the worst gap before the click". It fails on the right fix: line 12 goes from 3.5 m
+to 11.75 m after a second click, where the new plan has two strokes side by side on one piece.
 
 ## Readers
 
 - `runPathOf`: networkLines.ts `buildLines` only. `backPathOf`: network.ts (touched edges), networkLines.ts `buildLines`, networkMarks.ts (path table, when the entry has none).
 - `LineEntry.runPath`, `windows`, `backPath`, `backWins`: networkLines.ts `buildSpeeds` and `runSamples`, networkMarks.ts `runPaths`.
 - `LineSamples.lens`: networkLines.ts `runSamples`, networkMarks.ts (path table).
-- `trainsKept`: clockMain.ts `buildStateSteps` (sets), `stateSteps` (rows only); clockPost.ts (removes it when posting, after the network is built). `buildLines` is a new reader.
-- Owner of the kept rows: the line's `LineEntry`. The panel's `LineStats.runRows` is not touched.
+- `trainsKept`: clockMain.ts `buildStateSteps` (sets), `stateSteps` (rows only, and now makes `keptRuns`); clockPost.ts (removes it when posting, after the network is built).
+- `keptRuns`: networkLines.ts `buildLines` and `buildSpeeds` only. Owner: the state's `render`. `networkFromState` gets the same one in `ns`.
 
 ## What the player will see
 
 After a stop click on a running line, its trains stay on the line while the change is worked out, zoomed out too. Today they jump beside it for up to
-a second or two. Changelog: one raw item, area `trains`, `fix`.
+a second or two. Changelog: one raw item, area `track`, `fix`.
 
 ## Not asked for
 
@@ -116,12 +152,13 @@ Nothing.
 
 ## Edit time
 
-No new scan of the world. Per clicked line, one look over its rows to find pieces. Only states that kept their trains do it. The first state took 195 to 450 ms in
-the trial and on master alike. Budget row: Edit speed, so `edit-work.mjs <tree> --saves typical`, then `--saves big` before the report.
+No new scan of the world. A kept state looks once over the line rows and makes one table of piece lengths: 4 to 7 ms of a first state of 195 to 450 ms (1 to 3%).
+States that keep nothing only hold a reference. Budget row: Edit speed, so `edit-work.mjs <tree> --saves typical`, then `--saves big` before the report.
 
 ## Derived state
 
-None to keep in sync: the kept rows live on the entry made from them and go with it at the settle.
+The held rows of the last state without kept trains. They have one writer, beside `runningLines`. After a new save `posted.net` is null, so nothing is kept
+and they aren't read before the next whole state writes them again; the path test in point 1 guards the rest.
 
 Track rules: 0 rows added, 0 removed. Goals: none made less true. Saves: untouched. No Rust, no WASM.
 
@@ -132,17 +169,26 @@ Track rules: 0 rows added, 0 removed. Goals: none made less true. Saves: untouch
 
 ## Production files
 
-- trainworld/app/src/map/networkLines.ts#LineEntry#drawingRows#buildLines#rowStrokes#runSamples#buildSpeeds
+- trainworld/app/src/workers/clockMain.ts#buildStateSteps#stateSteps
+- trainworld/app/src/workers/protocolState.ts#ClockRender
+- trainworld/app/src/map/networkLines.ts#LineEntry#LineSpeeds#drawingRows#buildLines#rowStrokes#runSamples#buildSpeeds
 - trainworld/checks/t4153-net.mjs#runOwedStopClick#stopClickCheck#pieceAtRunOffset
 - trainworld/docs/architecture.md
 
 ## Tests and done
 
-1. Change the check first. On master's app code it must fail on the save with line 0's gap of about 648 m. If it passes, the check is wrong.
-2. Then the app change; the same command passes: `node trainworld/checks/t4153-net.mjs 2 12 C:/Users/anita/projects/maps/artifacts/trainworld/scratch/stray-lines/saves/rateast.save`
-   (a player's save: don't commit it or copy it elsewhere), and `... 2 12 nyc`. Both from the maps root, through the cores ledger. T-4149 messages are T-8785's.
-3. `npm run check --prefix trainworld/app`, and the budget row above with its one game run: zoom 13 to 15, a line in a bundle, click its end stop away.
+Commands from the maps root, through the cores ledger. SAVE is `C:/Users/anita/projects/maps/artifacts/trainworld/scratch/stray-lines/saves/rateast.save` (a player's: don't commit or copy it).
 
-Estimate: about 75 minutes (T-8784, the same function and the same check, added 41 lines). Builder: Gemini Neon.
+1. Change the check first, with the second click as one more step of `stopClickCheck`. On master's app code `node trainworld/checks/t4153-net.mjs 2 12 SAVE` must fail on line 0, first stop
+   (about 740 of 860 samples). If it passes, the check is wrong.
+2. Two scenes, each with patch check on and a click then a settle, each with a `--self-test` fault that leaves the key out and must be caught:
+   - `kept-faded`: a line already faded with no own run rows at the click and at the settle;
+   - `kept-split`: a straight piece split by the click, its sample points unmoved.
+   Both ask for no T-1029 error, and that no sample is without a stroke after the settle where a build from nothing has one.
+3. Then the app change; the command of step 1 passes, and `... 2 12 nyc`. Master's result there: PASS in 64 s (2027-01-02, `nyc.txt`).
+   Its lines all load as not ok (`notes/T-6974.md`), so `stopClick` is skipped there: it only guards the rest. T-4149 messages are T-8785's.
+4. `npm run check --prefix trainworld/app`, and the budget row above with its one game run: zoom 13 to 15, a line in a bundle, click its end stop away, Speed view once.
+
+Estimate: about 90 minutes (T-8784, the same function and the same check, added 41 lines; this adds the two scenes). Builder: Gemini Neon, started with `--game`.
 
 VERDICT: simplest
