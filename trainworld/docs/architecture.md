@@ -839,9 +839,13 @@ part. Rest includes MapLibre work outside the timed calls.
 `tools/diag_report.mjs` ranks minutes and script positions by activity. For each gap it shows, the report
 counts time covered by retained long frames once, even when they overlap or arrive late. The rest is
 unknown. Stroke redraws and uploaded bytes show the change since the previous retained gap alongside
-the page total. For source locations, pass
-`--dist <folder>` with a separate build of that commit made with `--sourcemap hidden`, including the
-matching JavaScript. A changed asset hash is reported and ambiguous matches are refused.
+the page total. For source locations in a release, pass
+`--dist artifacts/trainworld/release-maps/<build id>` ([code-map.md "Build"](code-map.md#build)); for another
+build, a folder built from that commit with `--sourcemap hidden`. A changed asset hash is reported and ambiguous matches are refused.
+
+**Uncaught page errors** (an error, a rejected promise, a panel that fails to draw) of the game's own scripts are
+counted with the other failures, the first of a page load (`game/crashCount.ts` `thrownLine`). The line names
+functions and no position, so it holds no number; `tools/error_line.mjs` reads it against the release's maps.
 
 #### Rust panics
 

@@ -4,6 +4,7 @@ gate's step.
 
     venv/Scripts/python.exe -m unittest trainworld/pipeline/test_freeze_app.py
 """
+import json
 import os
 import re
 import subprocess
@@ -90,6 +91,29 @@ class FreezeAppTests(unittest.TestCase):
             self.assertFalse(lacked.exists())
             self.assertEqual(freeze.git(tree, "status", "--porcelain", check=True), "")
             self.assertIn("market-drives.bin is missing", str(x.exception.code))
+
+    def test_a_release_keeps_its_scripts_and_maps_for_the_newest_builds(self):
+        """T-8743: docs/code-map.md "Build"."""
+        with tempfile.TemporaryDirectory() as tmp:
+            out, store = Path(tmp) / "dist", Path(tmp) / "release-maps"
+            (out / "assets").mkdir(parents=True)
+            (out / "build.json").write_text('{"build": "mzzzzzzz"}', encoding="utf-8")
+            (out / "assets/a-1.js").write_text("f()", encoding="utf-8")
+            (out / "assets/a-1.js.map").write_text('{"mappings": "AAAA", "sourcesContent": ["secret"]}', encoding="utf-8")
+            olds = [f"mzzzzz{i:02d}" for i in range(freeze.KEPT_BUILDS)]
+            for name in olds + ["by-hand"]:
+                (store / name).mkdir(parents=True)
+                if name != "by-hand":
+                    (store / name / "release.json").write_text("{}", encoding="utf-8")
+            freeze.keep_maps(out, "abc123", "20270101-000000", store)
+            kept = store / "mzzzzzzz"
+            self.assertEqual((kept / "assets/a-1.js").read_text(encoding="utf-8"), "f()")
+            self.assertEqual(json.loads((kept / "assets/a-1.js.map").read_text(encoding="utf-8")), {"mappings": "AAAA"})
+            self.assertEqual(json.loads((kept / "release.json").read_text(encoding="utf-8"))["commit"], "abc123")
+            self.assertEqual(sorted(p.name for p in store.iterdir()), ["by-hand", *olds[1:], "mzzzzzzz"])
+            (out / "assets/a-1.js").write_text("f()\n//# sourceMappingURL=a-1.js.map", encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "names its map"):
+                freeze.keep_maps(out, "abc123", "20270101-000000", store)
 
     def test_hand_step_keeps_its_runner_and_scratch_root(self):
         with tempfile.TemporaryDirectory() as tmp:

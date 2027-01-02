@@ -233,6 +233,46 @@ eq(crash.failureLine(safari("'a.b[i].$c_d'")), safari("'a.b[i].$c_d'"), "a chain
 for (const what of [`'names["Home"].x'`, "'f(x).y'", "'a + b'"]) eq(crash.failureLine(safari(what)), safari("<text>"), `not a chain: ${what}`);
 eq(crash.failureLine("no line 'Red.Line'"), "no line <text>", "other quoted text goes");
 
+// 6. T-8743, docs/architecture.md "App, map and basemap": a thrown error's line says where by function names only.
+const thrown = (stack: string, message = "offset is out of bounds") => Object.assign(new RangeError(message), { stack });
+const asset = (file: string) => `https://example.invalid/assets/${file}`;
+const logo = asset("StartLogo-BiU5mLhn.js"), entry = asset("index-Ab_d-fg-.js");
+const where = "page error in StartLogo Wb < Ib < index Qn: RangeError: offset is out of bounds";
+eq(crash.thrownLine("page error", thrown([
+  "RangeError: offset is out of bounds",
+  `    at Wb (${logo}:701:27399)`,
+  "    at Xx (chrome-extension://abc/content.js:1:2)",
+  `    at async Ib (${logo}:1:2)`,
+  `    at ${logo}:1:9`,
+  `    at Object.Qn [as render] (${entry}:3:4)`,
+  `    at zz (${entry}:3:4)`,
+].join("\n"))), where, "Chrome");
+eq(crash.thrownLine("page error", thrown(`Wb@${logo}:701:27399\nasync*Ib@${logo}:1:2\n@${logo}:1:3\nQn@${entry}:3:4`)), where, "Firefox");
+eq(crash.thrownLine("page error", thrown(`Wb@${logo}:701:27399\nIb@${logo}:1:2\nglobal code@${logo}:1:3\nQn@${entry}:3:4`)), where, "Safari");
+eq(
+  crash.thrownLine("page error", thrown(`t$1@${asset("clock.worker-8wQGx0Oc.js")}:1:2`, "line 'Home 2' has 12 stops at /a/b")),
+  "page error in clock.worker t$1: RangeError: line <text> has N stops at <path>",
+  "names keep their digits, the message loses numbers, quotes and paths",
+);
+eq(
+  crash.thrownLine("page error", thrown(`12@${logo}:1:2\n"a b"@${logo}:1:2\nwv/<@${logo}:1:2`)),
+  "page error: RangeError: offset is out of bounds",
+  "no name from a number, a quote or a path",
+);
+const long = crash.thrownLine("page error", thrown(`Wb@${logo}:1:2`, "too long ".repeat(40)));
+eq(long.length, 120, "cut");
+assert(long.startsWith("page error in StartLogo Wb: RangeError: too long"), long);
+
+Object.assign(screen, { addEventListener: () => {} });
+const diagnostics = await import("./diagnostics");
+sent.length = 0;
+diagnostics.notePageError(thrown("f@chrome-extension://abc/content.js:1:2"), "theirs", "chrome-extension://abc/content.js");
+diagnostics.notePageError(undefined, "ResizeObserver loop completed with undelivered notifications.", "");
+eq(sent.length, 0, "not the game's own");
+diagnostics.notePageError(thrown(`Wb@${logo}:1:2`));
+diagnostics.notePageError(thrown(`Ib@${logo}:1:2`));
+eq(sent.map((r) => r.line).join("|"), "page error in StartLogo Wb: RangeError: offset is out of bounds", "the first of ours, once");
+
 globalThis.setInterval = origSetInterval;
 globalThis.performance = origPerf;
 console.log("crashCount.test.ts: ok");

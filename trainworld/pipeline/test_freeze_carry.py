@@ -560,6 +560,52 @@ class Publishable(Scratch):
             self.assertIn(said, str(x.exception.code))
             self.assertIn("links: 1", str(x.exception.code))
 
+    def test_a_release_build_holds_no_map_and_a_failed_one_neither(self):
+        """T-8743: docs/code-map.md "Build"."""
+        path = self.frozen()
+        store = self.r.p / "release-maps"
+        for status in (0, 1):
+            tree = self._build_stubs(
+                "import fs from 'node:fs';\n"
+                "fs.writeFileSync('src/game/market-corridors.bin', 'corridor');\n"
+                "fs.utimesSync('src/game/market-corridors.bin', 2000000000, 2000000000);\n",
+                "const fs = require('node:fs');\n"
+                "if (!process.argv.join(' ').includes('--sourcemap hidden')) process.exit(4);\n"
+                "const out = process.argv[process.argv.indexOf('--outDir') + 1];\n"
+                "fs.mkdirSync(out + '/assets', { recursive: true });\n"
+                "fs.writeFileSync(out + '/build.json', JSON.stringify({ build: 'mzzzzzzz' }));\n"
+                "fs.writeFileSync(out + '/assets/market-corridors.bin', 'corridor');\n"
+                "fs.writeFileSync(out + '/assets/a-1.js', 'f()');\n"
+                "fs.writeFileSync(out + '/assets/a-1.js.map', '{}');\n"
+                f"process.exit({status});\n",
+            )
+            (tree / "trainworld/app/src/game").mkdir(parents=True, exist_ok=True)
+            out = self.r.p / f"release{status}/dist"
+            with mock.patch.object(freeze, "RELEASE_MAPS", str(store)), contextlib.redirect_stdout(io.StringIO()):
+                if status:
+                    with self.assertRaisesRegex(SystemExit, r"vite build failed \(1\)"):
+                        freeze.build(path, tree, out)
+                else:
+                    freeze.build(path, tree, out)
+            self.assertTrue((out / "assets/a-1.js").is_file())
+            self.assertEqual(list(out.rglob("*.map")), [])
+        self.assertTrue((store / "mzzzzzzz/assets/a-1.js.map").is_file())
+
+    def test_deploy_refuses_a_build_with_a_source_map_and_stages_nothing(self):
+        """T-8743: docs/code-map.md "Build"."""
+        d, stage = self.dist(), self.r.p / "stage"
+        (d / "assets/a-1.js.map").write_text("{}", encoding="utf-8")
+        (d / "b.js.map").write_text("{}", encoding="utf-8")
+        self.r.registry(["a"])
+        app = self.r.p / "app"
+        self.inside(app)
+        deploy = self.deploy()
+        with mock.patch.object(sys, "argv", ["deploy.py", "--dist", str(d), "--app", str(app), "--stage", str(stage)]), \
+                contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+            deploy.main()
+        self.assertIn("never published: assets/a-1.js.map, b.js.map", out.getvalue())
+        self.assertFalse(stage.exists())
+
     def test_deploy_refuses_a_freeze_not_publishable(self):
         path = self.frozen(carried={"ang": {"name": "Angeles", "country": "PH", "status": "parked"}})
         d = self.dist({"freeze": str(path), "stamp": path.name, "app": str(self.r.p / "app"), "corridors": {}})

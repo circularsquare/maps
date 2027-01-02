@@ -8,6 +8,7 @@ orchestrator's only.
 - **The scan**: once a day, and when she pastes or asks for one, `board/requests.py fetch`, then `requests.py sort-brief` to a scratch file for a
   Helium sorting agent (procedure, her Accept, Merge, Dismiss and Comment: notes/T-3391.md "Stage 3"). This is the only scan: never a date
   window of feedback.py, which sees no earlier sort, so each report is triaged once.
+- **An error line** in a report or the failure counts: `node trainworld/tools/error_line.mjs <version> '<line>'` gives its lines of code.
 - **Settled without her**: a report on one of her decisions goes to a dismissed group; groups clearly done or duplicates are closed (a new design
   decision still goes to her). Say which.
 - **What to do with one**: a literal bug touching a decent number of players may be looked into; a design question (a feature, numbers, what can

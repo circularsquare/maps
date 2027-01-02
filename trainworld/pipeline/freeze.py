@@ -55,6 +55,8 @@ registry lacks a zone the tree's HEAD ships and the tree's zone-successors.json 
 `build --check` skips both publish gates, links packs under artifacts/trainworld/riders/<stamp>/dist by default
 and marks frozen.json so deploy refuses the result. It tells vite.config.ts (TW_CHECK_BUILD) to build an older
 freeze whose outlines lack the map's clear shapes, which a publish build refuses.
+A publish build is made with hidden source maps and leaves none in <out>: its scripts and their maps are kept under
+artifacts/trainworld/release-maps/<build id>/ (the newest KEPT_BUILDS), for tools/error_line.mjs.
 """
 import contextlib
 import datetime
@@ -90,6 +92,8 @@ GAME = (*CARRIED_GAME, country_arcs.NAME, "local-splits.json", "realms.json", "s
 ZONE_FILES = (".json", ".bin", ".boundary.geojson", ".places.json", ".market.json")
 SHIPPED = "pipeline/zones_shipped.json"
 STEP_TAIL = 30
+RELEASE_MAPS = "artifacts/trainworld/release-maps"
+KEPT_BUILDS = 15  # about 30 MB each
 
 
 def frozen_dir(root):
@@ -862,6 +866,28 @@ def run_step(name, cmd, *, note="", failed=None, **kwargs):
     return r
 
 
+def keep_maps(out, commit, stamp, store):
+    """The build's scripts and their maps (less the source text, which git has) into store/<build id>. Keeps the newest
+    KEPT_BUILDS of the folders this wrote."""
+    folder = store / json.loads((out / "build.json").read_text(encoding="utf-8"))["build"]
+    (folder / "assets").mkdir(parents=True, exist_ok=True)
+    for path in (out / "assets").glob("*.map"):
+        script = path.with_suffix("")
+        code = script.read_bytes()
+        if f"sourceMappingURL={path.name}".encode() in code:
+            sys.exit(f"no build: {script.name} names its map, which is not published")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data.pop("sourcesContent", None)
+        (folder / "assets" / path.name).write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+        (folder / "assets" / script.name).write_bytes(code)
+    (folder / "release.json").write_text(json.dumps(
+        {"commit": commit, "freeze": stamp, "built": datetime.datetime.now().isoformat(timespec="seconds")}), encoding="utf-8")
+    # a build id is its time in base 36
+    kept = sorted((p.parent for p in store.glob("*/release.json")), key=lambda p: int(p.name, 36))
+    for old in kept[:-KEPT_BUILDS]:
+        shutil.rmtree(old)
+
+
 def build(path, tree, out, *, for_check=False):
     """The tree's app built on the freeze's data, into `out`."""
     path, tree, out = Path(path).resolve(), Path(tree).resolve(), Path(out).resolve()
@@ -927,9 +953,14 @@ def build(path, tree, out, *, for_check=False):
                  cwd=str(app), env=dict(os.environ, TW_MARKET_DRIVES=str(drives)))
         file_bytes = corridors.read_bytes()
         try:
-            run_step("vite build", ["node", str(vite), "build", "--outDir", str(out), "--emptyOutDir"],
-                     cwd=str(app), env=env)
+            run_step("vite build", ["node", str(vite), "build", "--outDir", str(out), "--emptyOutDir",
+                                    *([] if for_check else ["--sourcemap", "hidden"])], cwd=str(app), env=env)
+            if not for_check:
+                keep_maps(out, commit, read_manifest(path)["stamp"], MAPS / RELEASE_MAPS)
         finally:
+            # no map is ever part of a build, a failed one included: deploy.py publishes the folder whole
+            for m in out.rglob("*.map"):
+                m.unlink()
             # Vite empties outDir. Even a failed build or validation must leave a check dist undeployable.
             if marker and out.is_dir():
                 metadata.write_text(json.dumps(marker), encoding="utf-8")

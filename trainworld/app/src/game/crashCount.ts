@@ -1,7 +1,7 @@
 // T-4409: counts the game's failure screens on Anita's own server (shonei-server's POST /trainworld/crash, its
 // docs/trainworld-api.md "Failure counts"). One place watches the signals behind every failure notice (a load or
-// demand failure, lost graphics, the stopped track model, figures that stopped updating) instead of each screen
-// sending its own; T-8658: a game opening again one step lighter is counted too, or a phone that recovers goes
+// demand failure, lost graphics, the stopped track model, figures that stopped updating, an uncaught page error) instead
+// of each screen sending its own; T-8658: a game opening again one step lighter is counted too, or a phone that recovers goes
 // unseen. What is sent: the build, the first line of the error with numbers and paths stripped so equal errors
 // group, and phone or computer. A died or reopened game's line also has its step (0 to 3, game/lighter.ts) and
 // loading or playing, to tell which versions and steps still die. No session, no ids, nothing else from the save.
@@ -11,7 +11,7 @@
 import { effect, signal } from "@preact/signals";
 import { quiet } from "./playtime";
 import { BUILD } from "./buildInfo";
-import { graphicsGone, graphicsLossBig, graphicsLossPlace, graphicsLost, lighterReopening, loadFailureReport, type GraphicsPlace } from "./loading";
+import { graphicsGone, graphicsLossBig, graphicsLossPlace, graphicsLost, lighterReopening, loadFailureReport, ownError, type GraphicsPlace } from "./loading";
 import { stepWords } from "./lighter";
 import { figuresWhy } from "./figuresStopped";
 import { modelStopped } from "./modelStopped";
@@ -51,6 +51,36 @@ export function failureLine(raw: string): string {
 export const graphicsLine = (what: "lost" | "refused", place: GraphicsPlace, big = false) =>
   `graphics context ${what} (${place}, ${stepWords()}${big ? ", big" : ""})`;
 
+/** The game's first uncaught error, rejection or undrawn panel, as a line (game/diagnostics.ts). */
+export const pageFailed = signal("");
+
+// a stack frame: Chrome's "at name (url:line:column)", Firefox's and Safari's "name@url:line:column"
+const FRAME = /^\s*(?:at (?:async |new )?([^\s(]+)(?: \[as [^\]]*\])? \(|(?:async\*)?([^@\s]*)@)(.+?):\d+:\d+\)?\s*$/;
+const NAME = /^[A-Za-z_$][\w$]*$/;
+const SCRIPT = /^[A-Za-z_$][\w$]*(?:[.-][A-Za-z_$][\w$]*)*$/;
+
+/** A thrown error as sent: where, then what. The places are the first three named functions of the game's own scripts, with
+ * the script where it changes (tools/error_line.mjs reads them against the release's maps). They come first since the line
+ * is cut, and have no number, path or quote. Only the message goes through `failureLine`, which would eat a name such as
+ * `t$1`. */
+export function thrownLine(what: string, err: unknown): string {
+  const e = err instanceof Error ? err : null;
+  const places: string[] = [];
+  let last = "";
+  for (const frame of typeof e?.stack === "string" ? e.stack.split("\n") : []) {
+    const [, chrome, other, url] = FRAME.exec(frame) ?? [];
+    const name = (chrome ?? other)?.split(".").pop() ?? ""; // a method's own name, without its object
+    if (!url || !NAME.test(name) || !ownError({ filename: url })) continue;
+    const script = url.split(/[?#]/)[0].split("/").pop()!.replace(/(-[\w-]{8})?\.m?js$/, "");
+    if (!SCRIPT.test(script)) continue;
+    places.push(script === last ? name : `${script} ${name}`);
+    last = script;
+    if (places.length === 3) break;
+  }
+  const message = failureLine(e ? `${e.name}: ${e.message}` : String(err || "no message"));
+  return `${what}${places.length ? ` in ${places.join(" < ")}` : ""}: ${message}`.slice(0, MAX_LINE);
+}
+
 const NEXT_PAGE_ROW = "tw-crash-row";
 /** A row from a page that is about to reload, which its own send would not outlive: the next page sends it. */
 export function rowForNextPage(line: string) {
@@ -79,6 +109,7 @@ export function startCrashCount(send: (r: CrashReport) => Promise<unknown>) {
   effect(() => { const line = demandRecovered.value; if (line) report("recovered", failureLine(line)); });
   effect(() => { if (startFilesRetried.value) report("files", "start files in after another try"); });
   effect(() => { const line = lighterReopening.value; if (line) report("reopened", line); });
+  effect(() => { const line = pageFailed.value; if (line) report("page error", line); });
   // notes kept across a reload: page-start.js's, that the page's own files failed or ran late (on this load or the one
   // before it), and `rowForNextPage`'s
   try {

@@ -482,6 +482,8 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - **Release.** `pipeline/freeze.py build [stamp]` takes packs from an existing freeze (`TW_PACKS`). It ensures full WASM with `tools/snap_wasm.py --if-light`,
   converts the frozen starts with `realnet.py resave` (`TW_PACKS_REAL`), overlays frozen game files and rebuilds corridors against the frozen drives before Vite.
   Smoke-test that dist before publishing. `tools/deploy.py` takes `--dist <dir>` and requires `--smoked` for publication.
+  The dist holds no source map, and `deploy.py` refuses one that does. The build's scripts and maps are kept under
+  `artifacts/trainworld/release-maps/<build id>/`, the newest 15 builds.
   Packs go to R2, the site files to the website. Terrain blocks have their own upload (`--terrain-world`), once per data version.
 - `tools/release/riders_check.py` compares [riders on real networks](world-run.md#riders-on-real-networks) across freezes using `tools/perf_bench.mjs`.
 - `app/public/`: `preview.png` (1200x630), `manifest.webmanifest` + icons (installable web app, no service worker), `fonts/`
@@ -555,6 +557,7 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 
 - `perf_bench.mjs`, `edit_bench.mjs` and `fps_bench.mjs` share `bench_gate.mjs` for core claims, whether times count, dist and page verification and hidden source maps. `perf_compare.mjs` owns comparison rules.
 - `diag_report.mjs`: reads player diagnostics downloads and ranks slow frames (`--dist` for source locations)
+- `error_line.mjs <version or build id> '<line>'`: an error line from a release (a report's positions or a failure count's function names) to file, line and code
 - `frontier.py`, `frontier_chart.py`, `frontier_fares.ts`, `frontier_shim.js`: mode frontier runner and chart
 - `deploy.py`, `packzip.py`, `keep_assets.py`, `r2_purge.py`: R2/website publish, pack gzip, asset retention, R2 cleanup
 - `release/builds.py` maps build ids to releases. `release/new_zones_map.py` is the only release script workers may run. It writes to the worker's scratch folder by default. Gemini workers must omit `--out`.

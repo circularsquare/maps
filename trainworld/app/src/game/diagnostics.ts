@@ -4,8 +4,9 @@
 // newest solve and downloads, and how long the page has been open. Plain English, for Anita and agents.
 
 import { coresRunning, demandDiagnosis } from "../workers/demandClient";
+import { pageFailed, thrownLine } from "./crashCount";
 import { lighter, stepWords } from "./lighter";
-import { loadStepNow } from "./loading";
+import { loadStepNow, ownError } from "./loading";
 import { budgetGB, gbText, liveGB } from "./memoryEstimate";
 import { display, marketOff, tool } from "./ui";
 
@@ -15,14 +16,16 @@ export function setClockDiagnosis(f: () => string) { clockLine = f; }
 /** T-4725: the page's last uncaught error or rejection and when. One thrown in a click (the start menu's pick) stops
  * what it was starting with nothing on screen and nothing else recording it, so a report has to carry it. */
 let pageError = "", pageErrorAt = 0;
-export function notePageError(err: unknown, message?: string) {
+export function notePageError(err: unknown, message?: string, filename?: string) {
   const e = err instanceof Error ? err : null;
   const where = e?.stack?.split("\n").find((l) => /:\d+:\d+\)?$/.test(l.trim()))?.trim() ?? "";
   pageError = (e ? `${e.name}: ${e.message}` : String(message || err || "no message")) + (where ? ` (${where})` : ""); // i18n-ignore: for a report
   pageErrorAt = performance.now();
+  // the first of the game's own is counted (crashCount.ts); an error thrown every frame builds no further line
+  if (!pageFailed.peek() && ownError({ filename, error: err })) pageFailed.value = thrownLine("page error", err ?? message);
 }
 if (typeof window !== "undefined") {
-  window.addEventListener("error", (e) => notePageError(e.error, e.message));
+  window.addEventListener("error", (e) => notePageError(e.error, e.message, e.filename));
   window.addEventListener("unhandledrejection", (e) => notePageError(e.reason));
 }
 const pageErrorLine = () => (pageError ? `${pageError.slice(0, 300)}, ${Math.round((performance.now() - pageErrorAt) / 1000)} s ago` : ""); // i18n-ignore

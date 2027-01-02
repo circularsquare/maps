@@ -167,6 +167,8 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
     packs = os.path.join(dist, "packs")
     if not os.path.isfile(os.path.join(dist, "index.html")) or not os.path.isdir(packs):
         return [f"no build at {dist} (index.html and packs/)"], [], {}
+    if maps := sorted(rel for rel, _ in files_under(dist) if rel.lower().endswith(".map")):
+        problems.append(f"the build has source maps, which are never published: {', '.join(maps[:5])}")
     # T-928: a build on a freeze (pipeline/freeze.py build) names its freeze and the app it built
     fz = Path(dist) / "frozen.json"
     frozen = json.loads(fz.read_text(encoding="utf-8")) if fz.is_file() else None
