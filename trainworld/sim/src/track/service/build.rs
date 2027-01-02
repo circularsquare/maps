@@ -655,7 +655,7 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     let fwd_cut: Vec<f64> = plan.stops.iter().map(|s| if r.brt && brt_at(s) { crate::track::streets::BUS_STOP_S - BRT_STATION_STOP_S } else { 0.0 }).collect();
     let len = plan.len;
     let ways = net.busways();
-    let pace = crate::track::bus::Pace::along_with(net, &ways, &r.points, &plan.cum, &r.kinds, len).brt(r.brt);
+    let pace = crate::track::bus::Pace::along_with(net, &ways, &r.points, &plan.cum, &r.kinds, len).brt(r.brt).buses(r.size);
     let rev_s: Vec<f64> = fwd_s.iter().rev().map(|s| len - s).collect();
     let rev_dw: Vec<f64> = fwd_dw.iter().rev().copied().collect();
     let rev_cut: Vec<f64> = fwd_cut.iter().rev().copied().collect();
@@ -738,8 +738,9 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
     }
     ls.runs = [make(fwd_s, out_pass, &fwd_dw, &fwd_cut, &plan.street, &pace, lead, false), make(rev_s, back_pass, &rev_dw, &rev_cut, &rev_street, &pace.reversed(), false, lead)];
     ls.cars = 1;
-    ls.train_len = r.size.len_m();
-    ls.car_crush = r.size.crush();
+    let bus = r.size.spec();
+    ls.train_len = bus.len_m;
+    ls.car_crush = bus.crush;
     ls.brt = r.brt;
     ls.ok = true;
     ls.built = net.line_constructed_with(l, || ways);

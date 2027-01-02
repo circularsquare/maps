@@ -233,18 +233,16 @@ export function loanOp(op: { op: "borrow"; amount: number } | { op: "repay" }): 
 export function pricesOf(p: ArrayLike<number>) {
   return {
     carPrice: p[0], runCostCarKm: p[1], economy: p[2], runCostTrainKm: p[3], hsCarPrice: p[4], hsRunCostCarKm: p[5], hsRunCostTrainKm: p[6],
-    upkeepTrackKm: p[7], upkeepStation: p[8], upkeepSingle: p[9], upkeepHsr: p[10], busPrice: p[11], runCostBusKm: p[12], upkeepBusKm: p[13],
-    busRouteKm: p[14], upkeepViaductKm: p[15], upkeepCutKm: p[16], upkeepBoredKm: p[17], boatPrice: p[18], runCostBoatKm: p[19], upkeepPort: p[20], portPrice: p[21],
-    upkeepStationUnder: p[22], upkeepOnePlatform: p[23],
+    upkeepTrackKm: p[7], upkeepStation: p[8], upkeepSingle: p[9], upkeepHsr: p[10], upkeepBusKm: p[11],
+    busRouteKm: p[12], upkeepViaductKm: p[13], upkeepCutKm: p[14], upkeepBoredKm: p[15], boatPrice: p[16], runCostBoatKm: p[17], upkeepPort: p[18], portPrice: p[19],
+    upkeepStationUnder: p[20], upkeepOnePlatform: p[21],
     // T-3892: Small and Large boats' price and running cost a boat-km
-    smallBoatPrice: p[24], runCostSmallBoatKm: p[25], largeBoatPrice: p[26], runCostLargeBoatKm: p[27],
+    smallBoatPrice: p[22], runCostSmallBoatKm: p[23], largeBoatPrice: p[24], runCostLargeBoatKm: p[25],
     // T-3907: BRT's price a road-km, its upkeep a road-km a day, its buses' least speed
-    brtRouteKm: p[28], upkeepBrtKm: p[29], brtKmh: p[30],
+    brtRouteKm: p[26], upkeepBrtKm: p[27], brtKmh: p[28],
     // T-3922: upkeep a game day of what is bought on a station over its price
-    upkeepUpgradeShare: p[31],
-    // T-5565: an Articulated bus's price and running cost a bus-km
-    artBusPrice: p[32], runCostArtBusKm: p[33],
-    upkeepStop: p[34], upkeepBusStation: p[35], upkeepRider: p[36], upkeepRiderStop: p[37], upkeepRiderBus: p[38],
+    upkeepUpgradeShare: p[29],
+    upkeepStop: p[30], upkeepBusStation: p[31], upkeepRider: p[32], upkeepRiderStop: p[33], upkeepRiderBus: p[34],
   };
 }
 

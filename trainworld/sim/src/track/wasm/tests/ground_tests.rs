@@ -337,14 +337,14 @@ fn upkeep_is_cheaper_for_track_that_stays_on_the_ground() {
     }
     upkeep_by_kind_and_level();
     let params = api().money_params();
-    assert_eq!((params[7], params[15], params[16], params[17]), (350.0, 500.0, 1000.0, 1300.0));
+    assert_eq!((params[7], params[13], params[14], params[15]), (350.0, 500.0, 1000.0, 1300.0));
     // an edge pays the dearest structure it touches
     use crate::track::cost::track_upkeep_km as rate;
     assert_eq!((rate(0, 0), rate(0, 2), rate(-1, 3), rate(-3, 1), rate(-2, -1), rate(-1, 0)), (350.0, 500.0, 1000.0, 1300.0, 1300.0, 1000.0));
     // a station below ground pays 40k, any other 10k, and by its riders (T-7996)
     use crate::track::cost::station_upkeep as st;
     let p = api().money_params();
-    let rates = ([st(Lv::of(-3)), st(Lv::of(-1)), st(Lv::of(0)), st(Lv::of(2)), p[8], p[22]], p[20], p[34..].to_vec());
+    let rates = ([st(Lv::of(-3)), st(Lv::of(-1)), st(Lv::of(0)), st(Lv::of(2)), p[8], p[20]], p[18], p[30..].to_vec());
     assert_eq!(rates, ([400.0, 400.0, 100.0, 100.0, 100.0, 400.0], 20.0, vec![20.0, 10.0, 0.10, 0.05, 0.02]));
 }
 

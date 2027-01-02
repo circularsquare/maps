@@ -7,10 +7,10 @@
 
 import { signal } from "@preact/signals";
 import { BOATS, boatOf, type Boat } from "./boats";
-import { BUSES, busSizeOf, type BusSize } from "./buses";
+import { busSizeOf, type BusSize } from "./buses";
 import type { DemandView } from "./demand";
 import { figuresFit, ridesOn, run0Stretch, runStops } from "./lineRuns";
-import { TRAIN_TYPES } from "./trackSpecs";
+import { BUS_TYPES, TRAIN_TYPES } from "./trackSpecs";
 import type { LineStats } from "./types";
 import { nextTrip, profileLine, profileRun } from "../map/profiles";
 
@@ -239,11 +239,11 @@ type VehicleSize = Pick<LineStats, "type"> & { bus?: { ferry?: { boat?: Boat }; 
 /** A vehicle in ordinary train cars, by the riders it holds. */
 export function accountCars(line: VehicleSize): number {
   if (line.type) return line.cars * TRAIN_TYPES[line.type].ridersScale;
-  return line.bus?.ferry ? BOATS[boatOf(line.bus)].ridersScale : BUSES[busSizeOf(line.bus)].cars;
+  return line.bus?.ferry ? BOATS[boatOf(line.bus)].ridersScale : BUS_TYPES[busSizeOf(line.bus)].ridersScale;
 }
 
-/** Seats, riders at the rated load and at crush of a train of `cars` cars, or of a bus (T-2919: its size's share of a
- * car, game/buses.ts `BUSES`, so its crowding reads as a train's) or boat (game/boats.ts `BOATS`). */
+/** Seats, riders at the rated load and at crush of a train of `cars` cars, or of a bus (T-2919: its type's share of a
+ * car, `BUS_TYPES`, so its crowding reads as a train's) or boat (game/boats.ts `BOATS`). */
 export function capacity(cars: number): { seats: number; rated: number; crush: number } {
   return { seats: SEATS_PER_CAR * cars, rated: RATED_PER_CAR * cars, crush: CRUSH_PER_CAR * cars };
 }

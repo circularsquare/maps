@@ -747,7 +747,7 @@ fn blueprint_construct_run() {
     assert_eq!((train.run_train_km, train.run_car_km), (4.0, 2.5));
     // (`upkeep_is_cheaper_for_track_that_stays_on_the_ground` has the station rates' figures)
     let r = crate::track::params::upkeep_rates();
-    assert_eq!(a.money_params(), vec![CAR_PRICE, 2.5, ECONOMY, 4.0, 3.75, 3.5, 5.0, 350.0, r.station, 0.6, 1.5, 0.6, 6.0, 30.0, BUS_ROUTE_COST_PER_KM, 500.0, 1000.0, 1300.0, 8.0, 30.0, r.port, 10.0, r.station_under, 0.6, 15.0, 30.0, 50.0, 75.0, BRT_COST_PER_KM, UPKEEP_BRT_KM, crate::track::streets::lane_kmh(true), 0.002, 0.9, 8.0, r.stop, r.bus_station, r.rider, r.rider_stop, r.rider_bus]);
+    assert_eq!(a.money_params(), vec![CAR_PRICE, 2.5, ECONOMY, 4.0, 3.75, 3.5, 5.0, 350.0, r.station, 0.6, 1.5, 30.0, BUS_ROUTE_COST_PER_KM, 500.0, 1000.0, 1300.0, 8.0, 30.0, r.port, 10.0, r.station_under, 0.6, 15.0, 30.0, 50.0, 75.0, BRT_COST_PER_KM, UPKEEP_BRT_KM, crate::track::streets::lane_kmh(true), 0.002, r.stop, r.bus_station, r.rider, r.rider_stop, r.rider_bus]);
     // (stops about 1.4 km apart are too close for the trains' top speed)
     let saving = a.lines_info()[26];
     assert!(saving > 0.04 && saving < 0.10, "{saving}");

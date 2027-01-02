@@ -29,9 +29,11 @@ fn bus_figures(out: &mut String) {
     use std::fmt::Write;
     use streets::{bus_kmh_at, lane_kmh, BUS_STOP_S, CAR_CITY_KMH};
     let town = |brt| vec![bus_kmh_at(CAR_CITY_KMH, lane_kmh(brt)), bus::road_speeds()[1]];
+    let double = bus::BusSize::DoubleDecker.spec().stop_extra_s;
     writeln!(out, "export const BUS_FIGURES = {{\n  turnaroundS: {BUS_TURN_S},").unwrap();
     for (name, speeds, adds, dwell) in [
         ("bus", town(false), BUS_STOP_S, bus::STREET_DWELL_S),
+        ("doubleDecker", town(false), BUS_STOP_S + double, bus::STREET_DWELL_S + double),
         ("brt", town(true), BRT_STATION_STOP_S, BRT_STATION_STOP_S),
         ("busway", vec![BUSWAY_KMH], BRT_STATION_STOP_S + BUSWAY_STOP_EXTRA_S, BRT_STATION_STOP_S),
     ] {
@@ -97,6 +99,16 @@ fn render_ts() -> String {
             train_figures(kind),
         ];
         row(&mut out, &name, fields, &[6, 14]);
+    }
+    out.push_str("} as const;\n\nexport const BUS_TYPES = {\n");
+    for size in bus::BusSize::ALL {
+        let s = size.spec();
+        let fleet = &crate::track::wasm::FLEET_ROWS[s.fleet];
+        row(&mut out, &size.code().to_string(), [
+            format!("ridersScale: {}", s.crush / crate::shared::CRUSH_PER_CAR), format!("lengthM: {}", s.len_m),
+            format!("dwellS: {}", bus::STREET_DWELL_S + s.stop_extra_s), format!("runKm: {}", fleet.run_km.unwrap()),
+            format!("price: {}", fleet.price), format!("fleet: {}", s.fleet),
+        ], &[]);
     }
     writeln!(out, "}} as const;\n\nexport const BASE_M_PER_KM = {BASE_COST_PER_KM};\n\
         export const SPLIT_ROOM = {SPLIT_ROOM};\n\

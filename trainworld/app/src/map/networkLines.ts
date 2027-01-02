@@ -8,6 +8,7 @@ import { drawnLine, routeBuilt } from "../workers/clockPatchLines";
 import { CAR_M, accountCars } from "../game/boarding";
 import { boatOf } from "../game/boats";
 import { busSizeOf } from "../game/buses";
+import { BUS_TYPES } from "../game/trackSpecs";
 import { rgb } from "../game/palette";
 import type { ClockLine, ClockState, DrawnLineRow, LineRails } from "../workers/protocol";
 import { consecutiveRows, drawnRows, linePhases, pairCrossovers, run0StretchOf, runsAgainstStroke, LINE_BLUEPRINT, LINE_FADED, LINE_PAIR, LINE_ROUND, LINE_TURN } from "../workers/railPolylines";
@@ -774,7 +775,7 @@ export function buildLines(
     const railCars = Math.max(1, l.cars);
     const capacity = accountCars({ bus: l.bus, cars: railCars, type: l.type });
     if (l.bus?.ferry) setVehicle(vehicles, l.id, [25, 35, 90][boatOf(l.bus)], capacity, 1, LineKind.Ferry);
-    else if (l.bus) setVehicle(vehicles, l.id, [12, 18][busSizeOf(l.bus)], capacity, 1, LineKind.Bus);
+    else if (l.bus) setVehicle(vehicles, l.id, BUS_TYPES[busSizeOf(l.bus)].lengthM, capacity, 1, LineKind.Bus);
     else if (l.type === "cabin") setVehicle(vehicles, l.id, 3, capacity, 1, LineKind.Cable);
     else setVehicle(vehicles, l.id, CAR_M * railCars, capacity, railCars, l.type === "tram" ? LineKind.Tram : LineKind.Train);
   }

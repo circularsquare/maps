@@ -6,7 +6,8 @@
 //! demand's car model with the streets it crosses (`Pace`, `streets.rs`), at the bus's share of the
 //! car's speed, plus `streets::BUS_STOP_S` for the stop (T-2904). Automatic stops count that cost
 //! every `STREET_STOP_M` of road. The bus stands the line's dwell at the train stations it meets
-//! and `STREET_DWELL_S` at each other stop (within the hop's time).
+//! and `STREET_DWELL_S` at each other stop (within the hop's time). A type of bus can stand longer
+//! at every stop (`BusSpec::stop_extra_s`).
 //!
 //! The automatic stops (`plan`): the train stations a route passes within `STATION_REACH_M`, its
 //! ends, a stop where it crosses another bus route, and street stops every `STREET_STOP_M` or so
@@ -18,7 +19,7 @@ pub mod keep;
 pub mod lanes;
 
 use super::net::Network;
-use super::params::BUSWAY_STOP_EXTRA_S;
+use super::params::{ART_BUS_CRUSH, BUSWAY_STOP_EXTRA_S, BUS_CRUSH, DOUBLE_BUS_CRUSH, DOUBLE_BUS_STOP_EXTRA_S};
 use super::profile::{Phase, Profile};
 use std::f64::consts::PI;
 use super::streets::{brt_in_town, bus_kmh_at, bus_trunk_kmh, busway_kmh, car_main_kmh, lane_kmh, BUS_LANE_KMH, BUS_STOP_LOCAL_M, BUS_STOP_S, CAR_END_M,CAR_LOCAL_M, CAR_OPEN_KMH, CAR_TOWN_KMH};
@@ -120,34 +121,41 @@ pub const ONLY_MATCH_M: f64 = HAND_GAP_M * 0.5;
 /// A bus's length, m.
 pub const BUS_LEN_M: f64 = 12.0;
 
-/// T-5565: a bus line's bus size (Anita 12-06, notes/T-5565-design.md 4): same speed and stops, its own fleet, spares
-/// shared between bus lines.
+/// The type of bus a line runs. What differs between types is in `spec`, which the app reads as `BUS_TYPES`
+/// (`app_tables.rs`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BusSize {
     #[default]
     Standard,
-    /// 18 m, half a train car: 80 riders at the rated load, 120 at crush
     Articulated,
+    DoubleDecker,
+}
+
+/// One type of bus. Its price and running cost are its fleet's.
+pub struct BusSpec {
+    /// Riders it takes at crush.
+    pub crush: f64,
+    pub len_m: f64,
+    /// Its fleet number (`wasm::FLEET_ROWS`). Spares are shared between the lines running the type.
+    pub fleet: usize,
+    /// Seconds it stands at each stop beyond a Standard bus.
+    pub stop_extra_s: f64,
 }
 
 impl BusSize {
-    pub const ALL: [BusSize; 2] = [BusSize::Standard, BusSize::Articulated];
+    pub const ALL: [BusSize; 3] = [BusSize::Standard, BusSize::Articulated, BusSize::DoubleDecker];
     pub fn code(self) -> u8 {
         self as u8
     }
     pub fn from_code(c: u64) -> Option<BusSize> {
         BusSize::ALL.get(c as usize).copied()
     }
-    /// Riders a bus takes at crush: 7/24 of a train car's, or half (the app's `BUSES`).
-    pub fn crush(self) -> f64 {
-        match self { BusSize::Standard => super::params::BUS_CRUSH, BusSize::Articulated => 0.5 * super::boarding::CRUSH_PER_CAR }
-    }
-    /// The fleet its buses come from (`wasm::FLEETS`): Standard's is the one older saves' buses are in.
-    pub fn fleet(self) -> usize {
-        match self { BusSize::Standard => 2, BusSize::Articulated => 7 }
-    }
-    pub fn len_m(self) -> f64 {
-        match self { BusSize::Standard => BUS_LEN_M, BusSize::Articulated => 18.0 }
+    pub const fn spec(self) -> BusSpec {
+        match self {
+            BusSize::Standard => BusSpec { crush: BUS_CRUSH, len_m: BUS_LEN_M, fleet: 2, stop_extra_s: 0.0 },
+            BusSize::Articulated => BusSpec { crush: ART_BUS_CRUSH, len_m: 18.0, fleet: 7, stop_extra_s: 0.0 },
+            BusSize::DoubleDecker => BusSpec { crush: DOUBLE_BUS_CRUSH, len_m: 13.0, fleet: 12, stop_extra_s: DOUBLE_BUS_STOP_EXTRA_S },
+        }
     }
 }
 /// The shortest route, ground m.
@@ -338,7 +346,7 @@ pub struct BusRoute {
     /// stop's route point `[x, y]` so they survive stop-list shifts (station edits, BRT toggles, route redraws,
     /// line copies). Station stops live in `LineData::only` by node id.
     pub only: Vec<StreetMark>,
-    /// T-5565: its buses' size. Saved, in its own block.
+    /// The type of bus it runs. Saved, in its own block.
     pub size: BusSize,
 }
 
@@ -1538,6 +1546,8 @@ pub struct Pace {
     lane: f64,
     /// T-3378 stage 4: per step, on a constructed busway (`Network::busways`); empty when on none
     busway: Vec<bool>,
+    /// The line's buses' `BusSpec::stop_extra_s`
+    stop_extra_s: f64,
 }
 
 impl Pace {
@@ -1584,7 +1594,7 @@ impl Pace {
         } else {
             vec![]
         };
-        Pace { step, car, trunk, lane: 0.0, busway }
+        Pace { step, car, trunk, busway, ..Pace::default() }
     }
     /// T-3378: step `i` lies on a constructed busway.
     fn on_busway(&self, i: usize) -> bool {
@@ -1608,6 +1618,19 @@ impl Pace {
     pub fn brt(mut self, brt: bool) -> Pace {
         self.lane = if brt { lane_kmh(true) } else { 0.0 };
         self
+    }
+    /// The same road for a line running `size` buses.
+    pub fn buses(mut self, size: BusSize) -> Pace {
+        self.stop_extra_s = size.spec().stop_extra_s;
+        self
+    }
+    /// What a stop on no busway costs the line's buses, s.
+    fn stop_s(&self) -> f64 {
+        BUS_STOP_S + self.stop_extra_s
+    }
+    /// What they stand of it.
+    fn stand_s(&self) -> f64 {
+        STREET_DWELL_S + self.stop_extra_s
     }
     /// The line's floor, km/h: `lane`, where 0 means a plain line's `BUS_LANE_KMH`.
     fn floor(&self) -> f64 {
@@ -1658,7 +1681,7 @@ impl Pace {
     }
     /// The same route run from its other end.
     pub fn reversed(&self) -> Pace {
-        Pace { step: self.step, car: self.car.iter().rev().copied().collect(), trunk: self.trunk.iter().rev().copied().collect(), lane: self.lane, busway: self.busway.iter().rev().copied().collect() }
+        Pace { car: self.car.iter().rev().copied().collect(), trunk: self.trunk.iter().rev().copied().collect(), busway: self.busway.iter().rev().copied().collect(), ..*self }
     }
     /// Seconds to run from road metre `a` to `b` (a before b) at `kmh(car's local street speed, trunk, the line's
     /// floor)`.
@@ -1688,7 +1711,7 @@ impl Pace {
     /// Seconds for road metres `a` to `b` on automatic stops: all local streets, a stop every
     /// `STREET_STOP_M`, each on a busway costing `BUSWAY_STOP_EXTRA_S` more (T-3378).
     pub fn auto_time(&self, a: f64, b: f64) -> f64 {
-        self.seconds(a, b, street_bus_kmh_at) + (BUS_STOP_S * (b - a).max(0.0) + BUSWAY_STOP_EXTRA_S * self.busway_m(a, b)) / STREET_STOP_M
+        self.seconds(a, b, street_bus_kmh_at) + (self.stop_s() * (b - a).max(0.0) + BUSWAY_STOP_EXTRA_S * self.busway_m(a, b)) / STREET_STOP_M
     }
     /// Seconds for a hop between two stops `a` and `b` road metres along a line whose ends are at `first` and `last`:
     /// local streets within `CAR_LOCAL_M` of the line's ends and `BUS_STOP_LOCAL_M` of each stop, open highway over
@@ -1706,7 +1729,7 @@ impl Pace {
             let h2 = (b - far).max(h1);
             self.seconds(a, a1, street_bus_kmh_at) + self.seconds(a1, h1, main_bus_kmh_at) + self.seconds(h1, h2, |_, _, lane| bus_kmh_at(CAR_OPEN_KMH, lane)) + self.seconds(h2, b1, main_bus_kmh_at) + self.seconds(b1, b, street_bus_kmh_at)
         };
-        run + BUS_STOP_S + if self.busway_at(b - 1e-6) { BUSWAY_STOP_EXTRA_S } else { 0.0 }
+        run + self.stop_s() + if self.busway_at(b - 1e-6) { BUSWAY_STOP_EXTRA_S } else { 0.0 }
     }
 }
 
@@ -1732,8 +1755,8 @@ fn main_bus_kmh_at(car: f64, trunk: bool, lane: f64) -> f64 {
 }
 
 /// A bus's trip on automatic stops at road offsets `stop_s` (ascending), standing `dwell[i]` at each
-/// stop between the ends, and `STREET_DWELL_S` inside the hop at each with no dwell of its own: speeding up after
-/// each stop and braking before the next (`ramp`), to the hop's time. It also stands `STREET_DWELL_S` at each
+/// stop between the ends, and `Pace::stand_s` inside the hop at each with no dwell of its own: speeding up after
+/// each stop and braking before the next (`ramp`), to the hop's time. It also stands `Pace::stand_s` at each
 /// point of `street` (ascending) inside a hop: the hop's time stays what `pace` gives, the bus running faster
 /// between the stands.
 pub fn profile(stop_s: &[f64], dwell: &[f64], street: &[f64], pace: &Pace) -> Profile {
@@ -1741,13 +1764,13 @@ pub fn profile(stop_s: &[f64], dwell: &[f64], street: &[f64], pace: &Pace) -> Pr
 }
 
 /// The trip of a line with its own spacing (T-2885): each hop is `Pace::hop_time`, and the bus
-/// stands `STREET_DWELL_S` inside it at each stop with no dwell of its own.
+/// stands `Pace::stand_s` inside it at each stop with no dwell of its own.
 pub fn spaced_profile(stop_s: &[f64], dwell: &[f64], pace: &Pace) -> Profile {
     run_profile(stop_s, dwell, &[], &[], pace, true)
 }
 
 /// T-3378: `profile` or (`spaced`) `spaced_profile` where the stop at each of `stop_s` costs `cut[i]` seconds
-/// less than `streets::BUS_STOP_S` (a BRT line at a BRT station), taken off the hop arriving there; where it
+/// less than `Pace::stop_s` (a BRT line at a BRT station), taken off the hop arriving there; where it
 /// stands no dwell, it stands what its stop costs inside the hop, as a spaced line's stop does.
 pub fn profile_cut(stop_s: &[f64], dwell: &[f64], cut: &[f64], street: &[f64], pace: &Pace, spaced: bool) -> Profile {
     run_profile(stop_s, dwell, cut, if spaced { &[] } else { street }, pace, spaced)
@@ -1794,14 +1817,14 @@ fn run_profile(stop_s: &[f64], dwell: &[f64], cut: &[f64], street: &[f64], pace:
         let mut own_stand = 0.0;
         if i + 1 < n - 1 && dwell.get(i + 1).copied().unwrap_or(0.0) <= 0.0 {
             // an automatic hop's time is pro rata to its length (`Pace::auto_time`): a short one keeps most of it moving
-            own_stand = STREET_DWELL_S.min(BUS_STOP_S - c).min(if spaced { run } else { 0.4 * run });
+            own_stand = pace.stand_s().min(pace.stop_s() - c).min(if spaced { run } else { 0.4 * run });
             run -= own_stand;
         }
         let lo = street.partition_point(|&s| s <= stop_s[i]);
         let hi = street.partition_point(|&s| s < stop_s[i + 1]);
         let ss = &street[lo..hi.max(lo)];
         // at most 40% of the hop standing; the rest is the same time spent moving
-        let stand_at = if ss.is_empty() || run <= 0.0 { 0.0 } else { STREET_DWELL_S.min(0.4 * run / ss.len() as f64) };
+        let stand_at = if ss.is_empty() || run <= 0.0 { 0.0 } else { pace.stand_s().min(0.4 * run / ss.len() as f64) };
         let moving = run - stand_at * ss.len() as f64;
         let v = if moving > 0.0 { d / moving } else { 0.0 };
         // each stretch between two standstills takes what it did at the hop's mean speed, drawn as a ramp

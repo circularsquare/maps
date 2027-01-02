@@ -1,7 +1,7 @@
 import { t, tCountry, tNumber, type MessageKey } from "../i18n";
-import { capacity, vehicleRoom } from "./boarding";
+import { vehicleRoom } from "./boarding";
 import { BOATS, type Boat } from "./boats";
-import { BUSES, type BusSize } from "./buses";
+import type { BusSize } from "./buses";
 import { breakEvenLoad, lineFareMul, railFareOf, type FareNode } from "./fareCurve";
 import { busFleet, fleetStock, trainFleet } from "./fleets";
 import { boatsText, busesText, distUnit, exact, forecast, millions, millionsRange, perDistance, price, shortLength, smallMoney, speedParts, trackRate, unitMetres, unitShort, wearRate } from "./format";
@@ -12,7 +12,7 @@ import { riderRate } from "./moneyRules";
 import { nodeUpkeepOf, upkeepRateAt } from "./regionRules";
 import { unitPrice } from "../ui/trackPrice";
 import { flatRate, TRACK_TYPES, type TrackSpec } from "./trackKinds";
-import { BUS_FIGURES, PLATFORM_M, STOP_SPACING, TRACK_SPECS, TRAIN_TYPES } from "./trackSpecs";
+import { BUS_FIGURES, BUS_TYPES, PLATFORM_M, STOP_SPACING, TRACK_SPECS, TRAIN_TYPES } from "./trackSpecs";
 import { LINE_TYPE_OF, modeOfLineType, type TrainType } from "./trainTypes";
 
 const CARS = 10;
@@ -23,9 +23,10 @@ const LOAD_TOO_HIGH = 1.5;
 const BUSES_SHOWN = [
   { name: "transitModes.bus", size: 0, route: "bus", runs: "modesSheet.streets" },
   { name: "modesSheet.articulated", size: 1, route: "bus", runs: "modesSheet.streets" },
+  { name: "modesSheet.doubleDecker", size: 2, route: "doubleDecker", runs: "modesSheet.streets" },
   { name: "busInspector.brt", size: 0, route: "brt", runs: "modesSheet.lanes" },
   { name: "modesSheet.busway", size: 0, route: "busway", runs: "toolBar.busway" },
-] as const satisfies readonly { name: MessageKey; size: BusSize; route: "bus" | "brt" | "busway"; runs: MessageKey }[];
+] as const satisfies readonly { name: MessageKey; size: BusSize; route: Exclude<keyof typeof BUS_FIGURES, "turnaroundS">; runs: MessageKey }[];
 
 type Cell = { text?: string; value?: number; rankText?: string; icon?: "train" | "person"; levels?: number[]; lowest?: number; shade?: string; tip?: string; bad?: boolean };
 type Column = {
@@ -59,14 +60,14 @@ function trainRow(m: MoneyState, line: LineTypeSpec, type: TrainType) {
 }
 
 function busRow(m: MoneyState, line: LineTypeSpec, { name, size, route, runs }: typeof BUSES_SHOWN[number]) {
-  const s = BUS_FIGURES[route], brt = route !== "bus";
+  const s = BUS_FIGURES[route], brt = route === "brt" || route === "busway";
   return {
     mode: MODE_BY_ID.bus, line, name, runs: t(runs), type: undefined, track: route === "busway" ? TRACK_SPECS.busway : undefined,
-    tram: false, cars: 1, room: capacity(BUSES[size].cars),
+    tram: false, cars: 1, room: vehicleRoom({ type: undefined, bus: { size }, cars: 1 }),
     top: s.topKmh, accel: null, dwell: s.dwellS, adds: s.stopAddsS, turn: BUS_FIGURES.turnaroundS,
     averages: s.averageKmh, hourly: null, longest: busesText(1),
     routeM: m.busRouteKm + (brt ? m.brtRouteKm : 0), station: brt ? TRACK_SPECS.busway : undefined, stationM: 0,
-    vehicle: fleetStock(m, busFleet(size)).price, running: size ? m.runCostArtBusKm : m.runCostBusKm,
+    vehicle: fleetStock(m, busFleet(size)).price, running: BUS_TYPES[size].runKm,
     runFixed: 0, routeRate: brt ? m.upkeepBrtKm : m.upkeepBusKm, wear: "",
     stationRate: brt ? nodeUpkeepOf(m, { level: 0, brt }) : 0, rider: riderRate(m, { brt: brt || undefined }, true),
     fare: lineFareMul({ id: "", bus: true, brt }, m.fares),

@@ -190,7 +190,7 @@ impl TrackApi {
             self.commit(Op::Line { id, data: Some(d) }, EditMode::free(false))
         }
     }
-    /// T-5565: a bus line's bus size (`bus::BusSize`: 0 Standard, 1 Articulated), one undoable edit. Buses it needs
+    /// T-5565: a bus line's bus size (`bus::BusSize` code), one undoable edit. Buses it needs
     /// beyond the spare ones of that size are bought; its old buses stay as spares.
     pub fn set_bus_size(&mut self, id: u32, size: u8) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };

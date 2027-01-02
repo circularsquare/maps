@@ -1,16 +1,12 @@
-// T-5565: bus sizes (sim `bus::BusSize`, notes/T-5565-design.md 4): what each holds. Every reader of a bus's size
-// goes through here; its fleet and price are fleets.ts's.
+// The types of bus a line can run. What each holds, costs and does is trackSpecs.ts `BUS_TYPES`, written from the sim's
+// `bus::BusSize`; its stock is fleets.ts's.
 
-/** 0 Standard, 1 Articulated */
-export type BusSize = 0 | 1;
+import { BUS_TYPES } from "./trackSpecs";
+
+/** The sim's code: 0 Standard, 1 Articulated, 2 Double decker. */
+export type BusSize = keyof typeof BUS_TYPES;
 export const STANDARD: BusSize = 0;
-
-/** Per bus size, Standard, Articulated: its riders as train cars' (demand's cars per bus, sim/src/demand/network.rs
- * `BUS_SIZE_CARS`; 70 and 120 at crush). The sim holds the rules; these are for text and the snapshot. */
-export const BUSES: readonly { cars: number }[] = [
-  { cars: 7 / 24 },
-  { cars: 1 / 2 },
-];
+export const BUS_SIZES = Object.keys(BUS_TYPES).map(Number) as BusSize[];
 
 /** A line's bus size from its row (Standard for a line with none). */
 export function busSizeOf(bus: { size?: BusSize } | undefined): BusSize {

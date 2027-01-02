@@ -1,5 +1,6 @@
 // Messages from the main thread to the clock worker: edits, previews, queries, and settings (T-025).
 
+import type { BusSize } from "../game/buses";
 import type { Currency } from "../game/currency";
 import type { Channel } from "../game/trackBuild";
 import type { TrainType } from "../game/trainTypes";
@@ -206,8 +207,8 @@ export type EditOp =
   | { op: "busHand"; line: number }
   /** T-3907: a bus line on BRT or off it; switching on a constructed line is paid at once */
   | { op: "busBrt"; line: number; on: boolean }
-  /** T-5565: a bus line's bus size (0 Standard, 1 Articulated) */
-  | { op: "busSize"; line: number; size: 0 | 1 }
+  /** T-5565: a bus line's bus size */
+  | { op: "busSize"; line: number; size: BusSize }
   /** T-2891: a stop on a by-hand bus line put where the route is nearest (x, y), or (`on` false) the stop there taken out;
    * `station`: at that station's node, where it stays; `exact`: never a station's; `shift`: with Shift held, put on for one
    * direction (that of the route under the pointer, plane heading `toward`), or the stop there turned to its next */

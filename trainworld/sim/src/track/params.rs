@@ -372,9 +372,18 @@ pub const BRT_STATION_STOP_S: f64 = 18.0;
 pub const STREET_TRAM_UPKEEP: f64 = 0.6;
 pub use crate::shared::frame::EARTH_R;
 pub use crate::shared::{BUS_CRUSH, PEAK_HOUR_FACTOR, PERIOD_HOURS, PERIOD_ROW};
-/// T-5565: an Articulated bus's price, US$M, and running cost per bus-km, real US$ (Anita 12-06; `bus::BusSize`).
+/// T-5565: an Articulated bus's price, US$M, running cost per bus-km, real US$, and riders at crush (Anita 12-06;
+/// `bus::BusSize`).
 pub const ART_BUS_PRICE: f64 = 0.9;
 pub const ART_RUN_COST_BUS_KM: f64 = 8.0;
+pub const ART_BUS_CRUSH: f64 = 120.0;
+/// T-8318: a Double decker's (Anita 2027-01; Mexico City's 13 m bus holds 130), and the seconds it stands at a stop
+/// beyond a Standard bus. Real ones cost more to run and lose less at stops (research/bus-types.md): at these figures
+/// it pays best on busy lines with few stops.
+pub const DOUBLE_BUS_PRICE: f64 = 0.9;
+pub const DOUBLE_RUN_COST_BUS_KM: f64 = 7.0;
+pub const DOUBLE_BUS_CRUSH: f64 = 130.0;
+pub const DOUBLE_BUS_STOP_EXTRA_S: f64 = 12.0;
 
 // ---- ferries (T-2193, notes/T-2177.md 3.1, 3.4, 3.5) ----
 

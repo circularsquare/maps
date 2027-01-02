@@ -11,7 +11,7 @@ A line's panel shows how long it takes to reach each stop, what sets the speed b
 **The round trip.** Below the stops sits the round trip at the demand level running now, split into its parts:
 
 - **Running**: time moving between stops.
-- **Dwell**: time standing at stops along the way. Each train type has a normal stop time ([train speed](train-speed.md)). In [Exact](scheduling.md) you can set a longer one for each visit. A bus stands its dwell at train stations and 20 seconds at street stops.
+- **Dwell**: time standing at stops along the way. Each train type has a normal stop time ([train speed](train-speed.md)). In [Exact](scheduling.md) you can set a longer one for each visit. A bus stands its dwell at train stations and 20 seconds at street stops, or 32 for a Double decker.
 - **Turning at the ends** counts only the ends where trains turn back (3 minutes each, or 2 for a tram and 1 for a cable car). If they carry on around a loop, the stop counts toward **Dwell**. If they never turn back at either end, the turning row disappears. **Reversing** counts changes of direction partway along the line, at a stop or a bare track end.
 - **Waiting**: up to four separate rows when present, each naming its biggest spots, three at most: waiting at busy track or busy single track ([line capacity](line-capacity.md)), time spent behind slower trains, time waiting at passing tracks for faster trains, and extra time waiting at the ends of the line because of them ([slower trains](slower-trains.md)).
 

@@ -73,7 +73,7 @@ async function extract({ js, wasm }, savePath, layout) {
   api.set_load_level(head.level ?? 0);
   if (!api.load(track)) return { ok: false, error: 'The save does not load' };
   const seconds = tenth((performance.now() - from) / 1000);
-  // before 0.5 a line's row ends at the cars that fit, and a bus was a third of a car (now 7/24 or 1/2)
+  // before 0.5 a line's row ends at the cars that fit, and a bus was a third of a car
   const now = typeof api.line_issue === 'function', { LINE_COL: col } = layout;
   const upgrades = new Map(rows(api.station_upgrades(), 2));
   const crossovers = now ? null : new Set(api.crossover_edges());
@@ -91,7 +91,7 @@ async function extract({ js, wasm }, savePath, layout) {
     const id = row[col.id];
     const figs = Array.from(api.line_rows(id)); // the two builds may give a different number of figures a period
     const mode = api.is_ferry(id) ? 'ferry' : api.is_bus(id) ? 'bus' : api.line_tram(id) ? 'tram' : 'train';
-    const cars = mode === 'bus' ? (now ? [7 / 24, 1 / 2][api.bus_size(id)] : 1 / 3) : mode === 'ferry' ? [1, 2, 8][api.ferry_boat(id)] : row[col.carsFit];
+    const cars = mode === 'bus' ? (now ? layout.BUS_TYPES[api.bus_size(id)].ridersScale : 1 / 3) : mode === 'ferry' ? [1, 2, 8][api.ferry_boat(id)] : row[col.carsFit];
     lines[id] = {
       mode, cars, runs: row[col.running] === 1, length: row[col.length], stops: Array.from(api.line_stops(id)),
       issue: now ? api.line_issue(id) : row[col.broken] ? 'broken' : '',
@@ -354,7 +354,7 @@ async function main() {
   globalThis.self ??= globalThis;
   globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
   const app = await loadApp("export { MERC_FRAME_KIND } from '@app/src/game/frame.ts'; export { PERIOD_HOURS } from '@app/src/game/periods.ts';" +
-    "export { FLEET_FIELDS } from '@app/src/workers/saveFile.ts'; export { LEGACY_04_LEVEL } from '@app/src/workers/cloud.ts';" +
+    "export { BUS_TYPES } from '@app/src/game/trackSpecs.ts'; export { FLEET_FIELDS } from '@app/src/workers/saveFile.ts'; export { LEGACY_04_LEVEL } from '@app/src/workers/cloud.ts';" +
     "export { EDGE_INFO_STRIDE, NODE_INFO_STRIDE, LINE_INFO_STRIDE, LINE_COL } from '@app/src/workers/infoRows.ts';");
   const builds = [args.before, args.after].map(dir => {
     const b = findBuild(resolve(dir));

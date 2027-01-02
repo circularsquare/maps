@@ -1,9 +1,10 @@
 // Number and time formatting for the UI. "−" (U+2212) for negatives, as in the mock.
 
+import type { BusSize } from "./buses";
 import { CURRENCY, roundTo, type CurrencySpec } from "./currency";
 import { fleetStock, trainFleet } from "./fleets";
 import { flatRate, TRACK_SPECS } from "./trackKinds";
-import { TRAIN_TYPES } from "./trackSpecs";
+import { BUS_TYPES, TRAIN_TYPES } from "./trackSpecs";
 import type { TrainType } from "./trainTypes";
 import { fifths, type Level } from "./types";
 import { display, shownCurrency } from "./ui";
@@ -339,7 +340,7 @@ export function trainKind(m: MoneyState, type: TrainType): { carPrice: number; r
 
 export const busesText = (n: number) => t("format.buses", { n });
 /** T-1464: "$3 per bus-km", in the shown unit. */
-export const busRunRule = (m: { runCostBusKm: number }) => t("format.busRunRule", { amount: perUnitText(m.runCostBusKm), unit: distUnit() });
+export const busRunRule = (size: BusSize) => t("format.busRunRule", { amount: perUnitText(BUS_TYPES[size].runKm), unit: distUnit() });
 /** T-1464: a route's price on Construct, "$1M per km of route". */
 export const busRouteRule = (m: { busRouteKm: number }) => t("format.busRouteRule", { amount: money(perDistance(m.busRouteKm * 1e6)), unit: distUnit() });
 export const boatsText = (n: number) => t("format.boats", { n });

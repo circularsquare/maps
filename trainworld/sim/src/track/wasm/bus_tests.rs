@@ -1772,49 +1772,65 @@ fn bus_circle_and_loopback_street_stop_only_applies_to_all_visits() {
     assert_eq!(a.w.net.line_bus[lb as usize].as_ref().unwrap().only[0].1, pack_only(BOARD_ONLY, BOARD_ONLY), "hidden run 1 setting kept");
 }
 
-/// T-5565: an Articulated line holds 120 at crush (80 rated) and runs as fast; it buys its own fleet at its own price and
-/// runs at its own cost a bus-km, the Standard buses staying as spares; undo puts the size back, a redraw keeps it, and
-/// it saves in `LBZ1` (none written while every line is Standard) and round trips.
+/// T-5565, T-8318: a line on a bigger type of bus holds what that type does and runs as fast, a Double decker 12 s
+/// longer at each stop; it buys its own fleet at its own price and runs at its own cost a bus-km, the Standard buses
+/// staying as spares; undo puts the size back, a redraw keeps it, and it saves in `LBZ1` (none written while every line
+/// is Standard) and round trips.
 #[test]
 fn articulated_buses_carry_buy_run_save_and_undo() {
     use crate::track::bus::{BusSize, K_CORNER, K_ROAD};
-    let mut a = api();
-    let k = (K_CORNER | K_ROAD) as f64;
-    let pts = [0.0, 50.0, k, 3000.0, 50.0, k];
-    let l = a.new_line_id();
-    assert_eq!(a.set_bus_line(l, &pts, 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
-    assert_eq!(a.construct_line(l), 0, "{}", a.issues());
-    let plain = a.save();
-    assert!(!plain.windows(4).any(|w| w == b"LBZ1"));
-    let (standard, run) = (cars_needed(&a.w)[2], a.stop_times(l, 0, 0).to_vec());
-    assert!(standard > 0 && a.fleets()[2] == standard && a.w.svc.lines[l as usize].crush() == BUS_CRUSH);
-    let (cash, running) = (a.cash(), run_hour(&a, 0));
-    assert!(running > 0.0);
-    assert_eq!(a.set_bus_size(l, BusSize::Articulated.code()), 0, "{}", a.issues());
-    let ls = &a.w.svc.lines[l as usize];
-    assert_eq!((ls.crush(), ls.rated(), ls.train_len), (120.0, 80.0, 18.0));
-    assert_eq!(a.stop_times(l, 0, 0), run, "the same speed and stops");
-    let art = cars_needed(&a.w)[7];
-    assert!(art == standard && cars_needed(&a.w)[2] == 0 && a.fleets()[2] == standard && a.fleets()[7] == art);
-    assert!((cash - a.cash() - art as f64 * ART_BUS_PRICE).abs() < 1e-6, "{}", cash - a.cash());
-    let want = running * ART_RUN_COST_BUS_KM / RUN_COST_BUS_KM;
-    assert!((run_hour(&a, 0) - want).abs() < 1e-12, "{} {want}", run_hour(&a, 0));
-    // undone: Standard again, the articulated buses kept as spares; redone
-    assert_eq!(a.undo(), 0, "{}", a.issues());
-    assert_eq!((a.bus_size(l), cars_needed(&a.w)[7], a.fleets()[7]), (BusSize::Standard.code(), 0, art));
-    assert_eq!(a.redo(), 0, "{}", a.issues());
-    assert_eq!(a.bus_size(l), BusSize::Articulated.code());
-    // a size past Articulated is refused; a redraw (final on a constructed line) keeps the size
-    assert_ne!(a.set_bus_size(l, 2), 0);
-    assert_eq!(a.set_bus_route(l, &[0.0, 50.0, k, 1500.0, 50.0, k, 3000.0, 50.0, k]), 0, "{}", a.issues());
-    assert_eq!(a.bus_size(l), BusSize::Articulated.code());
-    let saved = a.save();
-    assert!(saved.windows(4).any(|w| w == b"LBZ1"));
-    assert_eq!(TrackApi::save_unread(&saved), 0);
-    let mut b = api();
-    assert!(b.load(&saved));
-    assert_eq!((b.bus_size(l), b.w.svc.lines[l as usize].crush()), (BusSize::Articulated.code(), 120.0));
-    assert_eq!(b.save(), saved, "a save with bus sizes round trips to the bit");
+    // (crush, rated, length), price US$M, running cost a bus-km, seconds more a hop
+    for (size, holds, price, run_km, extra) in [
+        (BusSize::Articulated, (120.0, 80.0, 18.0), 0.9, 8.0, 0.0),
+        (BusSize::DoubleDecker, (130.0, 130.0 * 160.0 / 240.0, 13.0), 0.9, 7.0, 12.0),
+    ] {
+        let fleet = size.spec().fleet;
+        let mut a = api();
+        let k = (K_CORNER | K_ROAD) as f64;
+        let pts = [0.0, 50.0, k, 3000.0, 50.0, k];
+        let l = a.new_line_id();
+        assert_eq!(a.set_bus_line(l, &pts, 480, 600, 1200, 0, "B".into()), 0, "{}", a.issues());
+        // (automatic stops share their cost out over the road, a stop's worth every 400 m)
+        assert_eq!(a.set_bus_spacing(l, 1000.0), 0, "{}", a.issues());
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        let plain = a.save();
+        assert!(!plain.windows(4).any(|w| w == b"LBZ1"));
+        let (standard, run) = (cars_needed(&a.w)[2], [a.stop_times(l, 0, 0), a.stop_departures(l, 0, 0)]);
+        assert!(standard > 0 && a.fleets()[2] == standard && a.w.svc.lines[l as usize].crush() == BUS_CRUSH);
+        let (cash, running) = (a.cash(), run_hour(&a, 0));
+        assert!(running > 0.0);
+        assert_eq!(a.set_bus_size(l, size.code()), 0, "{}", a.issues());
+        let ls = &a.w.svc.lines[l as usize];
+        assert_eq!((ls.crush(), ls.rated(), ls.train_len), holds);
+        let now = [a.stop_times(l, 0, 0), a.stop_departures(l, 0, 0)];
+        if extra == 0.0 {
+            assert_eq!(now, run, "the same speed and stops");
+        } else {
+            assert!(run[1].len() == 4 && run[1].iter().zip(&now[1]).enumerate().all(|(i, (was, t))| (t - was - extra * i as f64).abs() < 1e-9), "{run:?} {now:?}");
+        }
+        let need = cars_needed(&a.w)[fleet];
+        assert!(need >= standard && (extra > 0.0 || need == standard));
+        assert!(cars_needed(&a.w)[2] == 0 && a.fleets()[2] == standard && a.fleets()[fleet] == need);
+        assert!((cash - a.cash() - need as f64 * price).abs() < 1e-6, "{}", cash - a.cash());
+        let want = running * run_km / RUN_COST_BUS_KM;
+        assert!((run_hour(&a, 0) - want).abs() < 1e-12, "{} {want}", run_hour(&a, 0));
+        // undone: Standard again, the bigger buses kept as spares; redone
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!((a.bus_size(l), cars_needed(&a.w)[fleet], a.fleets()[fleet]), (BusSize::Standard.code(), 0, need));
+        assert_eq!(a.redo(), 0, "{}", a.issues());
+        assert_eq!(a.bus_size(l), size.code());
+        // a size past the last is refused; a redraw (final on a constructed line) keeps the size
+        assert_ne!(a.set_bus_size(l, 3), 0);
+        assert_eq!(a.set_bus_route(l, &[0.0, 50.0, k, 1500.0, 50.0, k, 3000.0, 50.0, k]), 0, "{}", a.issues());
+        assert_eq!(a.bus_size(l), size.code());
+        let saved = a.save();
+        assert!(saved.windows(4).any(|w| w == b"LBZ1"));
+        assert_eq!(TrackApi::save_unread(&saved), 0);
+        let mut b = api();
+        assert!(b.load(&saved));
+        assert_eq!((b.bus_size(l), b.w.svc.lines[l as usize].crush()), (size.code(), holds.0));
+        assert_eq!(b.save(), saved, "a save with bus sizes round trips to the bit");
+    }
 }
 
 #[test]

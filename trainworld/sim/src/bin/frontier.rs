@@ -18,7 +18,9 @@
 use serde_json::{json, Value};
 use trainworld_sim::demand::api::{DemandApi, FareIn, NetIn};
 use trainworld_sim::demand::everyday::EverydayApi;
-use trainworld_sim::demand::network::{LineKind, BUS_SIZE_CARS, PERIODS};
+use trainworld_sim::demand::network::{LineKind, PERIODS};
+use trainworld_sim::shared::CRUSH_PER_CAR;
+use trainworld_sim::track::bus::BusSize;
 use trainworld_sim::track::frame::{merc_k, Frame};
 use trainworld_sim::track::params::{TrainType, ECONOMY, PERIOD_HOURS};
 use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
@@ -277,7 +279,7 @@ fn snapshot(a: &TrackApi, city: &City, id: u32) -> Snap {
     let kind = if bus { LineKind::Bus } else if a.line_tram(id) { LineKind::Tram } else { LineKind::Train };
     let fast = a.line_type(id) == TrainType::HighSpeed as u8;
     let grade = stops.iter().map(|&s| (level[s as usize] == 0.0) as u8).collect();
-    let cars = if bus { BUS_SIZE_CARS[a.bus_size(id) as usize] } else { (row[21] as f64 * TrainType::ALL[a.line_type(id) as usize].spec().riders_scale) as f32 };
+    let cars = (if bus { BusSize::ALL[a.bus_size(id) as usize].spec().crush / CRUSH_PER_CAR } else { row[21] as f64 * TrainType::ALL[a.line_type(id) as usize].spec().riders_scale }) as f32;
     if catch_n.len() != n && bus {
         panic!("bus catches: {} for {n} stops", catch_n.len());
     }

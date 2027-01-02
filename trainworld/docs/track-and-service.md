@@ -2952,7 +2952,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   the cash going below zero if need be, so no later edit is refused for them; the same notice says what
   they cost once the loading card is gone. A sandbox game, a new game from a real network and a shared
   game only looked at pay nothing. The Money tab's **Vehicles** list has a row per kind owned (train cars, high-speed
-  cars, tram cars, monorail cars, rubber-tired metro cars, maglev cars, Standard and Articulated buses, each boat size): its name, a bar and the count [T-7679]. The bar's
+  cars, tram cars, monorail cars, rubber-tired metro cars, maglev cars, each type of bus, each boat size): its name, a bar and the count [T-7679]. The bar's
   length is log(1 + owned) over the same of the kind owned most; its parts are true shares: in use (the kind's color,
   `TRANSIT_COLOURS`), what the running lines run at the demand level in force on each line's own clock (`vehiclesInUse`);
   not in use (the same, faded), needed only at other hours or by a line not running, an inactive city's too; spare (tan),
@@ -3704,7 +3704,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   panels name and connect them (docs/ui-inspectors.md "A bus stop's panel"); a named stop's map label is one for each kept stop some bus stop takes its name from, at the spot named (`StationLabels.setBusNames`).
 - **Run** (T-2904, `streets.rs`, `bus::Pace`): a hop between two stops takes the car's time over its road
   at the bus's moving speed, plus 28 s for the stop (`BUS_STOP_S`: 20 standing, 8 speeding up and slowing
-  down). The moving speed is 85% of the car's (`BUS_SHARE`, 90% until T-3856), never under 25 km/h (`BUS_LANE_KMH`, its own
+  down; a Double decker 40, `DOUBLE_BUS_STOP_EXTRA_S` more standing). The moving speed is 85% of the car's (`BUS_SHARE`, 90% until T-3856), never under 25 km/h (`BUS_LANE_KMH`, its own
   lane; 30 until T-3907). A **BRT** line's (T-3907, `BusRoute::brt`, the bus panel's BRT upgrade, once its lanes are built) is never under 35 km/h,
   the plain floor plus 10 (`BRT_LANE_BONUS_KMH`), along its whole route. The car's speeds are demand's: road within 2 km of the line's first or last stop, or 500 m
   (`BUS_STOP_LOCAL_M`) of a stop between, is on local streets; road over 10 km from both of a hop's stops is on open
@@ -3723,16 +3723,19 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   The street speeds come from the packs (below); a route in a zone with none runs as open country. The
   line's dwell stands at train stations on top of the hop's time, the line's turnaround at the ends (120 s
   for a new bus line). At each stop that is no station the bus stands 20 s (`bus::STREET_DWELL_S`, T-1798;
-  on automatic stops at most 40% of the hop) inside the hop's time, so the run times do not see the stands.
+  a Double decker 32; on automatic stops at most 40% of the hop) inside the hop's time, so the run times do not see the stands.
   Buses speed up and brake at 1.1 m/s² within the hop's time (`BUS_ACCEL`), no capacity, no holds.
 - **Trunk roads**: the route tool marks each stretch of route that lies on an OpenMapTiles `trunk` or `motorway` road (`RoadGraph.stretch`)
   (`K_TRUNK` in the point's kind, saved with it); a route from before T-2904 has no marks until it is redrawn.
 - **Riders**: a Standard bus is 7/24 of a train car (T-2919, T-5950; Anita, 2026-12-09): 47 at the rated load, 70 at
-  crush, 13 seats, so crowding is counted and shown as a train's (`BUS_CRUSH`, demand's `BUS_CARS`). **Bus sizes**
-  (T-5565, Anita 12-06, `bus::BusSize`): each bus line has one, chosen on its panel (the Bus row, Standard or
-  Articulated, as a ferry's Boat row), any bus line, BRT included; a new line starts Standard. An Articulated bus is
-  18 m, half a train car: 80 at the rated load, 120 at crush; same speed and stops. Choosing a size is one undoable
-  edit; the buses it needs beyond that size's spares are bought, the old ones stay as spares. The game marks both sizes as buses for demand. The
+  crush, 13 seats, so crowding is counted and shown as a train's (`BUS_CRUSH`, demand's `BUS_CARS`). **Types of bus**
+  (T-5565, T-8318, `bus::BusSize`): each bus line stores one, chosen on its panel (the Bus row's pictures: Standard,
+  Articulated or Double decker), any bus line, BRT included; a new line starts Standard. Everything that differs
+  between them is one row of `BusSize::spec` (the price and running cost in its `FLEET_ROWS` row), which the app reads as
+  `BUS_TYPES`. An Articulated bus is 18 m: 80 at the rated load, 120 at crush; same speed and stops as a Standard. A
+  Double decker is 13 m: 87 at the rated load, 130 at crush; same moving speed, each stop
+  costing 12 s more (40 s, 32 of them standing at a street stop), so it suits busy lines with few stops. Choosing a type is one undoable edit; the buses it needs beyond that type's
+  spares are bought, the old ones stay as spares. Demand counts every type as a bus. The
   boarding account keeps no platform crowd at its stops that are no station, and a stop holds at most 200
   waiting each way, or 667 for a BRT line at a bus station (6.6, T-4052). The riders full buses leave at a stop (the line panel, the
   issues list's crowding row) count once each, however many buses they miss, and not those turned away from a
@@ -3749,7 +3752,8 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   downloads whole for demand).
 - **Money**: US$0.1M a road-km (`BUS_ROUTE_COST_PER_KM`, a token since T-3856, was US$1M), paid on Construct with US$0.6M a bus, a fleet of its own with spares
   shared between bus lines (Articulated: US$0.9M a bus, US$8 a bus-km, `ART_BUS_PRICE`, `ART_RUN_COST_BUS_KM`, the
-  eighth fleet, the save header's `fleetBusArt`); running US$6 a bus-km and upkeep US$30 a road-km a day off busways (real figures,
+  eighth fleet, the save header's `fleetBusArt`; Double decker: US$0.9M a bus, US$7 a bus-km, `DOUBLE_BUS_PRICE`,
+  `DOUBLE_RUN_COST_BUS_KM`, the thirteenth fleet, `fleetBusDouble`); running US$6 a bus-km and upkeep US$30 a road-km a day off busways (real figures,
   `ECONOMY` times in the game). BRT is paid and upkept only over its road **in town** (`streets::brt_in_town`: where a plain
   bus moves under BRT's floor, the car's local streets under about 41 km/h; trunk roads there too; `bus::Pace::town_m`
   at the pace's 100 m steps, none where no street grid reaches); out of town a BRT route costs what a plain one does
@@ -3784,7 +3788,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   its panel and Manual hover can say what to build. On saves before level 109, `store_hand_stations` keeps
   placed Manual stops that would newly snap to a bus station where they were: on the street, or at their train station. Neither bus type adds line dwell here. A BRT bus's stop costs 18 s
   (`BRT_STATION_STOP_S`) in place of 28: the hop arriving there is 10 s shorter and the bus stands the 18 s inside it
-  (`bus::profile_cut`). People reach it as any station (walk, car, 6 nearest); in demand's snapshot it carries
+  (`bus::profile_cut`); a Double decker takes 12 s more, 30 s. People reach it as any station (walk, car, 6 nearest); in demand's snapshot it carries
   `upgrades::BRT_STATION`, so a wait there counts 0.8 as in a waiting room (`wait_factor`), and a station of bus
   stations alone takes a tram stop's slot (`TRAM_SLOTS`, `tram_stops`). Removed as any station; a bus line never
   holds it among its stops, so it can be removed while a line stops there, as a train station a bus passes can.
@@ -3851,7 +3855,7 @@ demand level), trips, the boarding account and the fare curve; a bus is one 12 m
   level 35) lists the bus stations and their road headings; without it none is. A trailing `LBQ1` block (T-3944,
   level 36) lists the constructed lines whose BRT lanes are in the blueprint; without it a constructed line on BRT
   has its lanes built. A trailing `LBZ1` block (T-5565) lists the bus lines whose buses are other than Standard (line
-  index, `BusSize::code`: 1 Articulated); without it every bus line's are Standard.
+  index, `BusSize::code`: 1 Articulated, 2 Double decker); without it every bus line's are Standard.
 
 ### 6.8 Ferry routes
 

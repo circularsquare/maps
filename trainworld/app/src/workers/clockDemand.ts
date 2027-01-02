@@ -11,7 +11,7 @@ import { railFareOf } from "../game/fareCurve";
 import { trainTypeOf } from "../game/trainTypes";
 import { TRAIN_TYPES } from "../game/trackSpecs";
 import { MEDIUM, type Boat } from "../game/boats";
-import type { BusSize } from "../game/buses";
+import { STANDARD, type BusSize } from "../game/buses";
 import { NEIGHBOUR_FARE_M } from "../game/fareZones";
 import { assignBays, BAY_LOOKBACK_S, profileTimes, type ProfileTimes } from "../map/terminalBays";
 import { baysKept } from "./clockBays";
@@ -707,7 +707,8 @@ export function busRow(a: TrackApi, id: number, nodes: ClockNode[]): ClockBus {
   const marks = a.bus_lane_marks(id), lanes: number[] = [];
   for (let k = 0; k + 1 < marks.length; k += 2 + 2 * marks[k + 1]) lanes.push(marks[k], marks[k + 1], ...ll(Array.from(marks.subarray(k + 2, k + 2 + 2 * marks[k + 1]))));
   const [buswayM = 0, plannedBuswayM = 0, ...busways] = a.bus_busways(id), paidShare = a.bus_paid_share(id);
-  return { built: r[0] === 1, route, kinds, roadM: a.bus_road_m(id), stops, street, spacing: a.bus_spacing(id), hand, firstOff: a.bus_first_off(id), brt: a.bus_brt(id), brtBp: a.bus_brt_bp(id), lanes, townM: townM ?? 0, newM: newM ?? 0, laneM: laneM ?? 0, reach, routeLL, streetLL: ll(street), ...(a.bus_size(id) === 1 ? { size: 1 as const } : {}), ...(paidShare !== 1 ? { paidShare } : {}), ...(busways.length ? { busways, buswayM, plannedBuswayM } : {}) };
+  const size = a.bus_size(id) as BusSize;
+  return { built: r[0] === 1, route, kinds, roadM: a.bus_road_m(id), stops, street, spacing: a.bus_spacing(id), hand, firstOff: a.bus_first_off(id), brt: a.bus_brt(id), brtBp: a.bus_brt_bp(id), lanes, townM: townM ?? 0, newM: newM ?? 0, laneM: laneM ?? 0, reach, routeLL, streetLL: ll(street), ...(size !== STANDARD ? { size } : {}), ...(paidShare !== 1 ? { paidShare } : {}), ...(busways.length ? { busways, buswayM, plannedBuswayM } : {}) };
 }
 /** a bus route's longitude, latitude pairs by line, until the route changes */
 const busRouteLL = new Map<number, { route: number[]; ll: number[] }>();

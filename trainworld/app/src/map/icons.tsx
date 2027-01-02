@@ -156,6 +156,20 @@ export const Icon = {
     <circle class="solid" stroke="none" cx="7" cy="11.5" r="1.5" />
     <circle class="solid" stroke="none" cx="13" cy="11.5" r="1.5" />
   </svg>,
+  // from the side, the bending middle between its two sections
+  articulatedBus: () => <svg class="mode" viewBox="0 0 20 20">
+    <rect x="1.25" y="5.25" width="7.25" height="8.5" rx="1.5" />
+    <rect x="11.5" y="5.25" width="7.25" height="8.5" rx="1.5" />
+    <path d="M1.25 9.25h7.25M11.5 9.25h7.25M8.5 7.25h3M8.5 9.25h3M8.5 11.5h3" />
+    <circle class="solid" stroke="none" cx="5" cy="14.5" r="1.7" />
+    <circle class="solid" stroke="none" cx="15" cy="14.5" r="1.7" />
+  </svg>,
+  doubleDeckerBus: () => <svg class="mode" viewBox="0 0 20 20">
+    <rect x="4.25" y="1.25" width="11.5" height="15" rx="2.25" />
+    <path d="M4.25 5.75h11.5M4.25 8h11.5M4.25 11.5h11.5M6.75 16.5v1.75M13.25 16.5v1.75" />
+    <circle class="solid" stroke="none" cx="7.25" cy="13.9" r="1.2" />
+    <circle class="solid" stroke="none" cx="12.75" cy="13.9" r="1.2" />
+  </svg>,
   brt: () => <svg class="mode" viewBox="0 0 20 20">
     <path d="M3.75 2.75v14.5M16.25 2.75v14.5M10 2.75v2.5M10 8.75v2.5M10 14.75v2.5" />
   </svg>,

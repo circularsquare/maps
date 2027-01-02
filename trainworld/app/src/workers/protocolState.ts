@@ -2,6 +2,7 @@
 
 import type { BuildingInput, DailyTrains, KeepInput, OuterGroup } from "../game/types";
 import type { ProfileMeta } from "../map/profiles";
+import type { BusSize } from "../game/buses";
 import type { LineShape } from "../game/lineShape";
 import type { Loan } from "../game/loan";
 import type { FareArea } from "../game/fareCurve";
@@ -83,15 +84,10 @@ export interface MoneyState {
   upkeep: { total: number };
   /** T-3922: upkeep a game day of what is bought on a station (upgrades, passages, buildings) over its price (0.002) */
   upkeepUpgradeShare: number;
-  /** T-1464: a bus's price US$M, its running cost a bus-km and a route's upkeep a road-km a day (real US$), a
-   * route's price a road-km US$M */
-  busPrice: number;
-  runCostBusKm: number;
+  /** T-1464: a bus route's upkeep a road-km a day (real US$) and its price a road-km US$M; a bus's own figures are in
+   * game/trackSpecs.ts `BUS_TYPES` */
   upkeepBusKm: number;
   busRouteKm: number;
-  /** T-5565: the above are Standard buses'; an Articulated bus's price US$M and its running cost a bus-km (real US$) */
-  artBusPrice: number;
-  runCostArtBusKm: number;
   /** T-3892: Small and Large boats' prices US$M and running costs a boat-km (real US$); Medium's, `boatPrice` and
    * `runCostBoatKm`, are below */
   smallBoatPrice: number;
@@ -489,7 +485,7 @@ export interface ClockBus {
   routeLL: number[];
   streetLL: number[];
   /** T-5565: its bus size (game/buses.ts); absent for Standard */
-  size?: 1;
+  size?: BusSize;
   /** piece ids of the busways its route is marked along (`TrackApi.bus_busways`); absent for none and on ferries */
   busways?: number[];
   buswayM?: number;

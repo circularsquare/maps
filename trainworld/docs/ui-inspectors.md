@@ -453,7 +453,7 @@ A block with no heading, only a rule above it:
 - **Average load** in a percentage: each trip's riders aboard averaged over the km between its stops, the distance fares and
   running costs go by, not the minutes, over the riders a vehicle holds at its rated load, over every trip of today's kind
   of day from `linePeriods`, so able to pass 100%, at most crush's 150%; `averageLoad` in `ui/inspector/schedule.tsx`. One
-  rule for every kind: rated 160 of 240 at crush a train car, 47 of 70 a Standard bus, 80 of 120 an Articulated one, 320 of
+  rule for every kind: rated 160 of 240 at crush a train car, 47 of 70 a Standard bus, 80 of 120 an Articulated one, 87 of 130 a Double decker, 320 of
   480 a Medium boat.
 - How many **trains left full** as "x/y" of the trips that reached a stop, only when some did.
 - **Riders left at platform** (stop or port) as "x/y", x those a full train left behind and y those who came to the stops for
@@ -737,8 +737,9 @@ counts parts (`LineTitle.tsx`, `schedule.tsx`) in buses:
   goes at once). While planned, the line panel's Construct button, the route and the buses in the hover.
 - **Schedule**: buses or a headway per demand level with the same hovers and crowding dots, and the schedule panel and crowding
   panel buttons.
-- **Bus**: the bus size, Standard or Articulated (track-and-service.md 6.7), each option's hover the most riders it holds (70 and
-  120) and, on a running line, what switching buys (the Boat row's rule).
+- **Bus**: the type of bus, a picture each for Standard, Articulated and Double decker (track-and-service.md 6.7), in the Trains
+  row's buttons. Each hover has its name, the most riders it holds (70, 120, 130), how long it stands at a street stop
+  (20, 20, 32 s) and, on a running line, what switching buys (the Boat row's rule).
 - **BRT**: an upgrade button as a station's (a click puts its lanes in the blueprint, takes them out, or takes built ones away
   with nothing refunded), with "Construct for $X" beside it while a constructed line's lanes are in the blueprint; its hover the
   floor, the price and upkeep a km in town with the route's km in town, the km another BRT line already has lanes on, what the
@@ -752,9 +753,9 @@ counts parts (`LineTitle.tsx`, `schedule.tsx`) in buses:
   named have rows, the stops between are folded into one row each ("8 street stops"). Manual adds Edit stops and lists every stop. A
   note says which stations are skipped until they are built. Ends and manually placed stops keep their names,
   also shown in Crowding, on hover and in the stop's panel. A name the player types takes precedence.
-- **The round trip**: running, dwell at stops (the line's dwell at each train station between the ends and 20 s at each other
+- **The round trip**: running, dwell at stops (the line's dwell at each train station between the ends and its type's `dwellS`, 20 or 32 s, at each other
   stop, a BRT station too, both ways) and turning at the ends. Then the fare and money rows.
-- No train kind, length or related lines. The Money tab's Vehicles list has a row for buses and one for articulated buses
+- No train kind, length or related lines. The Money tab's Vehicles list has a row for each type of bus
   (track-and-service.md, "Trains"); the Build tab's quote has rows for bus routes and new buses.
 
 **A ferry line's panel** is the same panel in boats:

@@ -9,7 +9,8 @@ import { liveMoney, moneyState, stationCity, stationCountry } from "../game/mone
 import { cityById, HOME_CITY, isCity, viewedZone, zoneCountry } from "../game/cities";
 import { BRT_FARE, brtFare, BUS_FARE, busFare, FERRY_FARES, ferryFare, RAIL_FARES, railFare, type RailFare, isCustomCurve, passesLimit, scaleNodes, tidyHsr, tidyTransfer, transferFare, type FareNode, type Fares } from "../game/fareCurve";
 import { boatOf, boatRunKm, MEDIUM, type Boat } from "../game/boats";
-import { boatFleet, FLEETS, fleetMode, fleetStock, type Fleet } from "../game/fleets";
+import { BUS_SIZES, type BusSize } from "../game/buses";
+import { boatFleet, busFleet, FLEETS,fleetMode, fleetStock, type Fleet } from "../game/fleets";
 import { inModeOrder } from "../game/modes";
 import { vehiclesInUse } from "../game/lineRunning";
 import { SPARE_TAN } from "../game/palette";
@@ -31,7 +32,7 @@ import { START_CASH } from "../workers/saveFile";
 import { advancedFares, FareButtons, FareGraph, FareNodeRows, farePreview } from "./FareGraph";
 import { MoneyHistory } from "./MoneyHistory";
 import { ScopeToggle } from "./listParts";
-import { t, tCountry, tNumber, tSeries } from "../i18n";
+import { t, tCountry, tNumber, tSeries, type MessageKey } from "../i18n";
 
 /** two decimals, in the language's digits */
 const fix2 = (v: number) => tNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -47,7 +48,7 @@ function upkeepTip(m: MoneyState, country: string): string {
 
 /** The New trains row's hover once the network has buses or boats (T-1464, T-2194). */
 function vehiclesTip(m: MoneyState): string | undefined {
-  const bus = fleetHeld(m, "buses"), boat = fleetHeld(m, "mediumBoats");
+  const bus = busSizesHeld(m).length > 0, boat = boatSizesHeld(m).length > 0;
   return bus && boat ? t("moneyTab.boughtAll") : bus ? t("moneyTab.boughtBuses") : boat ? t("moneyTab.boughtBoats") : undefined;
 }
 
@@ -238,6 +239,13 @@ const fleetHeld = (m: MoneyState, f: Fleet): boolean => { const k = fleetStock(m
 /** T-3892: the boat sizes with boats owned or needed, Small to Large. */
 const boatSizesHeld = (m: MoneyState): Boat[] => ([0, 1, 2] as const).filter((b) => fleetHeld(m, boatFleet(b)));
 const SIZE_NAMES = ["small", "medium", "large"] as const;
+const busSizesHeld = (m: MoneyState): BusSize[] => BUS_SIZES.filter((b) => fleetHeld(m, busFleet(b)));
+/** Per type of bus: the hover on its name in the Vehicles list, and its line in the Running trains row's hover. */
+const BUS_TEXTS = {
+  0: { tip: "moneyTab.busTip", cost: "moneyTab.busesCost" },
+  1: { tip: "moneyTab.artBusTip", cost: "moneyTab.artBusesCost" },
+  2: { tip: "moneyTab.doubleBusTip", cost: "moneyTab.doubleBusesCost" },
+} as const satisfies Record<BusSize, { tip: MessageKey; cost: MessageKey }>;
 
 /** Medium boats are just "Boats" while they are the only size held. */
 const plainBoats = (sizes: readonly Boat[]) => sizes.length === 1 && sizes[0] === MEDIUM;
@@ -246,7 +254,9 @@ const plainBoats = (sizes: readonly Boat[]) => sizes.length === 1 && sizes[0] ==
 function fleetCostTip(m: MoneyState, f: Fleet): string {
   const price = money(fleetStock(m, f).price * 1e6);
   const boat = (b: Boat) => t("moneyTab.boatTip", { price, rule: boatRunRule({ runCostBoatKm: boatRunKm(m, b) }), port: money(m.portPrice * 1e6) });
-  switch (f) {
+  const bus = BUS_SIZES.find((b) => busFleet(b) === f);
+  if (bus !== undefined) return t(BUS_TEXTS[bus].tip, { price, rule: busRunRule(bus), route: busRouteRule(m) });
+  switch (f as Exclude<Fleet, ReturnType<typeof busFleet>>) {
     case "cableCars": return t("moneyTab.cableCarTip", { price, cost: perUnitText(trainKind(m, "cabin").runCostTrainKm), unit: distUnit() });
     case "cars": return t("moneyTab.carTip", { price, rule: runCostRule(m) });
     case "fastCars": return t("moneyTab.hsCarTip", { price, rule: runCostRule({ runCostTrainKm: m.hsRunCostTrainKm, runCostCarKm: m.hsRunCostCarKm }) });
@@ -254,8 +264,6 @@ function fleetCostTip(m: MoneyState, f: Fleet): string {
     case "monorailCars": return t("moneyTab.monorailCarTip", { price, rule: runCostRule(trainKind(m, "monorail")) });
     case "maglevCars": return t("moneyTab.maglevCarTip", { price, rule: runCostRule(trainKind(m, "maglev")) });
     case "rubberCars": return t("moneyTab.rubberCarTip", { price, rule: runCostRule(trainKind(m, "rubberTyred")) });
-    case "buses": return t("moneyTab.busTip", { price, rule: busRunRule(m), route: busRouteRule(m) });
-    case "artBuses": return t("moneyTab.artBusTip", { price, rule: busRunRule({ runCostBusKm: m.runCostArtBusKm }) });
     case "smallBoats": return boat(0);
     case "mediumBoats": return boat(1);
     case "largeBoats": return boat(2);
@@ -276,7 +284,7 @@ function VehicleRows({ m }: { m: MoneyState }) {
       <div class="h">{t("moneyTab.vehicles")}</div>
       <ul class="rows vehicles">
         {held.map(({ f, owned, needed }) => {
-          const name = t("moneyTab.fleetName", { fleet: plain && f === "mediumBoats" ? "boats" : f });
+          const name = f === "doubleBuses" ? t("moneyTab.doubleBuses") : t("moneyTab.fleetName", { fleet: plain && f === "mediumBoats" ? "boats" : f });
           // a count typed but not yet applied can run ahead of what the clock says is owned
           const wanted = Math.min(needed, owned), inUse = Math.min(running[f], wanted);
           const colour = TRANSIT_COLOURS[fleetMode(f)];
@@ -302,6 +310,8 @@ function VehicleRows({ m }: { m: MoneyState }) {
     </>
   );
 }
+const busesCostLines = (m: MoneyState): string => busSizesHeld(m).map((b) => "\n" + t(BUS_TEXTS[b].cost, { rule: busRunRule(b) })).join("");
+
 /** T-3892: the Running trains row's hover lines for the boats, one per size held (unnamed while Medium is the only one). */
 function boatsCostLines(m: MoneyState): string {
   const sizes = boatSizesHeld(m), plain = plainBoats(sizes);
@@ -391,7 +401,7 @@ export function MoneyTab() {
           <TodayCell zone={zone} v={(d) => d.fares} />
         </tr>
         <tr>
-          <td data-tip={runCostLine(m) + (runScale(country) !== 1 ? "\n" + runCostHere(tCountry(country), runScale(country)) : "") + (fleetHeld(m, "buses") ? "\n" + t("moneyTab.busesCost", { rule: busRunRule(m) }) : "") + (fleetHeld(m, "artBuses") ?"\n" + t("moneyTab.artBusesCost", { rule: busRunRule({ runCostBusKm: m.runCostArtBusKm }) }) : "") + boatsCostLines(m)}>{t("moneyTab.runningTrains")}</td>
+          <td data-tip={runCostLine(m) + (runScale(country) !== 1 ? "\n" + runCostHere(tCountry(country), runScale(country)) : "") + busesCostLines(m) + boatsCostLines(m)}>{t("moneyTab.runningTrains")}</td>
           {cell(prev, (d) => -d.running)}
           <TodayCell zone={zone} v={(d) => -d.running} />
         </tr>

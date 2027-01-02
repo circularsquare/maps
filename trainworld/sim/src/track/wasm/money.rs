@@ -58,9 +58,8 @@ impl TrackApi {
         vec![
             CAR_PRICE, train.run_car_km, ECONOMY, train.run_train_km, HS_CAR_PRICE, high_speed.run_car_km, high_speed.run_train_km,
             UPKEEP_GROUND_KM, rates.station, crate::track::cost::tracks_share(1), TrackKind::HighSpeed.spec().upkeep,
-            // T-1464: a bus's price US$M, running cost per bus-km and a route's upkeep a day per
-            // road-km US$, a route's price per road-km US$M
-            BUS_PRICE, RUN_COST_BUS_KM, UPKEEP_BUS_KM, BUS_ROUTE_COST_PER_KM,
+            // T-1464: a bus route's upkeep a day per road-km US$ and its price per road-km US$M
+            UPKEEP_BUS_KM, BUS_ROUTE_COST_PER_KM,
             // T-1931: upkeep a day per km of double track on a viaduct, in cut and cover and in a
             // bored tunnel, US$ (index 7 is the ground rate)
             UPKEEP_VIADUCT_KM, UPKEEP_CUT_KM, UPKEEP_BORED_KM,
@@ -72,16 +71,13 @@ impl TrackApi {
             // a one-platform station's share of either station figure
             UPKEEP_ONE_PLATFORM_SHARE,
             // T-3892: a Small boat's price US$M and running cost per boat-km US$, then a Large one's
-            // (indices 18 and 19 are Medium's)
+            // (indices 16 and 17 are Medium's)
             SMALL_BOAT_PRICE, boat_km(TrainType::SmallBoat), LARGE_BOAT_PRICE, boat_km(TrainType::LargeBoat),
             // T-3907: BRT's price per road-km US$M, its upkeep a day per road-km in place of a bus route's US$, and
             // its buses' least moving speed km/h
             BRT_COST_PER_KM, UPKEEP_BRT_KM, crate::track::streets::lane_kmh(true),
             // T-3922: the upkeep a game day of what is bought on a station over its price
             crate::track::upgrades::UPKEEP_SHARE,
-            // T-5565: an Articulated bus's price US$M and running cost per bus-km US$ (indices 11 and 12 are a
-            // Standard one's)
-            ART_BUS_PRICE, ART_RUN_COST_BUS_KM,
             // a tram stop's and a bus station's upkeep a day US$, then what each rider on or off costs at a station or
             // port, a tram stop and a bus station US$
             rates.stop, rates.bus_station, rates.rider, rates.rider_stop, rates.rider_bus,
@@ -630,8 +626,8 @@ pub(crate) struct FleetRow {
 
 /// Every fleet, by fleet number: 0 ordinary cars, 1 high-speed cars, 2 Standard buses, 3 Medium boats,
 /// 4 trams, 5 Small boats, 6 Large boats, 7 Articulated buses, 8 monorail cars, 9 rubber-tyred metro cars,
-/// 10 cable cars, 11 maglev cars.
-pub(crate) const FLEET_ROWS: [FleetRow; 12] = [
+/// 10 cable cars, 11 maglev cars, 12 Double decker buses.
+pub(crate) const FLEET_ROWS: [FleetRow; 13] = [
     FleetRow { price: CAR_PRICE, run_km: None, vehicle: 1 },
     FleetRow { price: HS_CAR_PRICE, run_km: None, vehicle: 1 },
     FleetRow { price: BUS_PRICE, run_km: Some(RUN_COST_BUS_KM), vehicle: 3 },
@@ -644,6 +640,7 @@ pub(crate) const FLEET_ROWS: [FleetRow; 12] = [
     FleetRow { price: RUBBER_CAR_PRICE, run_km: None, vehicle: 1 },
     FleetRow { price: CABIN_PRICE, run_km: None, vehicle: 5 },
     FleetRow { price: MAGLEV_CAR_PRICE, run_km: None, vehicle: 1 },
+    FleetRow { price: DOUBLE_BUS_PRICE, run_km: Some(DOUBLE_RUN_COST_BUS_KM), vehicle: 3 },
 ];
 
 pub(super) const FLEETS: usize = FLEET_ROWS.len();
@@ -651,7 +648,7 @@ pub(super) const FLEETS: usize = FLEET_ROWS.len();
 /// Which fleet number (`FLEET_ROWS`) a line's vehicles come from.
 pub(super) fn fleet_kind(n: &Network, l: usize) -> usize {
     match &n.line_bus[l] {
-        Some(r) => r.size.fleet(),
+        Some(r) => r.size.spec().fleet,
         None => n.line_type(l as u32).spec().fleet,
     }
 }

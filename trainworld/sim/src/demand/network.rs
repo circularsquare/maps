@@ -10,11 +10,8 @@ use super::api::NetIn;
 pub const PERIODS: usize = crate::shared::PERIOD_HOURS.len();
 
 /// A Standard bus's cars in the network: its crush (`shared::BUS_CRUSH`) as a share of a train car's, so its
-/// crowding counts as on a train (T-2919, T-5950; the app's `BUSES`).
+/// crowding counts as on a train (T-2919, T-5950; the app's `BUS_TYPES`).
 pub const BUS_CARS: f32 = crate::shared::BUS_CRUSH as f32 / super::api::CRUSH_PER_CAR;
-/// T-5565: a bus's cars by its size (`track::bus::BusSize` code): Standard `BUS_CARS`, Articulated half a car (the
-/// app's `BUSES`).
-pub const BUS_SIZE_CARS: [f32; 2] = [BUS_CARS, 0.5];
 /// Where riders start to mind a crowded bus, as a share of its rated load (T-2922; 39.7 aboard a Standard bus). A
 /// train's is `Params::crowd_start`, 0.7. A bus's is higher so that making it a third of a car
 /// (T-2919) moves its riders little (weekday bus riders -8.9%, not -14%): players tuned their bus

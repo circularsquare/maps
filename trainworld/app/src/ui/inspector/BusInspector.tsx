@@ -20,9 +20,11 @@ import { busKmByRegion } from "../../game/regionRules";
 import { zoneCountry } from "../../game/cities";
 import { BOATS, boatOf, type Boat } from "../../game/boats";
 import { boatFleet, busFleet, fleetStock } from "../../game/fleets";
-import { BUSES, busSizeOf, type BusSize } from "../../game/buses";
+import { BUS_SIZES, busSizeOf, type BusSize } from "../../game/buses";
 import { capacity } from "../../game/boarding";
-import { t, tRich } from "../../i18n";
+import { MODE_BY_ID } from "../../game/modes";
+import { BUS_TYPES } from "../../game/trackSpecs";
+import { t, tRich, type MessageKey } from "../../i18n";
 import { Price } from "../MoneyText";
 import { tipKeys } from "../tip";
 import { useToday } from "../../game/today";
@@ -36,7 +38,7 @@ import { busDraft } from "../../map/busDraw";
 import { ferryDraft } from "../../map/ferryDraw";
 import { busRightHand, edit, fleetOf, linesById, namedBusStops, rightHand, say, stationNames, world } from "../../game/world";
 import { busStopName } from "../../game/stops";
-import { BoardingsHeader, Icon, Row, Segmented, Stepper, SwapLabel } from "../widgets";
+import { BoardingsHeader, Icon, ModeIcons, Row, Segmented, Stepper, SwapLabel } from "../widgets";
 import { quoteMoney, useConstructQuote } from "../../game/quotes";
 import { demandView, complexTransfers } from "../../game/demand";
 import type { ClockBus } from "../../workers/protocol";
@@ -49,9 +51,6 @@ import { AverageSpeed, PastDay, Schedule, sizeBought, useLinePeriods } from "./s
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { depDirection } from "./StationTimetable";
 import { afterCopy } from "../../game/lineGroups";
-
-/** What a bus stands at a stop that is no train station, s (`bus::STREET_DWELL_S`). */
-const STREET_STAND_S = 20;
 
 // ---------------------------------------------------------------- the stops
 
@@ -346,28 +345,35 @@ function BoatSize({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }
   );
 }
 
-/** T-5565: a bus line's bus size, as a ferry line's boat size: each hover the most riders it takes (T-5950), and on a running line what the
- * switch buys beyond that size's spare buses (the old ones stay in the depot). */
+const BUS_PICKS = {
+  0: { name: "busInspector.busStandard", icon: "bus" },
+  1: { name: "busInspector.busArticulated", icon: "articulatedBus" },
+  2: { name: "busInspector.busDoubleDecker", icon: "doubleDeckerBus" },
+} as const satisfies Record<BusSize, { name: MessageKey; icon: keyof typeof Icon }>;
+
+/** T-5565: the type of bus the line runs. Each hover says the most riders it takes (T-5950), how long it stands at a stop,
+ * and on a running line what the switch buys beyond that type's spare buses (the old ones stay in the depot). */
 function BusSizeRow({ l, st, bus }: { l: LineInput; st: LineStats; bus: ClockBus }) {
-  const m = moneyState.value, now = shown("line:" + l.num, "size", busSizeOf(bus));
+  const m = moneyState.value, now = shown("line:" + l.num, "size", busSizeOf(bus)), label = t("busInspector.busSize");
   const tip = (b: BusSize) => {
-    let s = t("busInspector.busSizeTip", { riders: exact(Math.round(capacity(BUSES[b].cars).crush)) });
+    const { ridersScale, dwellS } = BUS_TYPES[b];
+    const lines = [
+      t(BUS_PICKS[b].name),
+      t("busInspector.busSizeTip", { riders: exact(Math.round(capacity(ridersScale).crush)) }),
+      t("busInspector.busDwell", { dwell: exact(dwellS) }),
+    ];
     const need = fleetOf(st);
     if (m && b !== now && ownsVehicles(st) && need > 0) {
       const k = fleetStock(m, busFleet(b));
-      s += "\n" + sizeBought("bus", { price: k.price, spare: Math.max(0, k.owned - k.needed) }, need);
+      lines.push(sizeBought("bus", { price: k.price, spare: Math.max(0, k.owned - k.needed) }, need));
     }
-    return s;
+    return lines.join("\n");
   };
-  const sizes: [BusSize, string][] = [[0, t("busInspector.busStandard")], [1, t("busInspector.busArticulated")]];
   return (
     <li>
-      <span class="grow">{t("busInspector.busSize")}</span>
-      <Segmented<BusSize>
-        options={sizes.map(([b, name]) => [b, <span data-tip={tip(b)}>{name}</span>])}
-        value={now}
-        onChange={(size) => { if (size !== now) void edit({ op: "busSize", line: l.num, size }); }}
-      />
+      <span class="grow">{label}</span>
+      <ModeIcons label={label} isOn={(b) => b === now} onPick={(size) => { if (size !== now) void edit({ op: "busSize", line: l.num, size }); }}
+        options={BUS_SIZES.map((b) => ({ value: b, label: t(BUS_PICKS[b].name), icon: Icon[BUS_PICKS[b].icon], colour: MODE_BY_ID.bus.colour, tip: tip(b) }))} />
     </li>
   );
 }
@@ -490,11 +496,11 @@ export function BusInspector({ id }: { id: string }) {
   const handIdx = bus.stops.map((_, i) => i).filter((i) => !(loopOnce && i === bus.stops.length - 1));
   const handShown = flip ? handIdx.slice().reverse() : handIdx;
   // a bus stands the line's dwell at train stations and a short stand at its other stops; a boat the dwell at each port
-  const mid = bus.stops.slice(1, -1);
-  const stand = (s: ClockBus["stops"][number]) => s.station >= 0 && !w.nodes.get(s.station)?.brtStation ? st.dwellS : STREET_STAND_S;
+  const mid = bus.stops.slice(1, -1), streetStand = BUS_TYPES[busSizeOf(bus)].dwellS;
+  const stand = (s: ClockBus["stops"][number]) => s.station >= 0 && !w.nodes.get(s.station)?.brtStation ? st.dwellS : streetStand;
   const runs = st.loop ? [1] : [1, 2];
   const stops = (s: ClockBus["stops"][number], run: number) => ((st.stopRuns?.[String(s.id)] ?? 3) & run) !== 0;
-  const lap = (run: number) => mid.reduce((sum, s) => (stops(s, run) ? sum + stand(s) : sum), (bus.street.length >> 1) * STREET_STAND_S);
+  const lap = (run: number) => mid.reduce((sum, s) => (stops(s, run) ? sum + stand(s) : sum), (bus.street.length >> 1) * streetStand);
   const laps = runs.reduce((sum, run) => sum + lap(run), 0);
   const standing = ferry ? undefined : st.loop ? laps + (first.station < 0 ? st.dwellS : stand(first)) : laps;
   const between = (r: StopRow & { kind: "street" }) => {
