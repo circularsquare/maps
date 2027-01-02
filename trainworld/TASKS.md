@@ -373,7 +373,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8317 [P3] {L:buses} {waits:T-8318 on master, its table of bus types} A clearer rule for how fast buses run
   - Context: Anita 12-29, for a bus update after 0.6: 'look at making a better / more transparent system for bus speed'. Today: 85% of a car's speed on that road, never under 25 km/h, 28 s a stop, local streets near stops and line ends (wiki/buses.md, sim/src/track/streets.rs).
   - Goal: A player can see why a bus line is as fast as it is and what would make it faster
-- T-8318 [P3] {L:buses} Double decker buses (taking, 2027-01-01, agent doubledeck)
+- T-8318 [P3] {L:buses} Double decker buses
   - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Real figures, articulated too: research/bus-types.md; her reference is Mexico City. All bus types at one speed is fine (hers, 12-31). She sees prices and sizes first.
   - Goal: A bus line can run double deckers, better on busy lines with few stops
 - T-8319 [P3] {L:buses} {waits:T-8317, T-8779 and T-8769 on master} Coaches for long bus lines
@@ -393,7 +393,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 01-01, in her words file: draw a depot like a station box, its size is its capacity. Lines ending nearby keep buses there overnight by themselves and cost slightly less. While placing you see which lines could use it, then how full it is. The line isn't drawn to it. Part of the bus update.
   - Goal: A player places one depot, sees which lines use it and how full it is, and those buses cost less
   - Plan: notes/bus-depots-plan.md
-- T-8776 [P2] {L:buses} One function gives a drive's minutes everywhere (taking, 2027-01-01, agent drivefn)
+- T-8776 [P2] {L:buses} One function gives a drive's minutes everywhere
   - Context: First step of the bus update that can start before the double decker (notes/bus-update-plan.md landing 5, for T-7723's hills): a car's speed at each end of a trip comes from one place, no figure changes. Plan: notes/T-8776-plan.md
   - Goal: Hills can be added to driving in one place; every trip figure stays equal to the bit
 - T-8777 [P2] {L:buses} {after:T-8317} Hills slow buses by the map's ground classes
@@ -570,12 +570,15 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less (taking, 2027-01-01, agent hoverkeep)
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
-- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts (taking, 2027-01-01, agent linetail)
+- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts
   - Context: Seen 01-01 on ttcm's save in a dev run (T-8733): after bursts of stop edits the T-4214 check logs that the patched rows differ from the state's, line N's paths, with and without the straight-line repair. Not looked into. Start from the code; earlier case T-5155.
   - Goal: The check stays silent after a burst of edits, so a line never draws on an old path until the next full state
-- T-8784 [P2] {L:edit-speed} Kept train samples can differ after quick edits
-  - Context: Seen once each in 60 bursts of stop edits on ttcm's save (artifacts/trainworld/scratch/stray-lines/final/run.log): the T-4149 check (kept run samples of lines) and the T-1029 check (sampleBand, sampleCurve). T-4460 too, also on plain 0.6. Not T-8757's cause: both are caches in the worker. Find the cause first, likely one for both, then plan.
-  - Goal: After a burst of edits the kept samples equal a whole new reading, so no train is drawn off its track
+- T-8784 [P2] {L:edit-speed} Trains stay on their drawn line after quick edits
+  - Context: Cause found and replayed: how far sideways a train sits on its colored line is kept without checking that its sample places are still the same (since T-6076, in 0.6). Under 1 mm in the replay, maybe more on curves. Plan: notes/T-8784-plan.md. T-4149 is T-8785, T-4460 goes with T-8234.
+  - Goal: After a burst of edits the kept values equal a whole new build, so trains sit on their line
+- T-8785 [P3] {L:edit-speed} {after:T-8784} Find why the T-4149 samples check speaks after bursts
+  - Context: Split from T-8784 (notes/T-8784-plan.md): 5 times in 60 bursts on ttcm's save, never in the replay, seems to pass by itself. The old explanation, asking too early, no longer fits since T-8348. T-8784 makes its message name the distance in metres and whether services are owed; start from that.
+  - Goal: The cause is known, and mended if a train can be drawn off its track
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
