@@ -4,7 +4,7 @@
 import "./testLocation";
 import type { WalkJoins, WalkPlatform } from "./stationWalks";
 
-const { complexWalks } = await import("./stationWalks");
+const { complexWalks, walksOf } = await import("./stationWalks");
 const { BOX_TOUCH_M, segmentGap } = await import("../game/complexes");
 const { insideOutline } = await import("../game/buildings");
 
@@ -113,5 +113,34 @@ for (const [length, gap, stagger] of [[400, 12, 16.7], [400, 12, -16.7], [200, 1
   // a member that only touches the floor's outside, and a pair with no join, have no walk
   const off = walks([west, south, straight(4, 200, 0, 90), straight(5, 0, 400, 0)], { floors: [{ corners: notched, members: [0, 1, 2] }] });
   assert(off.size === 1 && off.has("1-3"), `only the two on the floor are joined, got ${[...off.keys()]}`);
+}
+// walksOf reads a stored walk in either direction in local units, and gives null where no row exists
+{
+  const plats = [straight(10, 100, 200, 0), straight(20, 100, 300, 0), straight(30, 500, 500, 0)];
+  const { rows, pts } = complexWalks(plats, { passages: [passage(0, 1, 150, 200, 150, 300)], touching: [], floors: [] }, 1);
+  const walkRows: number[] = [];
+  for (let r = 0, first = 0; r < rows.length; r += 3) {
+    walkRows.push(rows[r], rows[r + 1], first, rows[r + 2]);
+    first += rows[r + 2];
+  }
+  const read = walksOf({
+    stationIds: plats.map((p) => String(p.id)),
+    stations: plats.flatMap((p) => [p.x, p.y, 0]),
+    stationWalkRows: walkRows,
+    stationWalkPts: pts,
+  });
+  const fwd = read("10", "20"), rev = read("20", "10");
+  assert(fwd && rev && fwd.length === rev.length && fwd.length === 4, `expected 4-point walk both ways, got ${JSON.stringify({ fwd, rev })}`);
+  near(Math.hypot(fwd[0][0] - 100, fwd[0][1] - 200), 0, "forward starts at 10");
+  near(Math.hypot(fwd[fwd.length - 1][0] - 100, fwd[fwd.length - 1][1] - 300), 0, "forward ends at 20");
+  near(Math.hypot(rev[0][0] - 100, rev[0][1] - 300), 0, "reverse starts at 20");
+  near(Math.hypot(rev[rev.length - 1][0] - 100, rev[rev.length - 1][1] - 200), 0, "reverse ends at 10");
+  for (let i = 0; i < fwd.length; i++) {
+    near(fwd[i][0], rev[rev.length - 1 - i][0], `reversed x at ${i}`);
+    near(fwd[i][1], rev[rev.length - 1 - i][1], `reversed y at ${i}`);
+  }
+  assert(read("10", "30") === null && read("30", "10") === null, "unjoined pair gives null");
+  assert(read("10", "999") === null, "unknown station gives null");
+  assert(walksOf(null)("10", "20") === null, "null network gives null");
 }
 console.log("PASS  station walks stay on platforms, passages, touching boxes and floors");

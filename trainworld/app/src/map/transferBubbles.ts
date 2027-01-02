@@ -14,6 +14,7 @@ import { pxPerUnitAt } from "./geo";
 import type { GameTimeLayer } from "./rendererParts";
 import { TEX_W } from "./rendererShaders";
 import { texture } from "./rendererStrokes";
+import { walksOf } from "./stationWalks";
 
 /** Floats per bubble: the place its walk's points are from (x, y), the walk's first point and count; set off, arrival
  * (s from the hour's epoch), riders, line. */
@@ -207,20 +208,15 @@ export class TransferBubbles implements GameTimeLayer {
         }
       }
       data = new Float32Array(count * STRIDE);
-      const walkOf = new Map<string, Walk>(), rowOf = new Map<string, number>(), W = net.stationWalkRows, O = net.stationWalkPts;
-      if (W && O) for (let r = 0; r < W.length; r += 4) rowOf.set(`${W[r]}|${W[r + 1]}`, r);
+      const walkOf = new Map<string, Walk>(), walk = count ? walksOf(net) : null;
       /** the walk from station `a` to `b` (indices), put in `walks` the first time */
       const walkFrom = (a: number, b: number): Walk => {
         const key = `${a}|${b}`, had = walkOf.get(key);
         if (had) return had;
-        const ia = net.stationIds[a], ib = net.stationIds[b], there = rowOf.get(`${ia}|${ib}`), back = there === undefined ? rowOf.get(`${ib}|${ia}`) : undefined;
-        const row = there ?? back, origin = back === undefined ? a : b, x = S[origin * 3], y = S[origin * 3 + 1];
-        const n = row === undefined ? 2 : W![row + 3], first = walks.length / POINT, xy: number[] = [];
-        if (row === undefined) xy.push(mx(a) - x, my(a) - y, mx(b) - x, my(b) - y);
-        else for (let k = 0; k < n; k++) {
-          const p = W![row + 2] + (back === undefined ? k : n - 1 - k);
-          xy.push(O![p * 2], O![p * 2 + 1]);
-        }
+        const pts = walk?.(net.stationIds[a], net.stationIds[b]);
+        const x = S[a * 3], y = S[a * 3 + 1], n = pts ? pts.length : 2, first = walks.length / POINT, xy: number[] = [];
+        if (pts) for (const [px, py] of pts) xy.push(px - x, py - y);
+        else xy.push(mx(a) - x, my(a) - y, mx(b) - x, my(b) - y);
         const along = [0];
         for (let k = 1; k < n; k++) along.push(along[k - 1] + Math.hypot(xy[k * 2] - xy[k * 2 - 2], xy[k * 2 + 1] - xy[k * 2 - 1]));
         const length = along[n - 1];

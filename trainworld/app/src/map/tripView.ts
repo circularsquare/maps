@@ -39,6 +39,7 @@ import { fitSparse } from "./gl";
 import type { NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
 import { pick } from "./pick";
+import { walksOf } from "./stationWalks";
 
 /** The period the explorer shows: the player's pick, else the one with most of the trips shown
  * (T-586), else the one in force on the clock. */
@@ -718,6 +719,7 @@ function build(t: Pick<TripPeriod, "routes" | "pairs"> | MarketPeriod, fromPack:
   const open = openRoute.peek();
   const isOpen = (r: TripRoute) => open !== null && r !== t.routes[0] && label(r) === open;
   const routes = t.routes.slice(0, ridden ? undefined : 1).reverse().sort((a, b) => Number(isOpen(a)) - Number(isOpen(b)));
+  const walk = routes.some((r) => r.legs.some((l) => l.kind === "walk")) ? walksOf(net) : null;
   const labelled = new Set<string>();
   for (const r of routes) {
     const shown = isOpen(r);
@@ -734,7 +736,7 @@ function build(t: Pick<TripPeriod, "routes" | "pairs"> | MarketPeriod, fromPack:
     if (a && pair) out.parts.push({ pts: [start, a], colour: NET_INK, width: main ? 2.5 : 1.5, dash: true, alpha, tip: area
       ? [tr("tripView.to", { name: tipName(first.from) }), tr("tripView.accessArea", { time: minutes(pair.accessPerceived) })]
       : [tr("tripView.access", { drive: !!pair.accessRide, distance: distance(pair.accessM), name: tipName(first.from), time: minutes(pair.accessMin) }), tr(pair.accessRide ? "tripView.straightHomes" : "tripView.straightHome")] });
-    for (const l of legs) out.parts.push(legPart(l, main, alpha, width, ln, pos, tipName, share(r), track));
+    for (const l of legs) out.parts.push(legPart(l, main, alpha, width, ln, pos, tipName, share(r), track, walk));
     if (b && pair) out.parts.push({ pts: [b, end], colour: NET_INK, width: main ? 2.5 : 1.5, dash: true, alpha, tip: area
       ? [tr("tripView.from", { name: tipName(last.to) }), tr("tripView.egressArea", { time: minutes(pair.egressPerceived) })]
       : [tr("tripView.egress", { distance: distance(pair.egressM), name: tipName(last.to), time: minutes(pair.egressMin) }), tr("tripView.straightPlace")] });
@@ -756,9 +758,13 @@ function build(t: Pick<TripPeriod, "routes" | "pairs"> | MarketPeriod, fromPack:
   return out;
 }
 
-function legPart(l: TripLeg, main: boolean, alpha: number, width: number, ln: Map<string, { name: string; colour: string }>, pos: (id: string) => [number, number] | null, name: (id: string) => string, share: string, track: (l: TripLeg) => [number, number][] | null) {
+function legPart(l: TripLeg, main: boolean, alpha: number, width: number, ln: Map<string, { name: string; colour: string }>, pos: (id: string) => [number, number] | null, name: (id: string) => string, share: string, track: (l: TripLeg) => [number, number][] | null, walk: ((from: string, to: string) => [number, number][] | null) | null) {
   if (l.kind === "walk") {
-    const pts = [pos(l.from), pos(l.to)].filter((p): p is [number, number] => !!p);
+    const a = pos(l.from), b = pos(l.to), via = walk?.(l.from, l.to);
+    // Stored walks end at platform middles while rides end at station dots (which differ at dead ends); replace the ends so the line neither gaps nor doubles back past the passage.
+    const pts: [number, number][] = via && via.length >= 2
+      ? [a ?? via[0], ...via.slice(1, -1), b ?? via[via.length - 1]]
+      : [a, b].filter((p): p is [number, number] => !!p);
     return { pts, colour: NET_INK, width: main ? 2.5 : 1.5, dash: true, alpha, tip: [tr("tripView.walk", { from: name(l.from), to: name(l.to), time: minutes(l.min) }), share] };
   }
   const line = ln.get(l.line);

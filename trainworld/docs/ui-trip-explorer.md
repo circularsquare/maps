@@ -252,7 +252,8 @@ The routes are drawn on the map as a local trip's, from the selection's busiest 
 
 A veil of the land colour at 60%; the start an open ring and the end a filled disc; the main route over the veil in its
 lines' colours along their track (straight between stations only when the drawn network no longer matches the solve's),
-with a dark casing and the boarding and leaving stations bigger; walks dashed and straight; other routes thinner and
+with a dark casing and the boarding and leaving stations bigger; walks dashed (following a station complex's platforms,
+passages and building floors when stored, straight elsewhere); other routes thinner and
 faint under it, except an opened one, drawn at full strength a little thinner than the main route, on top of it, with its
 stations marked. The main route's boarding, change and last stations are named beside their dots, a name that would
 overlap one already drawn left out. Hovering a ride gives line, stations, stops, minutes after the wait, crowding's

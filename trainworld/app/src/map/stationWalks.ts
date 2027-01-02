@@ -1,6 +1,7 @@
 // Where people changing stations walk inside a complex: only on what its white is made of, which is the platforms' centre
 // lines, the drawn passages, a step between two boxes that touch, and a building's floor. Worked out in the clock worker
-// beside the passages (networkStations.ts) and read by the bubbles (transferBubbles.ts).
+// beside the passages (networkStations.ts) and read through `walksOf` by the bubbles (transferBubbles.ts) and the trip
+// explorer (tripView.ts).
 
 import { BOX_TOUCH_M } from "../game/complexes";
 import { insideOutline } from "../game/buildings";
@@ -179,3 +180,37 @@ export function complexWalks(plats: readonly WalkPlatform[], joins: WalkJoins, p
 const trimmed = (l: Line, keep: readonly boolean[]): Line => ({
   xy: l.xy.filter((_, k) => keep[k >> 1]), at: l.at.filter((_, i) => keep[i]), mid: l.mid,
 });
+
+/** The network fields `walksOf` reads. */
+export interface WalkNet {
+  stationIds: readonly string[];
+  stations: ArrayLike<number>;
+  stationWalkRows?: ArrayLike<number>;
+  stationWalkPts?: ArrayLike<number>;
+}
+
+/** Reader of a network's stored complex walks: given two station ids, returns the walk's points in local units from
+ * `from` to `to`, or null when no walk is stored for the pair (or the network has none). */
+export function walksOf(net: WalkNet | null): (from: string, to: string) => [number, number][] | null {
+  const W = net?.stationWalkRows, O = net?.stationWalkPts;
+  if (!net || !W?.length || !O?.length) return () => null;
+  const rowOf = new Map<string, number>();
+  for (let r = 0; r < W.length; r += 4) rowOf.set(`${W[r]}|${W[r + 1]}`, r);
+  const posOf = new Map<string, number>();
+  net.stationIds.forEach((id, i) => posOf.set(id, i));
+  const S = net.stations;
+  return (from, to) => {
+    const there = rowOf.get(`${from}|${to}`), back = there === undefined ? rowOf.get(`${to}|${from}`) : undefined;
+    const row = there ?? back;
+    if (row === undefined) return null;
+    const origin = posOf.get(back === undefined ? from : to);
+    if (origin === undefined) return null;
+    const x = S[origin * 3], y = S[origin * 3 + 1], first = W[row + 2], n = W[row + 3];
+    const pts: [number, number][] = [];
+    for (let k = 0; k < n; k++) {
+      const p = first + (back === undefined ? k : n - 1 - k);
+      pts.push([x + O[p * 2], y + O[p * 2 + 1]]);
+    }
+    return pts;
+  };
+}
