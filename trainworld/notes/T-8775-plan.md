@@ -21,7 +21,8 @@ By reading master, 2027-01-01. Nothing was run. Diagnosis: notes/T-7628-leaderbo
    covers the box, the feedback form and a question that comes up later. It replaces the `feedbackOpen` exception.
 3. **ui/FeedbackPanel.tsx `FeedbackOpen`, `FeedbackButton`, `FeedbackPanel`; ui/Modal.tsx `Modal`:** the form may already be open, with text, under the box; then `feedbackOpen` is true and the click does nothing.
    Both buttons call one function that opens the form and raises it. `Modal` passes `again` on to `useModalDialog`, which already closes and opens the same element; the text is the component's state and stays.
-4. **ui/style-main.css `.loading-screen`:** undo the browser's own dialog box (margin, border, size limits, text colour), no second dark sheet (`::backdrop` clear), and the grid only while open. `.opening .loading-screen` stays. The z-index goes.
+4. **ui/style-main.css `.loading-screen`, ui/account.css `.fb-panel`:** undo the browser's own dialog box (margin, border, size limits, text colour), no second dark sheet (`::backdrop` clear), and the grid only while open. `.opening .loading-screen` stays. Keep `z-index: 101` on `.loading-screen` and place `.fb-panel` above it (`z-index: 102`) for browsers without `showModal` (approved plan change from review).
+5. **ui/PassingNote.tsx, ui/style-main.css `.page-note`:** put the page note in the top layer with `showTag` (`ui/tip.ts`), reset popover defaults (`inset`, `margin`, `border`, `padding`, `background`), and read `failureScreenUp` instead of `startup === "failed"` so it shows above the box for mid-game lost graphics too.
 5. **game/diagnostics.ts `runningLine`:** after `tool ...`, `window ...`: the class names of every open `<dialog>`, oldest first, or `none` (`window saves-panel acct-panel lb-panel` is the leaderboard). Read from the page, so
    no list to keep and no translated or typed text. It is read at the first canvas lost, before the box. It goes only with a feedback report, whose privacy text says "what the game was doing then". The daily counts (`graphicsLine`) don't change.
 6. **docs/ui-panels.md "Loading":** the box is a modal above open windows, which stay under it; the loss line names the open windows.
@@ -37,7 +38,7 @@ By reading master, 2027-01-01. Nothing was run. Diagnosis: notes/T-7628-leaderbo
 | `runningLine` | main.ts:435 | diagnostics.ts |
 
 ## Deletes
-The box's z-index, and the `feedbackOpen` exception in the key block.
+The `feedbackOpen` exception in the key block.
 
 ## 4. What the player will see
 With any window open, the box comes up over it, its button and keys work, and the feedback form opens above it. Nothing else looks different. No new text. Track rows: 0 added, 0 removed. Goals: none touched. Edit time: nothing added. Derived state: none.

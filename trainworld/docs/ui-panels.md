@@ -1444,12 +1444,13 @@ In [ui-windows.md](ui-windows.md#start-menu): the foot, the update row, Delete a
   the screen has no Reload button. The browser's creation-error message goes to the console and the failure's reason. The same
   screen covers a game mid-play when a lost context has not come back after the graphics notice's 6 s and a fresh probe context
   is refused too; the game is paused and its autosave asked for, and the screen goes if the context comes back after all. A
-  probe that works keeps the graphics notice, whose Reload will then work. The screen covers the start menu too.
+  probe that works keeps the graphics notice, whose Reload will then work. The screen is a modal above the start menu and
+  any open windows, which stay under it with their typed text; Submit feedback raises the feedback form above it.
 - The failure counts say where the graphics went (start, menu, calculating: before a game's first final figures, recalculating:
   trips calculated again after them, or game) and the step the game was on ("A game that stops", below), one line a page. The
   next feedback report, from any later page too, carries one line on the last loss: when, workers, memory, the ratio drawn at,
-  tool, graphics card, and how long before it the network last changed and lines were last laid out whole; no game name, place
-  or id.
+  tool, open windows, graphics card, and how long before it the network last changed and lines were last laid out whole; no game
+  name, place or id.
 - A browser with no WASM SIMD (Safari before 16.4; `hasWasmSimd`, `map/wasmSimd.ts`, asked right after WebGL2) gets the same
   screen with its own sentence: no WebAssembly SIMD, worded "missing a feature the game needs", update the browser (Safari 16.4
   or later), Edge, Chrome or Firefox may work better.

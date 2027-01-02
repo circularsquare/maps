@@ -37,9 +37,18 @@ export function useModalDialog(ref: RefObject<HTMLDialogElement | null>, open: b
     const el = ref.current;
     if (!open || !el) return;
     const before = document.activeElement;
-    if (!el.open) el.showModal();
-    return () => {
+    if (typeof el.showModal === "function") {
       if (el.open) el.close();
+      el.showModal();
+    } else {
+      el.setAttribute("open", "");
+    }
+    return () => {
+      if (typeof el.close === "function") {
+        if (el.open) el.close();
+      } else {
+        el.removeAttribute("open");
+      }
       if (before instanceof HTMLElement && before.isConnected) before.focus();
     };
   }, [open, again]);
@@ -47,6 +56,7 @@ export function useModalDialog(ref: RefObject<HTMLDialogElement | null>, open: b
 
 type ModalProps = {
   open: boolean;
+  again?: unknown;
   onClose: () => void;
   cls?: string;
   head?: ComponentChildren;
@@ -63,9 +73,9 @@ type ModalProps = {
  * before the close button; `label` names the dialog for screen readers where `title` is more than
  * text; `onEscape` is what Esc does in place of closing; `onKey` gets every other key; `done` words
  * the close button "Done", for a window where picking is the whole job and the way out must be plain. */
-export function Modal({ open, onClose, title, label, cls = "", head, headCls, onEscape = onClose, onKey, done, children }: ModalProps) {
+export function Modal({ open, again, onClose, title, label, cls = "", head, headCls, onEscape = onClose, onKey, done, children }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useModalDialog(dialog, open);
+  useModalDialog(dialog, open, again);
   const outsideClose = useOutsideClose(onClose);
   if (!open) return null;
   return <dialog class={"saves-panel " + cls} ref={dialog} tabIndex={-1} aria-label={label ?? (title as string)}

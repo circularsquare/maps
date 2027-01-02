@@ -6,6 +6,7 @@
 // starts. If demand cannot load, a screen says so and offers a way on; it takes every key until then.
 // T-950: so does a load that can never finish (the game itself not starting, or nothing moving).
 
+import { signal } from "@preact/signals";
 import { h, render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { clock } from "../game/clock";
@@ -17,39 +18,61 @@ import { GL_LOST } from "../map/gl";
 import { leftText, STAGE_TEXT } from "../game/loadBar";
 import { loadFailText } from "../game/loadText";
 import { leaveToMenu, pageWith, reloadIntoGame, reloadTarget } from "../workers/clockClient";
-import { FeedbackOpen, feedbackOpen, startFeedbackUi } from "./FeedbackPanel";
+import { FeedbackOpen, startFeedbackUi } from "./FeedbackPanel";
+import { useModalDialog } from "./Modal";
 import { blockKeysOutside } from "../game/keys";
 import { LoadBar, loadPercent } from "../map/LoadBar";
 import { bunnyTrain } from "./bunnyTrain";
 import { Icon } from "./widgets";
 import { t } from "../i18n";
 
+const pageOpening = signal(typeof document !== "undefined" && !!document.getElementById("page-loading")?.classList.contains("opening"));
+
 function LoadingScreen() {
-  const screen = useRef<HTMLDivElement>(null);
+  const screen = useRef<HTMLDialogElement>(null);
   const up = failureScreenUp.value, refused = graphicsGone.value, noWayOn = refused || noWebgl2.value || noSimd.value;
+  const opening = pageOpening.value;
+  const game = gameFailed.value, why = loadFailure.value ?? "";
+  useModalDialog(screen, up && !opening);
   useEffect(() => { if (refused) countGraphicsFailure(); }, [refused]);
   // Tab only works from inside the screen (`blockKeysOutside` below)
-  useLayoutEffect(() => { if (up) screen.current?.querySelector("button")?.focus(); }, [up, noWayOn]);
+  useLayoutEffect(() => { if (up) screen.current?.querySelector("button")?.focus(); }, [up, noWayOn, opening, refused, game, why]);
   // T-3582: the browser refuses the page graphics, at startup or mid-game: the same screen, its own sentence
   if (!up) return null;
+  const dialogProps = {
+    class: "loading-screen",
+    role: "alertdialog" as const,
+    ref: screen,
+    open: opening || undefined,
+    onCancel: (e: Event) => { e.preventDefault(); },
+    onClose: () => {
+      const el = screen.current;
+      if (el && !el.open && el.isConnected && failureScreenUp.peek() && !pageOpening.peek() && typeof el.showModal === "function") {
+        el.showModal();
+        el.querySelector("button")?.focus();
+      }
+    },
+    onKeyDown: (e: KeyboardEvent) => {
+      e.stopPropagation();
+      if (e.key === "Escape") e.preventDefault();
+    },
+  };
   // T-3307: no WebGL2: what to do about it, and no retry or way on (neither can help); T-3675: only a way to report it
   // T-3315: no WASM SIMD (Safari before 16.4): the same, with its own sentence
   if (noWayOn) {
     const text = t(refused ? "loadText.graphicsGone" : noWebgl2.value ? "loadText.noWebgl2" : "loadText.noSimd");
-    return <div class="loading-screen" role="alertdialog" aria-label={text} ref={screen}>
+    return <dialog {...dialogProps} aria-label={text}>
       <div class="loading-box failed">
         <p class="big">{text}</p>
         <div class="loading-actions"><FeedbackOpen class="btn" /></div>
       </div>
-    </div>;
+    </dialog>;
   }
-  const game = gameFailed.value;
-  const why = loadFailure.value ?? "";
   const text = loadFailText(why);
   // Back to start, unless Try again already opens the start menu (T-6180: a game picked on the menu, or one whose
   // address was cleared as it opened, has no game in its address and is still the game Try again opens)
   const named = reloadTarget() !== pageWith({});
-  return <div class="loading-screen" role="alertdialog" aria-label={text} ref={screen}>
+  return <dialog {...dialogProps} aria-label={text}>
     <div class="loading-box failed">
       <p class="big">{text}</p>
       {/* the reason as the failure gave it (also in the console), so a rare one can be told apart */}
@@ -62,7 +85,7 @@ function LoadingScreen() {
         {!game && <button class="btn" onClick={continueWithoutDemand}>{t("loadingScreen.playWithoutDemand")}</button>}
       </div>
     </div>
-  </div>;
+  </dialog>;
 }
 
 /** T-180: while a loaded game's clock waits for its first demand estimate, a card in the middle of
@@ -245,6 +268,7 @@ export function finishPageStart() {
   document.getElementById("page-status")?.remove();
   document.getElementById("page-line")?.remove();
   document.getElementById("page-loading")?.classList.remove("opening");
+  pageOpening.value = false;
 }
 
 /** Hold the clock until the first game's demand has its first estimate; say so if it fails. */
@@ -255,10 +279,8 @@ export function startLoadingGate() {
   render(h(LoadingScreen, null), root);
   const card = document.getElementById("loading-root")!;
   render(h(LoadingCard, null), card);
-  // While the failure screen is up, keys go nowhere but its buttons (the map's, the tools', space
-  // for the clock)
-  // (T-3630: but the feedback form, a dialog of its own, takes its typing)
-  blockKeysOutside(root, () => failureScreenUp.peek() && !feedbackOpen.peek());
+  // While the failure screen is up, keys go nowhere outside it or a modal opened above it.
+  blockKeysOutside(root, () => failureScreenUp.peek());
   startFeedbackUi();
   // the watchdog and the failure screen answer for the start from here (page-start.js)
   document.dispatchEvent(new Event("tw-started"));

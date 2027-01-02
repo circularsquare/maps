@@ -46,12 +46,17 @@ export function keyIsTheirs(e: KeyboardEvent): boolean {
   return select && !e.ctrlKey && !e.metaKey && !e.altKey && /^\p{L}$/u.test(e.key);
 }
 
-/** While `blocking()`, keys go nowhere but into `root`: the map's keys and the hotkeys wait, and Tab
- * and Enter work inside it. Captured at the window before any other listener. Returns the way to
- * stop. */
+function inModalDialog(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  try { return target.closest("dialog:modal") !== null; } catch { return target.closest("dialog[open]") !== null; }
+}
+
+/** While `blocking()`, keys go nowhere but into `root` or an open modal dialog: the map's keys and
+ * the hotkeys wait, and Tab and Enter work inside it. Captured at the window before any other
+ * listener. Returns the way to stop. */
 export function blockKeysOutside(root: Element, blocking: () => boolean): () => void {
   const block = (e: KeyboardEvent) => {
-    if (!blocking() || (e.target instanceof Node && root.contains(e.target))) return;
+    if (!blocking() || (e.target instanceof Node && root.contains(e.target)) || inModalDialog(e.target)) return;
     e.stopImmediatePropagation();
     e.preventDefault();
   };

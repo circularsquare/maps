@@ -33,6 +33,11 @@ import { Icon } from "./widgets";
 import "./account.css";
 
 export const feedbackOpen = signal(false);
+const feedbackRaise = signal(0);
+function openFeedback() {
+  if (feedbackOpen.peek()) feedbackRaise.value++;
+  else feedbackOpen.value = true;
+}
 
 /** T-2853: the tag buttons: the `kind` the server stores, and the label. */
 const TAGS = [["language", "feedbackPanel.tagLanguage"], ["error", "feedbackPanel.tagError"], ["feature", "feedbackPanel.tagFeature"]] as const;
@@ -118,7 +123,7 @@ export const replyTip = () => (feedbackUnread.value ? t("feedbackPanel.hasReply"
 
 /** T-3630: Submit feedback alone, in words, for the start menu's foot and the failure screen. */
 export function FeedbackOpen({ class: cls }: { class: string }) {
-  return <button class={cls + " fb-open" + (feedbackOpen.value ? " on" : "")} data-tip={replyTip()} onClick={() => (feedbackOpen.value = true)}>{t("feedbackPanel.open")}<NewReplyDot /></button>;
+  return <button class={cls + " fb-open" + (feedbackOpen.value ? " on" : "")} data-tip={replyTip()} onClick={openFeedback}>{t("feedbackPanel.open")}<NewReplyDot /></button>;
 }
 
 /** The game's Discord invite, linked from Settings and Community. */
@@ -127,7 +132,7 @@ export const DISCORD_URL = "https://discord.gg/RemhwVcZFw";
 /** The Settings button. */
 export function FeedbackButton() {
   return <div class="pane-foot">
-    <button class={"btn text fb-open" + (feedbackOpen.value ? " on" : "")} data-tip={replyTip()} onClick={() => (feedbackOpen.value = true)}>{t("feedbackPanel.open")}<NewReplyDot /></button>
+    <button class={"btn text fb-open" + (feedbackOpen.value ? " on" : "")} data-tip={replyTip()} onClick={openFeedback}>{t("feedbackPanel.open")}<NewReplyDot /></button>
     <a class="btn icon discord-link" href={DISCORD_URL} target="_blank" rel="noopener noreferrer" data-tip={t("settingsTab.discord")} aria-label={t("settingsTab.discord")}>
       <Icon.discord />
     </a>
@@ -203,7 +208,7 @@ function FeedbackPanel() {
       setMsg(t("feedbackPanel.failed", { reason: failText(e) }));
     }
   };
-  return <Modal open={feedbackOpen.value} onClose={close} title={t("feedbackPanel.title")} cls="acct-panel fb-panel">
+  return <Modal open={feedbackOpen.value} again={feedbackRaise.value} onClose={close} title={t("feedbackPanel.title")} cls="acct-panel fb-panel">
     <form class={"acct-form" + (over ? " fb-over" : "")} onSubmit={(e) => { e.preventDefault(); if (state !== "sending") void send(); }}
       onPaste={onPaste}
       onDragOver={room ? (e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); setOver(true); } } : undefined}

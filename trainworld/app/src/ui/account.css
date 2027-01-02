@@ -1,6 +1,8 @@
 /* T-972, T-973: the account and leaderboard panels (AccountPanel.tsx, Leaderboard.tsx); the modal
    itself is the saves panel's (.saves-panel). */
 .acct-panel { width: min(400px, calc(var(--win-w) - 40px)); }
+/* Above .loading-screen (101) in browsers without showModal; no effect on a real modal. */
+.fb-panel { position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 102; }
 .acct-panel p { margin: 0 0 8px; }
 .acct-form { display: flex; flex-direction: column; gap: 6px; }
 /* T-3326: screenshots on the feedback form */

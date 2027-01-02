@@ -27,6 +27,12 @@ if (typeof window !== "undefined") {
 }
 const pageErrorLine = () => (pageError ? `${pageError.slice(0, 300)}, ${Math.round((performance.now() - pageErrorAt) / 1000)} s ago` : ""); // i18n-ignore
 
+function openWindows(): string {
+  if (typeof document === "undefined") return "none";
+  const list = Array.from(document.querySelectorAll("dialog[open]"), (el) => Array.from(el.classList).join(" ") || "dialog");
+  return list.length ? list.join(", ") : "none";
+}
+
 /** T-7649: what the page is running, for the line kept when its graphics are lost (loading.ts `onGraphicsLoss`); `drawn`:
  * the pixel ratio the map is drawn at. Only what app/public/privacy.html names goes in: not the screen's own ratio. */
 export function runningLine(drawn: number, antialias: boolean): string {
@@ -37,6 +43,7 @@ export function runningLine(drawn: number, antialias: boolean): string {
     `intercity ${marketOff() ? "off" : "on"}, ${stepWords()}`, // i18n-ignore
     `drawn at ratio ${Math.round(drawn * 100) / 100}, antialiasing ${antialias ? "on" : "off"}`, // i18n-ignore
     `tool ${tool.peek() === "select" ? "none" : tool.peek()}`, // i18n-ignore
+    `window ${openWindows()}`, // i18n-ignore
   ].join("; ");
 }
 

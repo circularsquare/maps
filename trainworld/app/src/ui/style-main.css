@@ -205,11 +205,15 @@ body:has(.guide.open) .install-banner { display: none; }
 .purpose-filter select { height: 100%; padding: 0 4px 0 0; border: 0; background: transparent; outline: none; }
 /* T-169: the browser's keyboard ring, round the whole control (swatch included); none after a click */
 .purpose-filter:not(.mouse):has(select:focus-visible) { outline: auto 1px; outline: -webkit-focus-ring-color auto 1px; }
-/* T-149, T-172: shown only when the game cannot go on; it covers everything, the start menu too (T-7628), until a choice. */
-.loading-screen { position: fixed; inset: 0; z-index: 101; display: grid; place-items: center; padding: 16px;
+/* T-149, T-172: shown only when the game cannot go on; a modal dialog above open windows and the start menu (T-7628, T-8775).
+   z-index stays for browsers without showModal (no effect on a real modal). */
+.loading-screen { position: fixed; inset: 0; z-index: 101; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; border: 0; padding: 16px; box-sizing: border-box; overflow: auto; color: var(--text);
   background: color-mix(in srgb, var(--bg) 72%, transparent); }
+.loading-screen[open] { display: grid; place-items: center; }
+.loading-screen::backdrop { background: transparent; }
 .loading-box { background: var(--bg); border: 1px solid var(--rule); padding: 14px 18px; max-width: 420px; cursor: default; }
-.opening .loading-screen { position: static; display: block; background: var(--bg); }
+.opening .loading-screen { position: static; display: block; width: auto; height: auto; background: var(--bg); }
 .opening .loading-box { margin: auto; border: none; color: var(--text); }
 .loading-box p + p { margin-top: 2px; }
 .loading-box.failed { width: 400px; max-width: 100%; padding: 18px 22px 16px; text-align: center; }
@@ -262,7 +266,8 @@ body:has(.guide.open) .install-banner { display: none; }
   padding: 10px 12px; background: var(--bg); border: 1px solid var(--rule); }
 .start-scale { gap: 10px; }
 /* T-3630: the feedback's "sent" at the top centre while the start menu or the failure screen covers the map */
-.page-note { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 101; pointer-events: none; zoom: var(--ui, 1); }
+.page-note { position: fixed; inset: 10px auto auto 50%; margin: 0; border: 0; padding: 0; background: none;
+  transform: translateX(-50%); z-index: 102; pointer-events: none; zoom: var(--ui, 1); }
 a.btn { text-decoration: none; }
 .start-box:has(.start-saves) { width: min(540px, 100%); }
 .start-box h1 { margin: 0; }
