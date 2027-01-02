@@ -166,7 +166,7 @@ None. Nothing packs the game today.
 They download one file, run it, and get past Windows' warning once per version. trainsworld is in the Start menu and opens on the same menu as the website. When a newer version is out, the game says so once and opens the download page if they want. Updating or uninstalling leaves their games alone.
 
 Strings (drafts, new; they wait for the wording pass):
-- "trainsworld 0.7 is out. You have 0.6." Buttons "Open download page", "Later"
+- "trainsworld 0.7 is out! Your downloads are for 0.6." (Anita's words, 01-01; with nothing downloaded: "trainsworld 0.7 is out! You have 0.6.") Buttons "Open download page", "Later"
 - A game from a newer version, in the app: "This game was saved on a newer game version. Download the new version to open it." The same last sentence for a copied blueprint, with "use" for "open".
 - Uninstaller: "Your saved games are kept in" and the folder's path
 - Installer, game open: "Close trainsworld to continue."

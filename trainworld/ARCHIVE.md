@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8768 [P3] {L:checks} Two account checks take turns (2027-01-01): A lock held for a check's whole length (data/work/account-check.lock), taken before its cores; t988-cloud, t2614 and t3395 use it, and standing.mjs shares the lock code. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8767 [P3] {L:small-fixes} Build toolbars keep their layout as the modes picked change (2027-01-01): closed without code: Done: on master (60dd34172); modes a game lacks take no room, and nothing moves when another type is picked.
 - T-8766 [P3] {L:checks} Account saves are checked when the start changes (2027-01-01): t988-cloud.mjs --short (claim and upload, about half a minute after the sign-in) runs beside landings that touch the page's start, the menu, game/account* or the worker's account files; the whole scene stays once per release. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8720 [P1] {L:community} Shared maps check in, open, upload and hand over (2027-01-01): closed without code: Done: on master (2a2fcd023); t988-cloud 18 of 18 on the rebased tree.
