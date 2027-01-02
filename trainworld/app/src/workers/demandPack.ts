@@ -153,7 +153,7 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
   });
   if (fareS.some((v) => v !== 1)) net.fareS = fareS;
   if (baseS.some((v) => v !== 1)) net.baseS = baseS;
-  const span = net.span!;
+  const span = net.span!, stayS = new Float32Array(PERIODS.length * 2 * nStops);
   const passAt = new Map<number, number[]>();
   const layout: Solve["layout"] = [];
   let a = 0;
@@ -173,6 +173,11 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
       for (let k = 0; k < n - 1; k++) net.times[at(0) + k] = (h0[k] ?? 0) + (d0[k] ?? 0);
       // run 1 travels the stops reversed: its j-th hop leaves stop n - 1 - j
       for (let j = 0; j < n - 1; j++) net.times[at(1) + n - 1 - j] = (h1[j] ?? 0) + (d1[j] ?? 0);
+      if (l.normalDwellS !== undefined) {
+        // rounded as `times` are, so a normal stop's float noise is no extra time
+        const o = q * 2 * nStops + 2 * a, extra = (d = 0) => Math.max(0, Math.fround(d) - l.normalDwellS!);
+        for (let k = 0; k < n - 1; k++) { stayS[o + k] = extra(d0[k]); stayS[o + n + k] = extra(d1[k]); }
+      }
       // T-6632: stand at an end where trains carry on into another run (or the same run on a circle)
       if (l.on) {
         if (l.on[0] !== NO_ON) net.times[at(0) + n - 1] = l.onS?.[l.backOf ? 1 : 0] ?? 1;
@@ -201,6 +206,7 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
     }
     a += n;
   }
+  if (stayS.some((v) => v > 0)) net.stayS = stayS;
   // T-1464: each stop's stretch of bus route, parallel to the stops
   if (lines.some((l) => l.catches)) {
     const pts: number[] = [];

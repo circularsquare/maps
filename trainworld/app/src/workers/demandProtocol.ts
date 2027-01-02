@@ -117,6 +117,9 @@ export interface DemandNetwork {
   /** T-4514 (`NetIn.gaps`): per period and route node as `span`, the factor on the evenly spaced wait of the
    * shared stretch the route node leaves on; absent: 1 everywhere */
   gaps?: Float32Array;
+  /** `NetIn.stay_s`: per period and route node as `span`, the seconds of the stop there beyond the line's normal stop,
+   * in `times` too, which only the riders staying aboard pay; absent: 0 everywhere */
+  stayS?: Float32Array;
   /** T-3978 (`NetIn.islands`): per route node as `hopKm`, its island platform id (0 for none); absent: none */
   islands?: Uint32Array;
   /** T-1464 (`NetIn.bus_n` and `bus_pts`): per stop (parallel to `stops`) the points of its stretch of

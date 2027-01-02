@@ -10,6 +10,8 @@
 
 A boarding costs the wait for the first train worth taking, times the station's wait weight, plus the change cost when it is a change.
 
+**Long stops.** When a train stops for longer than usual, only the people staying on it lose that time.
+
 **Boarding.** Getting onto your first train costs 2 minutes and off your last one 2, trams included, at any level. A [cable car](cable-cars.md) costs 1 and 1. A tram stop on the street costs nothing, and neither do buses and ferries. A change pays its own bother instead.
 
 **Changing trains** costs 2 minutes for the bother, plus the walk from one platform to the other, plus the wait for the next train. Inside a [station building](station-buildings.md), the bother is 50% of that. Across an island platform, there is no extra bother, though any walk across or along the platform still counts. The walk counts extra, as in [perceived minutes](perceived-minutes.md).

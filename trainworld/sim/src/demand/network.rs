@@ -165,6 +165,9 @@ pub struct Network {
     /// route node leaves on (`track::span::gaps`: the real gaps between its lines' departures), 1 or more. Empty: 1
     /// everywhere.
     pub gap_f: Vec<f32>,
+    /// Per period and route node (as `span`), the seconds the trains stand at its stop beyond their type's normal stop,
+    /// in `hop_min` and `hop_back` too: only riders staying aboard pay them (demand-rules.md M211). Empty: 0 everywhere.
+    pub stay_s: Vec<f32>,
     /// T-3978: per route node (as `kernel::build_graph` numbers them), its island platform id (0 where the platform
     /// has tracks on one edge only); a change between two route nodes with the same non-zero id counts 0 fixed minutes
     /// instead of 2 (decision 23). Empty: none.
@@ -391,6 +394,7 @@ pub fn synth_network() -> Network {
         line_on: vec![],
         span: vec![],
         gap_f: vec![],
+        stay_s: vec![],
         rn_island: vec![],
         st_ups: vec![],
         st_passage: vec![],
@@ -766,6 +770,7 @@ impl GameNet {
                 on: u32s(take("on")?),
                 span: f32s(take("span")?),
                 gaps: f32s(take("gaps")?),
+                stay_s: f32s(take("stayS")?),
                 islands: u32s(take("islands")?),
             },
             fares: Some(population::read(raw_fares, &mut inputs)?),
@@ -828,7 +833,7 @@ mod game_net_tests {
             "stLL": [-73.98, 40.75], "catchLL": [-73.97, 40.76], "lineN": [2], "stops": [3], "times": [4.5], "tph": [5.5],
             "cars": [6.5], "hopKm": [7.5], "complex": [8], "ups": [9], "passages": [10, 11], "apart": [12, 13], "catchN": [14],
             "kind": [15], "streetStops": [17], "back": [18], "on": [19, 4294967295u32], "span": [-1.0, 0.25],
-            "gaps": [1.25], "islands": [20],
+            "gaps": [1.25], "stayS": [40.5], "islands": [20],
             "borders": "{}",
         } });
         let g = GameNet::from_json(file.clone()).unwrap();
@@ -840,7 +845,7 @@ mod game_net_tests {
         assert_eq!((e.complex, e.ups, e.passages, e.apart), (vec![8], vec![9], vec![10, 11], vec![12, 13]));
         assert_eq!((e.bus_n, e.kind, e.street), (vec![14], vec![15], vec![17]));
         assert_eq!((e.back, e.on, e.islands), (vec![18], vec![19, u32::MAX], vec![20]));
-        assert_eq!((e.span, e.gaps), (vec![-1.0, 0.25], vec![1.25]));
+        assert_eq!((e.span, e.gaps, e.stay_s), (vec![-1.0, 0.25], vec![1.25], vec![40.5]));
         let fares = g.fares.unwrap();
         let f = &fares["nyc"];
         assert_eq!((f.weight, f.limit, f.base, f.per_km), (21., [22., 23.], 24., 25.));
@@ -856,7 +861,7 @@ mod game_net_tests {
         assert_eq!(z.pass_off, [36]);
         assert_eq!(z.pass, [37]);
         assert_eq!(fares["market"].factors.as_ref().unwrap()["US"], 38.);
-        assert_eq!(g.inputs.len(), 20 + 16);
+        assert_eq!(g.inputs.len(), 21 + 16);
         let mut priced = file.clone();
         priced["fares"]["market"]["perStop"] = json!(-0.25);
         priced["fares"]["market"]["stopAt"] = json!([1., 2.]);

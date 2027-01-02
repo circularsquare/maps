@@ -279,7 +279,7 @@ impl DemandApi {
         r.add(format!("{at}weights"), self.weights.as_ref().map_or(0, |(a, b)| vb(a) + vb(b)));
         r.add(format!("{at}per zone (walk, unr, home_k, work_k)"), vb(&self.walk_home_zone) + vb(&self.walk_work_zone) + vb(&self.unr_home) + vb(&self.unr_work) + vb(&self.home_k) + vb(&self.work_k));
         if let Some(s) = &self.svc {
-            r.add(format!("{at}service"), vb(&s.st_x) + vb(&s.st_y) + vb(&s.st_map) + vb(&s.line_off) + vb(&s.stops) + vb(&s.stop_xy) + vb(&s.times) + vb(&s.tph) + vb(&s.cars) + vb(&s.group) + vb(&s.span) + vb(&s.ups) + vb(&s.passages) + vb(&s.catches) + s.catches.iter().map(|c| vb(&c.pts)).sum::<usize>() + vb(&s.st_bus) + vb(&s.st_tram) + vb(&s.back) + vb(&s.on));
+            r.add(format!("{at}service"), vb(&s.st_x) + vb(&s.st_y) + vb(&s.st_map) + vb(&s.line_off) + vb(&s.stops) + vb(&s.stop_xy) + vb(&s.times) + vb(&s.tph) + vb(&s.cars) + vb(&s.group) + vb(&s.span) + vb(&s.gaps) + vb(&s.stay_s) + vb(&s.islands) + vb(&s.ups) + vb(&s.passages) + vb(&s.catches) + s.catches.iter().map(|c| vb(&c.pts)).sum::<usize>() + vb(&s.st_bus) + vb(&s.st_tram) + vb(&s.back) + vb(&s.on));
         }
         if let Some(s) = &self.sz {
             mem::subzones(s, r, at);

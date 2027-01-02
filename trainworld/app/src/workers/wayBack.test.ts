@@ -44,6 +44,23 @@ const viewOf = (n: DemandNetwork) => reachView(n, splitClusters(n, [{ id: city, 
   assert(withWayBack({ ...net }).wayBack!.length > 0, "the city's own part alone would say they can't");
 }
 
+// docs/demand-runtime.md "The local solve after an edit": a wait or a gap at the stop where a view cuts a line is past the view
+{
+  const at: [number, number][] = [[0, 0], [3000, 0], [6000, 0], [60000, 0], [63000, 0], [66000, 0]], nodes = 2 * at.length;
+  const view = (key?: "stayS" | "gaps", stop = 0) => {
+    const n = network(at, [[0, 1, 2, 3, 4, 5]], () => null), none = key === "gaps" ? 1 : 0;
+    if (key) n[key] = Float32Array.from({ length: PERIODS.length * nodes }, (_, k) => (k % nodes === stop ? 60 : none));
+    return viewOf(n);
+  };
+  const base = view();
+  assert(base.net.stops.length === 4, "the view ends one stop past the city");
+  for (const key of ["stayS", "gaps"] as const) {
+    const sigs = (stop: number) => periodSigs(view(key, stop).net).join();
+    assert(sameView(base, view(key, 3)) && sigs(3) === periodSigs(base.net).join(), `${key} at the cut stop leaves the view as it was`);
+    assert(!sameView(base, view(key, 2)) && sigs(2) !== periodSigs(base.net).join(), `${key} at the stop before it counts`);
+  }
+}
+
 // nobody boards at the third station
 const shut = () => network([[0, 0], [3000, 0], [6000, 0]], [[0, 1, 2]], (_, run, k) => (k === (run ? 0 : 2) ? NO_BOARD : null));
 {

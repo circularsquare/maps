@@ -290,6 +290,88 @@ fn a_lower_zone_or_curve_price_can_exhaust_the_discount() {
     }
 }
 
+/// docs/demand-rules.md "Service and waits" M211: a stop's extra time is paid only by who stays aboard. Line A-B-C-D (0 to 3), E-B (4, 1) to
+/// change from at B, and a slow frequent B-D that beats staying aboard through a long stop at B.
+#[test]
+fn a_long_stop_costs_only_those_staying_aboard() {
+    let p = Params { fare_w: 1., transfer_min: 2., ..common_test_params() };
+    let lines: [(&[u32], f32, f32); 3] = [(&[0, 1, 2, 3], 3., 6.), (&[4, 1], 3., 6.), (&[1, 3], 14., 1.)];
+    super::search::CHECK_PLAIN.with(|c| c.set(true));
+    // every route of at most three rides, as its riders pay: the waits, a change each, the rides, and at each stop
+    // stayed aboard its charge and its extra time
+    struct Oracle<'a> { lines: &'a [(&'a [u32], f32, f32)], extra: [f32; 2], rate: f32, crowd: f32 }
+    impl Oracle<'_> {
+        fn best(&self, at: u32, dst: u32, off: Option<usize>, rides: usize) -> f32 {
+            if at == dst { return 0.; }
+            let mut best = f32::INFINITY;
+            for (l, &(stops, hop, headway)) in self.lines.iter().enumerate().filter(|(l, _)| rides < 3 && off != Some(*l)) {
+                for run in 0..2 {
+                    let way: Vec<u32> = if run == 0 { stops.to_vec() } else { stops.iter().rev().copied().collect() };
+                    let Some(from) = way.iter().position(|&s| s == at) else { continue };
+                    let mut cost = headway / 2. + if off.is_some() { 2. } else { 0. };
+                    for i in from + 1..way.len() {
+                        if i > from + 1 {
+                            cost += self.rate + if l == 0 && way[i - 1] == 1 { self.crowd * self.extra[run] } else { 0. };
+                        }
+                        cost += self.crowd * hop + 1.;
+                        best = best.min(cost + self.best(way[i], dst, Some(l), rides + 1));
+                    }
+                }
+            }
+            best
+        }
+    }
+    let mut changed = vec![];
+    for (used, extra, rate, crowd) in [(1, [10., 10.], 0., 1.), (1, [10., 10.], 0., 2.), (1, [10., 0.], 0.5, 1.), (1, [10., 4.], -0.5, 1.), (3, [0., 0.], 0., 1.), (3, [10., 0.], 0., 1.), (3, [10., 0.], 0.5, 1.), (3, [10., 0.], -0.5, 1.)] {
+        let lines = &lines[..used];
+        let mut net = common_test_net(&lines.iter().map(|l| l.0).collect::<Vec<_>>(), &lines.iter().map(|l| 60. / l.2).collect::<Vec<_>>(), &lines.iter().map(|l| l.1).collect::<Vec<_>>());
+        net.st_x.push(9000.);
+        net.st_y.push(9000.);
+        net.hop_back = lines.iter().flat_map(|l| (0..l.0.len()).map(|k| if k == 0 { 0. } else { l.1 })).collect();
+        net.hop_min[1] += extra[0];
+        net.hop_back[1] += extra[1];
+        // B is route node 1 on the way out, 6 on the way back
+        let nr = 2 * net.line_stops.len();
+        net.stay_s = vec![0.; network::PERIODS * nr];
+        for q in 0..network::PERIODS {
+            (net.stay_s[q * nr + 1], net.stay_s[q * nr + 6]) = (60. * extra[0], 60. * extra[1]);
+        }
+        let mut g = service_graph(&net, &p, rate != 0., None);
+        FareInputs { per_km: 1., per_stop: rate, km: vec![1.; nr], ..Default::default() }.put(&mut g, &p);
+        set_crowding(&mut g, &vec![crowd; nr]);
+        let sk = skims(&g, &p);
+        let oracle = Oracle { lines, extra, rate, crowd };
+        for (a, b) in (0..25u32).map(|i| (i / 5, i % 5)).filter(|(a, b)| a != b && (used == 3 || a.max(b) < &4)) {
+            let (got, want) = (sk.cost(a as usize, b as usize), oracle.best(a, b, None, 0));
+            let at = format!("{a} to {b}, {used} lines, extra {extra:?}, rate {rate}, crowding {crowd}");
+            assert!((got - want).abs() < 1e-3, "{at}: {got} against {want}");
+            // the Trip panel's figures and the riders' minutes
+            let routes = crate::demand::trip::routes(&g, &sk, &p, a as usize, b as usize, 0.);
+            assert_eq!(routes.len(), 1, "{at}");
+            let legs = &routes[0].1;
+            let counted: f32 = legs.iter().map(|l| l.perc + l.wait_perc + l.change + l.fare).sum();
+            assert!((counted - want).abs() < 1e-3, "{at}: shown {counted} against {want}");
+            let mut od = [0.; 25];
+            od[(5 * a + b) as usize] = 1.;
+            let (real, wait) = (legs.iter().map(|l| l.min).sum::<f32>(), legs.iter().map(|l| l.wait_min).sum::<f32>());
+            assert!((assign(&g, &sk, &od).pax_min as f32 - real).abs() < 1e-3, "{at}: riders' minutes");
+            assert!((sk.walked(a as usize, b as usize) as f32 - (real + wait) * p.walk_eq_m(1.)).abs() < 2., "{at}: travel time");
+            if (a, b) == (0, 3) {
+                changed.push(legs.len());
+                if legs.len() == 1 {
+                    assert!((real - (9. + extra[0])).abs() < 1e-3, "{at}: {real} minutes shown");
+                }
+            }
+            if (a, b) == (1, 3) {
+                assert!((real - 6.).abs() < 1e-3, "{at}: {real} minutes shown");
+            }
+        }
+    }
+    super::search::CHECK_PLAIN.with(|c| c.set(false));
+    // with B-D running, the long stop sends riders across to it unless the discount for staying makes up for it
+    assert_eq!(changed, [1, 1, 1, 1, 1, 2, 2, 1]);
+}
+
 /// A circle 0-1-2-3-4-5-0, a local 3-6-7-8 and an express 3-8 of the same length, and a ferry 8-9-10-11.
 fn mixed_net() -> Network {
     let mut net = common_test_net(&[&[0, 1, 2, 3, 4, 5, 0], &[3, 6, 7, 8], &[3, 8], &[8, 9, 10, 11]], &[60., 12., 12., 12.], &[3., 3., 10., 3.]);

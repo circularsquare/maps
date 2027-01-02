@@ -9,6 +9,7 @@ import { headwaysFor, headwaysIn } from "../game/newLine";
 import { accountCars } from "../game/boarding";
 import { railFareOf } from "../game/fareCurve";
 import { trainTypeOf } from "../game/trainTypes";
+import { TRAIN_TYPES } from "../game/trackSpecs";
 import { MEDIUM, type Boat } from "../game/boats";
 import type { BusSize } from "../game/buses";
 import { NEIGHBOUR_FARE_M } from "../game/fareZones";
@@ -556,6 +557,7 @@ export function buildSnapshot(): NetworkSnapshot {
     const runsOn: [number, number] | undefined = ro.length >= 2 && (ro[0] >= 0 || ro[1] >= 0) ? [ro[0], ro[1]] : undefined;
     lines.push({
       id, stops: runStops,...(!asymBackStops && back.length ? { backStops: [...back] } : {}), tph: Array.from(a.line_demand_tph(id)), runCost: Array.from(a.line_run_rates(id).subarray(0, PERIODS.length)), hopS, dwellS,
+      ...(type && type !== "cabin" ? { normalDwellS: TRAIN_TYPES[type].dwellS } : {}),
       hopKm,
       ...(railFare ? { railFare } : {}),
       ...(ferry ? { ferry: true } : {}),

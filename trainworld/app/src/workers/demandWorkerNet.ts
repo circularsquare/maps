@@ -3,14 +3,13 @@
 import { IntercityApi } from "../wasm/demand/sim";
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
 import type { DemandNetwork } from "./demandProtocol";
-import { VIEW_TOLERANCE } from "./demandView";
+import { NOISE_RUN_S, VIEW_TOLERANCE } from "./demandView";
 import { cityOn, held, heldOn, marketFare, marketNet, marketSt, state, trail, type FareOf, type NetIds, type Population } from "./demandWorkerState";
 
-/** T-1862: the settle moves lines no edit touched by float noise (0.12 s and 0.08% seen, T-1850);
- * one train on a line of under 500 an hour is past 0.2%. Span is compared exactly */
-const NOISE_RUN_S = 0.5;
+/** T-1862: the settle moves the trains an hour of lines no edit touched by float noise (0.08% seen, T-1850);
+ * one train on a line of under 500 an hour is past 0.2% */
 const NOISE_TRAINS = 0.002;
-/** T-1862: run times and trains an hour of `now` within noise of `was` (same shape), span and gaps (T-4514) the same */
+/** T-1862: run times, extra stop times and trains an hour of `now` within noise of `was` (same shape), span and gaps (T-4514) the same */
 export function withinNoise(was: DemandNetwork, now: DemandNetwork): boolean {
   const s0 = was.span ?? new Float32Array(0), s1 = now.span ?? new Float32Array(0);
   if (was.times.length !== now.times.length || was.tph.length !== now.tph.length || s0.length !== s1.length) return false;
@@ -19,6 +18,8 @@ export function withinNoise(was: DemandNetwork, now: DemandNetwork): boolean {
   if (g0.length !== g1.length) return false;
   for (let k = 0; k < g0.length; k++) if (g0[k] !== g1[k]) return false;
   for (let k = 0; k < was.times.length; k++) if (!(Math.abs(was.times[k] - now.times[k]) <= NOISE_RUN_S)) return false;
+  const e0 = was.stayS, e1 = now.stayS;
+  for (let k = 0; k < (e0 ?? e1 ?? []).length; k++) if (!(Math.abs((e0?.[k] ?? 0) - (e1?.[k] ?? 0)) <= NOISE_RUN_S)) return false;
   for (let k = 0; k < was.tph.length; k++) if (!(Math.abs(was.tph[k] - now.tph[k]) <= NOISE_TRAINS * Math.abs(was.tph[k]))) return false;
   return true;
 }

@@ -26,7 +26,7 @@ const SHAPE = {
   passages: 'part', apart: 'part', borders: 'skip',
   lineN: ['line', 1], tph: ['line', 3], cars: ['line', 1], kind: ['line', 1], on: ['line', 2],
   stops: ['stop', 1], back: ['stop', 1], streetStops: ['stop', 1], catchN: ['stop', 1], catchXY: 'part', times: ['stop', 6],
-  hopKm: ['node', 1], fareW: ['node', 1], baseW: ['node', 1], fzDist: ['node', 1], span: ['node', 3], gaps: ['node', 3], islands: ['node', 1], fzPassOff: 'part', fzPass: 'part',
+  hopKm: ['node', 1], fareW: ['node', 1], baseW: ['node', 1], fzDist: ['node', 1], span: ['node', 3], gaps: ['node', 3], stayS: ['node', 3], islands: ['node', 1], fzPassOff: 'part', fzPass: 'part',
   fareS: ['station', 1], baseS: ['station', 1],
 };
 
@@ -40,7 +40,7 @@ try {
   const unknown = names.filter((k) => !(k in SHAPE));
   check(names.length > 20 && !unknown.length, 'every DemandNetwork field has a shape in this check', unknown.length ? `unknown: ${unknown.join(', ')}` : `${names.length} fields`);
   const P = PERIODS.length;
-  SHAPE.tph = ['line', P]; SHAPE.span = ['node', P]; SHAPE.gaps = ['node', P]; SHAPE.times = ['stop', TIMES_PER_STOP];
+  SHAPE.tph = ['line', P]; SHAPE.span = ['node', P]; SHAPE.gaps = ['node', P]; SHAPE.stayS = ['node', P]; SHAPE.times = ['stop', TIMES_PER_STOP];
 
   // lines of 3 stops in a row, 3 km apart: stations 0-2, 2-4 (line 1, every flag), 4-6
   const lineN = [3, 3, 3], stopsOf = [0, 1, 2, 2, 3, 4, 4, 5, 6];
@@ -60,6 +60,7 @@ try {
     cars: new Float32Array(3).fill(4), fare: { base: 2.5, perKm: 0.2 }, hopKm: new Float32Array(nodes).fill(3),
     span: new Float32Array(PERIODS.length * nodes).fill(0.5),
     gaps: new Float32Array(PERIODS.length * nodes).fill(1.5),
+    stayS: new Float32Array(PERIODS.length * nodes).fill(20),
     islands: set(Uint32Array, nodes, [6, 7], 9),
     fareW: new Float32Array(nodes).fill(1.5), baseW: new Float32Array(nodes).fill(1.25),
     catchN: set(Uint32Array, nStops, [3, 4], 2), catchXY: Float32Array.from([6000, 0, 6100, 0, 6000, 10, 6100, 10]),

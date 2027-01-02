@@ -218,6 +218,10 @@ impl LaneWalk<'_> {
                     let to = g.adj_to[e as usize] as usize;
                     let share: Lanes = std::array::from_fn(|k| f[k] * a / sum);
                     add_lanes(&mut l.rn_board[to - s], &share);
+                    let stay = g.stay_min(to - s);
+                    for k in 0..LANES {
+                        l.pax_min[k] -= (share[k] * stay) as f64;
+                    }
                     let nx = next[to].ix();
                     if nx >= s && nx < n {
                         add_lanes(&mut flow[to], &share);

@@ -67,7 +67,7 @@ const setUpOrder = (pops: Population[]) => [...pops.filter((p) => p instanceof D
  * named, so a new one fails the typecheck here until it is passed on or set with the others. */
 export function netIn(net: DemandNetwork, busPoints: Float64Array): NetIn {
   const {
-    complex, ups, wayBack, passages, apart, catchN, kind, streetStops, back, on, span, gaps, islands,
+    complex, ups, wayBack, passages, apart, catchN, kind, streetStops, back, on, span, gaps, stayS, islands,
     // passed or read by `setUpPops` itself
     stXY, lineN, stops, times, tph, cars, hopKm, catchXY, fare, borders, fz, fzDist, fzPassOff, fzPass, fareW, baseW, fareS, baseS,
     ...rest
@@ -78,7 +78,7 @@ export function netIn(net: DemandNetwork, busPoints: Float64Array): NetIn {
   // each set by its name; `satisfies`: a field of `NetIn` left out or misspelt fails the typecheck
   return Object.assign(NetIn.none(), {
     complex, ups: u8(ups), way_back: u32(wayBack), passages: u32(passages), apart: u32(apart), bus_n: u32(catchN), bus_pts: busPoints,
-    kind: u8(kind), street: u8(streetStops), back: u32(back), on: u32(on), span: f32(span), gaps: f32(gaps), islands: u32(islands),
+    kind: u8(kind), street: u8(streetStops), back: u32(back), on: u32(on), span: f32(span), gaps: f32(gaps), stay_s: f32(stayS), islands: u32(islands),
   } satisfies Omit<NetIn, "free">);
 }
 

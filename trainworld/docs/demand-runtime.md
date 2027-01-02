@@ -232,6 +232,11 @@ only on the departing node. A circle links back to its first stop. A one-way loo
 in reverse. Offer boarding at the cost of riding the next hop even where riders already aboard
 would leave. Assignment, distances and the explorer follow that forced hop.
 
+**Long stops.** Run times hold each stop's whole time, for crowding, capacity and delays. `stayS` names the
+seconds of it past the normal stop (M211), per period and route node. Ride edges leave them out, so boarding is
+offered without them, and riders staying aboard pay them through the same step as a stop surcharge
+([Calls](#fare-calculation)).
+
 **Service span.** For each stop, direction and period the clock integrates M126 against arrivals
 in the boarding account's local-time shape on a repeating day. Round the share to hundredths,
 omitting the array for unrestricted full service. Apply M127 alongside the wait for room.
@@ -931,7 +936,8 @@ A period reads its own trains and times in each direction. Even trips home use t
 pairs. Money, purpose and weekend figures combine the five periods afterwards.
 
 - With layout unchanged, keep station access and subzones. `Service::same_periods` requires identical
-  trains per hour, times both ways, span and gaps for that period. Missing span or gaps means all ones.
+  trains per hour, times both ways, span, gaps and extra stop times for that period. Missing span or gaps
+  means all ones, missing extra stop times all zeros.
   Setting unchanged fares preserves the results too.
 - Crowding belongs to the cluster. Keep a period for a whole solve only if every population kept it
   from a whole solve on those inputs (`psig`). Restart the others at free flow. A change confined to
@@ -948,8 +954,8 @@ any other.
 Solve the changed city populations through their rounds and capacity fit (notes/T-1733.md).
 Station or stop changes and changes to trains can touch a city's view. Ignore run times within 1%,
 trains per hour within 5% and service span within 0.06 (one daily train's step). A line clipped to
-at most three stops with a pad at either end only crosses the view. Ignore its trains, times, span
-and gaps until a whole solve.
+at most three stops with a pad at either end only crosses the view. Ignore its trains, times, span,
+gaps and extra stop times until a whole solve.
 
 Keep a period's figures and `trail` if all populations hold it on the same inputs, even locally,
 and each touched view still matches its last actual setup (`setOn`). A skipped zone can be marked

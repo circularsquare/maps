@@ -107,6 +107,30 @@ fn gaps_reach_the_period_networks() {
     assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { gaps: vec![1.2; 5], ..Default::default() }).is_err());
 }
 
+/// docs/demand-rules.md "Service and waits" M211: extra stop time reaches the solve: none is the same to the bit as no array, another forgets
+/// only the periods it moved though the run times are the same, and one of another length is refused.
+#[test]
+fn extra_stop_time_reaches_the_solve() {
+    let nr = 68;
+    let (mut api, xy, n, stops, times, tph, cars) = small();
+    let mut set = |stay_s: Vec<f32>| {
+        api.set_network(&xy, &n, &stops, &times, &tph, &cars, NetIn { stay_s, ..Default::default() })?;
+        let same = api.same;
+        assert!(api.solve(0) && api.solve(1));
+        Ok::<_, String>((same, api.board(0), api.board(1)))
+    };
+    let none = set(vec![]).unwrap();
+    let zero = set(vec![0.0; PERIODS * nr]).unwrap();
+    assert_eq!(zero.0, (1 << PERIODS) - 1);
+    assert!(same_bits(&none.1, &zero.1) && same_bits(&none.2, &zero.2));
+    // line a's fourth stop stands 60 of its 90 s longer than normal at midday
+    let long = set((0..PERIODS * nr).map(|i| if i == nr + 3 { 60.0 } else { 0.0 }).collect()).unwrap();
+    assert_eq!(long.0, (1 << PERIODS) - 1 - 2);
+    assert!(same_bits(&none.1, &long.1));
+    assert!(long.2[3] > none.2[3], "who boards there saves the extra time: {} against {}", long.2[3], none.2[3]);
+    assert!(set(vec![60.0; 5]).is_err());
+}
+
 /// T-3978: island platform ids reach each period's network, invalidate cached periods on change,
 /// and refuse a wrong length.
 #[test]
@@ -1397,10 +1421,12 @@ fn every_network_input_reaches_its_field() {
     span[11] = 0.5;
     let mut gaps = vec![1.0f32; PERIODS * 2 * nstops];
     gaps[12] = 1.4;
+    let mut stay_s = vec![0.0f32; PERIODS * 2 * nstops];
+    stay_s[14] = 30.0;
     let mut islands = vec![0u32; 2 * nstops];
     islands[13] = 9;
     let way_back: Vec<u32> = (0..ns as u32).map(|i| (i == 4) as u32).collect();
-    let net = NetIn { complex, ups, way_back, passages: vec![0, 22], apart: vec![1, 23], bus_n, bus_pts: vec![1.0, 2.0, 3.0, 4.0], kind: vec![LineKind::Bus as u8, LineKind::Tram as u8], street, back, on, span: span.clone(), gaps: gaps.clone(), islands: islands.clone() };
+    let net = NetIn { complex, ups, way_back, passages: vec![0, 22], apart: vec![1, 23], bus_n, bus_pts: vec![1.0, 2.0, 3.0, 4.0], kind: vec![LineKind::Bus as u8, LineKind::Tram as u8], street, back, on, span: span.clone(), gaps: gaps.clone(), stay_s: stay_s.clone(), islands: islands.clone() };
     api.set_network(&xy, &n, &stops, &times, &tph, &cars, net).unwrap();
     let svc = api.svc.as_ref().unwrap();
     let at = |s: usize| svc.st_map[s];
@@ -1418,7 +1444,7 @@ fn every_network_input_reaches_its_field() {
     assert_eq!(svc.street.iter().position(|&v| v), Some(7));
     assert_eq!(svc.back[10], at(20));
     assert_eq!(svc.on, vec![[1, u32::MAX], [u32::MAX, u32::MAX]]);
-    assert_eq!((&svc.span, &svc.gaps, &svc.islands), (&span, &gaps, &islands));
+    assert_eq!((&svc.span, &svc.gaps, &svc.stay_s, &svc.islands), (&span, &gaps, &stay_s, &islands));
 
     #[cfg(not(target_arch = "wasm32"))]
     {

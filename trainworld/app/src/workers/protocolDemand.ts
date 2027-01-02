@@ -85,6 +85,9 @@ export interface SnapshotLine {
   cable?: true;
   /** dwell at each stop, s, per run and period, in the run's own stop order (0 at both ends) */
   dwellS: number[][][];
+  /** a rail or tram line's normal stop, s (its type's `dwellS`): a longer stop's extra time is paid only by the riders
+   * staying aboard (`DemandNetwork.stayS`); absent on other modes, whose stops are all normal */
+  normalDwellS?: number;
   /** T-6632: per run (0, 1), the run trains carry on into at its last stop, or -1 where they turn
    * back (`TrackApi.line_runs_on`), and the stand there (`onS`, s); both absent where no run carries on */
   runsOn?: [number, number];

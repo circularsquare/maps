@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(test)]
+mod check_plain;
+
 // ---------------------------------------------------------------------------------------------
 // 4. Network graph and station-to-station search
 
@@ -84,6 +87,11 @@ pub struct Graph {
     /// T-4514: per route node, its class's factor on the evenly spaced wait this period (`Network::gap_f`, the real
     /// gaps between its lines' departures), 1 or more; empty where every class's is 1.
     pub rn_gap: Shared<f32>,
+    /// M211: per route node, the minutes of its stop beyond the normal one, which riders boarding there don't pay: real
+    /// (part of `rn_ride`, whose ride edge leaves them out) and counted, at the crowded rate (`set_crowding`). Both
+    /// empty where no stop has any.
+    pub rn_stay_min: Shared<f32>,
+    pub rn_stay: Shared<f32>,
     /// T-3978: per route node, its island platform id (`Network::rn_island`, 0 for none); empty when no line stops at
     /// an island.
     pub rn_island: Shared<u32>,
@@ -102,6 +110,16 @@ impl Graph {
     pub fn base_pair(&self, a: usize, b: usize) -> f32 {
         let (x, y) = (self.st_base_at.get(a).copied().unwrap_or(1.0), self.st_base_at.get(b).copied().unwrap_or(1.0));
         if x == y { x } else { 0.5 * (x + y) }
+    }
+    /// The real minutes from route node `r` to its next stop: of a rider staying aboard at `r` (`stays`), or boarding there.
+    #[inline]
+    pub fn ride_min(&self, r: usize, stays: bool) -> f32 {
+        if stays { self.rn_ride[r] } else { self.rn_ride[r] - self.stay_min(r) }
+    }
+    /// The minutes of `rn_ride` at `r` that only riders staying aboard pay.
+    #[inline]
+    pub fn stay_min(&self, r: usize) -> f32 {
+        self.rn_stay_min.get(r).copied().unwrap_or(0.0)
     }
     /// How much of a change's fixed minutes count at station `v` (T-2220).
     #[inline]
@@ -359,6 +377,10 @@ pub(crate) fn service_graph(net: &Network, p: &Params, stops: bool, fold: Option
         }
     }
     let alights = |r: usize| alights(r) && (!stops || !second[r]);
+    let rn_stay_min: Vec<f32> = match net.stay_s.get(p.period * nr..(p.period + 1) * nr) {
+        Some(s) if s.iter().any(|&x| x > 0.0) => s.iter().map(|x| x / 60.0).collect(),
+        _ => vec![],
+    };
     let mut edges: Vec<(u32, u32, f32, u32)> = vec![];
     for (r, &st) in rn_station.iter().enumerate() {
         let node = (s + r) as u32;
@@ -367,7 +389,7 @@ pub(crate) fn service_graph(net: &Network, p: &Params, stops: bool, fold: Option
             if !rn_on[r] && boards(r) {
                 edges.push((st, node, board_cost(headway(l), st_wait[st as usize], change_f_of(&st_bld, st as usize), p), NONE));
             }
-            edges.push((node, rn_next[r], rn_ride[r] * rn_busw.get(r).copied().unwrap_or(1.0), node));
+            edges.push((node, rn_next[r], (rn_ride[r] - rn_stay_min.get(r).copied().unwrap_or(0.0)) * rn_busw.get(r).copied().unwrap_or(1.0), node));
         }
         if alights(r) {
             edges.push((node, st, 0.0, NONE));
@@ -451,9 +473,12 @@ pub(crate) fn service_graph(net: &Network, p: &Params, stops: bool, fold: Option
         (vec![], vec![])
     };
     let rn_span: Shared<f32> = rn_span.into();
+    let rn_stay: Vec<f32> = rn_stay_min.iter().enumerate().map(|(r, x)| x * rn_busw.get(r).copied().unwrap_or(1.0)).collect();
     Graph {
         rn_even: rn_even.into(),
         rn_gap: rn_gap.into(),
+        rn_stay_min: rn_stay_min.into(),
+        rn_stay: rn_stay.into(),
         rn_island: rn_island.into(),
         st_island,
         rn_in: rn_in.into(),
@@ -495,8 +520,11 @@ pub(crate) fn service_graph(net: &Network, p: &Params, stops: bool, fold: Option
     }
 }
 
-/// Ride edges cost real minutes times a crowding factor per segment (indexed by route node).
+/// Ride edges, and the minutes only riders staying aboard pay, cost real minutes times a crowding factor per segment
+/// (indexed by route node).
 pub fn set_crowding(g: &mut Graph, factor: &[f32]) {
+    let counted = |r: usize, min: f32| min * factor[r] * g.rn_busw.get(r).copied().unwrap_or(1.0);
+    let stay: Vec<f32> = g.rn_stay_min.iter().enumerate().map(|(r, &x)| counted(r, x)).collect();
     let cost: Vec<f32> = (0..g.adj_to.len())
         .map(|e| {
             let seg = g.adj_seg[e];
@@ -504,10 +532,11 @@ pub fn set_crowding(g: &mut Graph, factor: &[f32]) {
                 return g.adj_cost[e];
             }
             let r = seg as usize - g.n_st;
-            g.rn_ride[r] * factor[r] * g.rn_busw.get(r).copied().unwrap_or(1.0) + g.rn_fare[r]
+            counted(r, g.ride_min(r, false)) + g.rn_fare[r]
         })
         .collect();
     g.adj_cost = cost.into();
+    g.rn_stay = stay.into();
 }
 
 /// Station-to-station strategies towards some of the stations. Each destination's search is
@@ -857,7 +886,7 @@ pub(super) fn walk_column_in<I: Id>(g: &Graph, p: &Params, st: Strategy, dst: us
             let (mut f, mut w) = (0f32, 0f32);
             for &(e, a) in dep.iter() {
                 let r = g.adj_to[e as usize] as usize - s;
-                let k = if on_train(s + r) { wm[s + r] } else { g.rn_ride[r] + wm[g.rn_next[r] as usize] };
+                let k = g.ride_min(r, false) + wm[g.rn_next[r] as usize];
                 if k.is_finite() {
                     f += a;
                     w += a * k;
@@ -1234,67 +1263,6 @@ impl<'a> DestSearch<'a> {
     pub fn counts(&self) -> (u64, usize, usize) {
         (self.q.pops, self.q.leaves.len(), self.q.lf_rn.len())
     }
-    /// T-2652: the search just made towards `dst` against the same search with no leaf stations:
-    /// costs, next nodes, accepted departures, offers and change nodes to the bit, the settle order
-    /// the same nodes with every node after its next.
-    #[cfg(test)]
-    fn check_plain(&mut self, dst: usize) {
-        if self.q.leaves.is_empty() || !(CHECK_PLAIN.with(|c| c.get()) || std::env::var_os("TW_T2652_CHECK").is_some()) {
-            return;
-        }
-        let (g, p) = (self.q.g, self.q.p);
-        let leaves = self.q.leaves.len();
-        let b = self.plain.get_or_insert_with(|| {
-            eprintln!("T-2652 check: {} stations, {leaves} leaves", g.n_st);
-            let was = PLAIN_SEARCH.with(|c| c.replace(true));
-            let b = Box::new(Search::new(g, p));
-            PLAIN_SEARCH.with(|c| c.set(was));
-            b
-        });
-        b.run(dst);
-        let a = &self.q;
-        let bits = |x: &[f32]| x.iter().map(|v| v.to_bits()).collect::<Vec<u32>>();
-        let sorted = |x: &[u32]| {
-            let mut v = x.to_vec();
-            v.sort_unstable();
-            v
-        };
-        assert_eq!(bits(&a.dist), bits(&b.dist), "T-2652: costs towards {dst}");
-        assert_eq!(a.next, b.next, "T-2652: next nodes towards {dst}");
-        assert_eq!(a.board, b.board, "T-2652: accepted departures towards {dst}");
-        assert_eq!(bits(&a.offer), bits(&b.offer), "T-2652: offers towards {dst}");
-        assert_eq!(sorted(&a.order), sorted(&b.order), "T-2652: settled nodes towards {dst}");
-        let cn = |q: &Search| q.cn.iter().map(|c| (c.st, c.line, c.ban, c.back, c.even, c.cut.to_bits(), c.n, c.dist.to_bits(), c.done, c.feed, c.bits)).collect::<Vec<_>>();
-        assert_eq!(cn(a), cn(b), "T-2652: change nodes towards {dst}");
-        assert_eq!((&a.cn_bits, &a.cn_feed), (&b.cn_bits, &b.cn_feed), "T-2652: change nodes' departures towards {dst}");
-        assert_eq!(a.share, b.share, "T-2652: departures' shares towards {dst}");
-        let mut at = vec![usize::MAX; a.n + a.cn.len()];
-        for (k, &v) in a.order.iter().enumerate() {
-            at[v as usize] = k;
-        }
-        for &v in &a.order[1..] {
-            let v = v as usize;
-            if v < a.n && (v >= a.s || a.next[v] != NONE) {
-                assert!(at[a.next[v] as usize] < at[v], "T-2652: node {v} settled before its next towards {dst}");
-            }
-            // T-4041: a station or change node after its departures, late lines too
-            if v < a.s || v >= a.n {
-                let (st, on): (usize, Box<dyn Fn(usize, usize) -> bool>) = if v < a.s {
-                    (v, Box::new(|_, r: usize| a.board[r >> 6] >> (r & 63) & 1 == 1))
-                } else {
-                    let b0 = a.cn[v - a.n].bits as usize;
-                    (a.cn[v - a.n].st as usize, Box::new(move |i: usize, _| a.cn_bits[b0 + i / 64] >> (i % 64) & 1 == 1))
-                };
-                let e0 = g.adj_off[st] as usize;
-                for e in e0..g.adj_off[st + 1] as usize {
-                    let r = g.adj_to[e] as usize - a.s;
-                    if on(e - e0, r) {
-                        assert!(at[a.s + r] < at[v], "T-4041: node {v} settled before its departure {r} towards {dst}");
-                    }
-                }
-            }
-        }
-    }
     /// Search towards `dst`: its strategy.
     pub fn run(&mut self, dst: usize) -> DestStrategy {
         self.run_for(dst, true)
@@ -1617,6 +1585,8 @@ pub(super) struct Search<'a> {
     pub(super) entry_st: Vec<u32>,
     /// Each incoming edge's cost (`Graph::rev_edge`'s), read in edge order.
     pub(super) rev_cost: Vec<f32>,
+    /// whether staying aboard costs more than boarding at any route node (`RnStep::stay`)
+    pub(super) stays: bool,
     /// Per route node, what settling it reads, in one place (T-1647).
     pub(super) rn: Vec<RnStep>,
     /// Per route node, a range of `banned`: the departures with trains of its line from its station
@@ -1674,6 +1644,7 @@ pub fn set_plain_search(on: bool) {
 pub(super) struct RnStep {
     pub(super) prev: u32,
     pub(super) prev_cost: f32,
+    /// what staying aboard here costs more than boarding: the stop's charge and its time beyond the normal stop
     pub(super) stay: f32,
     pub(super) left: f32,
     pub(super) prev_left: f32,
@@ -1813,7 +1784,7 @@ impl Search<'_> {
             })
             .collect();
         let boards = |r: usize| edge_ix[r] != NONE && g.rn_tph[r] > 0.0;
-        let rn = (0..nr)
+        let rn: Vec<RnStep> = (0..nr)
             .map(|r| {
                 let v = s + r;
                 let mut x = RnStep { prev: NONE, prev_cost: 0.0, stay: 0.0, left: g.rn_left[r], prev_left: 0.0, boards: boards(r), prev_boards: false };
@@ -1825,8 +1796,11 @@ impl Search<'_> {
                         (x.prev, x.prev_cost, x.prev_left, x.prev_boards) = (p as u32, rev_cost[j], g.rn_left[p], boards(p));
                     }
                 }
-                if g.fare_curve.per_stop > 0.0 && x.prev != NONE {
-                    x.stay = g.call_charge(x.prev as usize);
+                if x.prev != NONE {
+                    x.stay = g.rn_stay.get(r).copied().unwrap_or(0.0);
+                    if g.fare_curve.per_stop > 0.0 {
+                        x.stay += g.call_charge(x.prev as usize);
+                    }
                 }
                 x
             })
@@ -1924,6 +1898,7 @@ impl Search<'_> {
             stack: vec![],
             succ: vec![],
             reorder: vec![],
+            stays: rn.iter().any(|x| x.stay > 0.0),
             rn,
             rev_cost,
             banned_off,
@@ -2169,7 +2144,7 @@ impl Search<'_> {
                 self.ride_back(v, d, x);
             }
         }
-        if g.fare_curve.per_stop > 0.0 {
+        if self.stays {
             self.board_order();
         }
         for i in 0..self.leaves.len() {
@@ -3546,12 +3521,13 @@ pub(super) struct SkimKey {
     pub(super) rn_out: Shared<f32>,
     pub(super) rn_even: Shared<u32>,
     pub(super) rn_gap: Shared<f32>,
+    pub(super) rn_stay: Shared<f32>,
     pub(super) rn_island: Shared<u32>,
 }
 
 impl SkimKey {
     pub(super) fn of(g: &Graph, p: &Params) -> SkimKey {
-        SkimKey { n_st: g.n_st, n: g.n, adj_off: g.adj_off.clone(), adj_to: g.adj_to.clone(), adj_cost: g.adj_cost.clone(), rn_tph: g.rn_tph.clone(), rn_left: g.rn_left.clone(), rn_dx: g.rn_dx.clone(), rn_dy: g.rn_dy.clone(), transfer_min: p.change_min(), xfer_fare: g.xfer_fare, st_wait: g.st_wait.clone(), st_bld: g.st_bld.clone(), fare_curve: g.fare_curve.clone(), rn_km: g.rn_km.clone(), rn_kmw: g.rn_kmw.clone(), rn_base_mul: g.rn_base_mul.clone(), st_base_at: g.st_base_at.clone(), base_min: g.base_min, st_walk_to: g.st_walk_to.clone(), st_walk_min: g.st_walk_min.clone(), rn_in: g.rn_in.clone(), rn_out: g.rn_out.clone(), rn_even: g.rn_even.clone(), rn_gap: g.rn_gap.clone(), rn_island: g.rn_island.clone() }
+        SkimKey { n_st: g.n_st, n: g.n, adj_off: g.adj_off.clone(), adj_to: g.adj_to.clone(), adj_cost: g.adj_cost.clone(), rn_tph: g.rn_tph.clone(), rn_left: g.rn_left.clone(), rn_dx: g.rn_dx.clone(), rn_dy: g.rn_dy.clone(), transfer_min: p.change_min(), xfer_fare: g.xfer_fare, st_wait: g.st_wait.clone(), st_bld: g.st_bld.clone(), fare_curve: g.fare_curve.clone(), rn_km: g.rn_km.clone(), rn_kmw: g.rn_kmw.clone(), rn_base_mul: g.rn_base_mul.clone(), st_base_at: g.st_base_at.clone(), base_min: g.base_min, st_walk_to: g.st_walk_to.clone(), st_walk_min: g.st_walk_min.clone(), rn_in: g.rn_in.clone(), rn_out: g.rn_out.clone(), rn_even: g.rn_even.clone(), rn_gap: g.rn_gap.clone(), rn_stay: g.rn_stay.clone(), rn_island: g.rn_island.clone() }
     }
     pub(super) fn same(&self, g: &Graph, p: &Params) -> bool {
         self.n_st == g.n_st
@@ -3579,6 +3555,7 @@ impl SkimKey {
             && self.rn_out == g.rn_out
             && self.rn_even == g.rn_even
             && self.rn_gap == g.rn_gap
+            && self.rn_stay == g.rn_stay
             && self.rn_island == g.rn_island
     }
 }

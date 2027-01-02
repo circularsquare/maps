@@ -54,7 +54,7 @@ export interface Cluster {
   nodeGlobal: Uint32Array;
   /** everything its result depends on, so an unchanged cluster can keep its result */
   sig: string;
-  /** T-1862: `sig` less the service values (run times, trains an hour, span, gaps) */
+  /** T-1862: `sig` less the service values (run times, trains an hour, span, gaps, stayS) */
   shape: string;
   /** T-124: per period, everything that period's result depends on: `sig` less the other demand
    * levels' run times and trains an hour */
@@ -321,7 +321,7 @@ export function reachView(n: DemandNetwork, c: Cluster, reach: Uint8Array): PopV
   });
   const at = spans.flatMap(([l, a, b]) => Array.from({ length: b - a + 1 }, (_, k) => lineOff[l] + a + k)), ls = spans.map(([l]) => l);
   const whole = spans.map(([l, a, b]) => a === 0 && b === n.lineN[l] - 1);
-  const net: DemandNetwork = { stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, ls, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, ls, whole), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span: spanOf(n, nodeGlobal), ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
+  const net: DemandNetwork = { stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, ls, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, ls, whole), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span: spanOf(n, nodeGlobal), ...gapsOf(n, nodeGlobal, lineN), ...stayOf(n, nodeGlobal, lineN), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
   return { net, stLocal, nodeGlobal, pads: Uint32Array.from(pads) };
 }
 
@@ -455,9 +455,14 @@ function spanOf(n: DemandNetwork, nodeGlobal: Uint32Array): Float32Array {
   return perPeriodNode(n.span, n, nodeGlobal);
 }
 /** T-4514: the whole network's shared stretches' gaps for the route nodes `nodeGlobal` names, as `spanOf` */
-function gapsOf(n: DemandNetwork, nodeGlobal: Uint32Array): { gaps?: Float32Array } {
-  const g = perPeriodNode(n.gaps, n, nodeGlobal);
+function gapsOf(n: DemandNetwork, nodeGlobal: Uint32Array, lineN: Uint32Array): { gaps?: Float32Array } {
+  const g = perPeriodNode(n.gaps, n, nodeGlobal, 1, lineN);
   return g.length ? { gaps: g } : {};
+}
+/** the whole network's extra stop seconds for the route nodes `nodeGlobal` names, as `spanOf` */
+function stayOf(n: DemandNetwork, nodeGlobal: Uint32Array, lineN: Uint32Array): { stayS?: Float32Array } {
+  const s = perPeriodNode(n.stayS, n, nodeGlobal, 0, lineN);
+  return s.length ? { stayS: s } : {};
 }
 /** T-3978: the whole network's island platform ids for the route nodes `nodeGlobal` names; absent when all 0 */
 function islandsOf(n: DemandNetwork, nodeGlobal: Uint32Array): { islands?: Uint32Array } {
@@ -465,13 +470,17 @@ function islandsOf(n: DemandNetwork, nodeGlobal: Uint32Array): { islands?: Uint3
   const out = Uint32Array.from(nodeGlobal, (r) => n.islands![r]);
   return out.some((v) => v) ? { islands: out } : {};
 }
-/** a value per period and route node of the whole network, for the route nodes `nodeGlobal` names; empty where all are 1 */
-function perPeriodNode(v: Float32Array | undefined, n: DemandNetwork, nodeGlobal: Uint32Array): Float32Array {
+/** a value per period and route node of the whole network, for the route nodes `nodeGlobal` names; empty where all are `none`.
+ * `lineN`, for values of the hop leaving a node: `none` at each run's last stop, which has no hop here, so an edit past
+ * a view's cut leaves it alone (as its `times`) */
+function perPeriodNode(v: Float32Array | undefined, n: DemandNetwork, nodeGlobal: Uint32Array, none = 1, lineN?: Uint32Array): Float32Array {
   const all = 2 * n.stops.length, here = nodeGlobal.length;
   if (!v || v.length !== PERIODS.length * all) return new Float32Array(0);
   const out = new Float32Array(PERIODS.length * here);
   for (let q = 0; q < PERIODS.length; q++) for (let r = 0; r < here; r++) out[q * here + r] = v[q * all + nodeGlobal[r]];
-  return out.some((x) => x !== 1) ? out : new Float32Array(0);
+  let end = -1;
+  lineN?.forEach((m) => { for (let run = 0; run < 2; run++) { end += m; for (let q = 0; q < PERIODS.length; q++) out[q * here + end] = none; } });
+  return out.some((x) => x !== none) ? out : new Float32Array(0);
 }
 
 /** everything of a network's fares its riders pay by, as a key */
@@ -484,16 +493,16 @@ function fareKey({ fare, fz }: DemandNetwork): string {
  * pairs, T-4048) never read as each other */
 function optParts(net: DemandNetwork): (ArrayBufferView | string)[] {
   // the rest go into each signature by their own rules (`periodSigs`, `subNetwork`)
-  const { stXY, complex, lineN, stops, times, tph, cars, hopKm, fare, span, gaps, borders, ...parts } = net;
+  const { stXY, complex, lineN, stops, times, tph, cars, hopKm, fare, span, gaps, stayS, borders, ...parts } = net;
   const opt = { ups: parts.ups, wayBack: parts.wayBack, passages: parts.passages, apart: parts.apart, catchN: parts.catchN, catchXY: parts.catchXY, fareW: parts.fareW, baseW: parts.baseW, fareS: parts.fareS, baseS: parts.baseS, kind: parts.kind, streetStops: parts.streetStops, back: parts.back, on: parts.on, fz: parts.fz, fzDist: parts.fzDist, fzPassOff: parts.fzPassOff, fzPass: parts.fzPass, islands: parts.islands } satisfies Record<keyof typeof parts, unknown>;
   return Object.entries(opt).flatMap(([k, v]) => (v ? [k, v] : []));
 }
 
 /** T-124: per period, a signature of everything `net` gives that period: `head`, and its arrays less the other periods'
- * run times, trains an hour, span and gaps. Hashed as they go to the sim, never sorted or rounded: the sim keeps a
+ * run times, trains an hour, span, gaps and stayS. Hashed as they go to the sim, never sorted or rounded: the sim keeps a
  * period only where they are equal to the bit (`Service::same_periods`), so equal here must mean kept there. */
 export function periodSigs(net: DemandNetwork, head = fareKey(net)): string[] {
-  const { stXY, complex, lineN, stops, times, tph, cars, hopKm, span, gaps } = net;
+  const { stXY, complex, lineN, stops, times, tph, cars, hopKm, span, gaps, stayS } = net;
   const ups = optParts(net), P = PERIODS.length, nr = 2 * stops.length;
   return PERIODS.map((_, q) => {
     // T-3542: the period's own run times and trains an hour
@@ -508,7 +517,8 @@ export function periodSigs(net: DemandNetwork, head = fareKey(net)): string[] {
     const sig = hashOf([`${head}|period ${q}`, stXY, complex, ...ups, lineN, stops, lt, lp, cars, hopKm]); // i18n-ignore
     // T-842: its own span, where there is one; T-4514: its own gaps alike
     const own = span?.length ? hashOf([sig, span.subarray(q * nr, (q + 1) * nr)]) : sig;
-    return gaps ? hashOf([own, "gaps", gaps.subarray(q * nr, (q + 1) * nr)]) : own;
+    const spaced = gaps ? hashOf([own, "gaps", gaps.subarray(q * nr, (q + 1) * nr)]) : own;
+    return stayS ? hashOf([spaced, "stayS", stayS.subarray(q * nr, (q + 1) * nr)]) : spaced;
   });
 }
 
@@ -535,11 +545,11 @@ function subNetwork(n: DemandNetwork, lineOff: Uint32Array, cities: CityId[], ma
   });
   const span = spanOf(n, nodeGlobal);
   const at = lines.flatMap((l) => Array.from({ length: n.lineN[l] }, (_, k) => lineOff[l] + k));
-  const net: DemandNetwork = { stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, lines, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, lines), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span, ...gapsOf(n, nodeGlobal), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
+  const net: DemandNetwork = { stXY, complex, ...passagesOf(n, stLocal), ...slicedOf(n, lines, at, stations), lineN, stops, ...backOf(back, stops), ...runsOnOf(n, lines), times, tph, cars, fare: n.fare, hopKm, ...fareWOf(n, nodeGlobal), ...fzLinesOf(n, nodeGlobal, hopKm), span, ...gapsOf(n, nodeGlobal, lineN), ...stayOf(n, nodeGlobal, lineN), ...islandsOf(n, nodeGlobal), ...catchesOf(n, at) };
   const head = `${cities.join(",")}|${market}|${marketKey}|${rounds}|${fareKey(net)}`;
   const ups = optParts(net);
-  // (T-4514: the gaps only where there are any, so other networks keep their keys)
-  const sig = hashOf([head, stXY, complex, ...ups, lineN, stops, times, tph, cars, hopKm, span, ...(net.gaps ? ["gaps", net.gaps] : [])]);
+  // (T-4514: the gaps, and the extra stop seconds, only where there are any, so other networks keep their keys)
+  const sig = hashOf([head, stXY, complex, ...ups, lineN, stops, times, tph, cars, hopKm, span, ...(net.gaps ? ["gaps", net.gaps] : []), ...(net.stayS ? ["stayS", net.stayS] : [])]);
   const shape = hashOf([head, stXY, complex, ...ups, lineN, stops, cars, hopKm]);
   return { cities, market, marketKey, net, lines: Uint32Array.from(lines), stLocal, nodeGlobal, sig, shape, psig: periodSigs(net, head) };
 }

@@ -458,6 +458,13 @@ struct At<'a> {
     min_share: f32,
 }
 
+/// M211: the real and counted minutes of the ride from route node `r` to its next stop (ride edge `e`), for a rider who
+/// stays aboard at `r` (`stays`) or boards there.
+fn stretch(g: &Graph, r: usize, e: usize, stays: bool) -> (f32, f32) {
+    let counted = g.adj_cost[e] - g.rn_fare[r];
+    (g.ride_min(r, stays), if stays { counted + g.rn_stay.get(r).copied().unwrap_or(0.0) } else { counted })
+}
+
 /// From node `v`: a station, or a change node (T-575) boarding at its station; `came` the route
 /// node the rider left by an alighting or a walk to it, None at the trip's start; `walked` at a
 /// trip's start reached by its start walk (T-3718), the rider at the station's position.
@@ -496,12 +503,13 @@ fn walk(at: &At, v: usize, came: Option<usize>, walked: bool, share: f32, legs: 
         let mut nx = if (next[r] as usize) >= s && (next[r] as usize) < g.n { next[r] } else { g.rn_next[r - s] };
         while nx != NONE && (nx as usize) >= s && (nx as usize) < g.n && stops as usize <= g.n {
             let ride = (g.adj_off[r] as usize..g.adj_off[r + 1] as usize).find(|&k| g.adj_seg[k] != NONE).unwrap();
-            min += g.rn_ride[r - s];
+            let (real, counted) = stretch(g, r - s, ride, stops > 0);
+            min += real;
             fare += g.rn_fare[r - s];
             let k = g.rn_km.get(r - s).copied().unwrap_or(0.0);
             km += k;
             kmw += if g.rn_kmw.is_empty() { k } else { g.rn_kmw[r - s] };
-            perc += g.adj_cost[ride] - g.rn_fare[r - s];
+            perc += counted;
             stops += 1;
             r = nx as usize;
             nx = next[r];

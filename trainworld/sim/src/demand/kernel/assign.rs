@@ -495,6 +495,7 @@ impl<const L: usize> DestAssign<L> {
                 add_lanes(&mut self.flow[if rides { s + r } else { g.rn_next[r] as usize }], &x);
                 for (l, x) in self.l.iter_mut().zip(x) {
                     l.rn_board[r] += x;
+                    l.pax_min -= (x * g.stay_min(r)) as f64;
                     if !rides {
                         l.seg[r] += x;
                         l.pax_min += (x * g.rn_ride[r]) as f64;
@@ -644,6 +645,8 @@ impl<const L: usize> DestWalk<'_, L> {
                     add_lanes(&mut flow[if rides { to } else { g.rn_next[r] as usize }], &share);
                     for (l, x) in l.iter_mut().zip(share) {
                         l.rn_board[r] += x;
+                        // M211: who boards here doesn't pay the stop's extra time, in `rn_ride` for everyone aboard
+                        l.pax_min -= (x * g.stay_min(r)) as f64;
                         if !rides {
                             l.seg[r] += x;
                             l.pax_min += (x * g.rn_ride[r]) as f64;

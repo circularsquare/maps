@@ -40,6 +40,7 @@ impl DemandApi {
             line_on: svc.on.clone(),
             span: svc.span.clone(),
             gap_f: svc.gaps.clone(),
+            stay_s: svc.stay_s.clone(),
             rn_island: svc.islands.clone(),
             st_ups: svc.ups.clone(),
             st_passage: svc.passages.clone(),

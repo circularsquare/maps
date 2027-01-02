@@ -253,6 +253,8 @@ pub(crate) struct Service {
     pub(crate) span: Vec<f32>,
     /// `Network::gap_f` (T-4514), empty for 1 everywhere.
     pub(crate) gaps: Vec<f32>,
+    /// `Network::stay_s`, empty for 0 everywhere.
+    pub(crate) stay_s: Vec<f32>,
     /// `Network::rn_island` (T-3978), empty for none.
     pub(crate) islands: Vec<u32>,
     /// `Network::st_ups` (`demand_ups`, T-1281).
@@ -322,6 +324,9 @@ pub struct NetIn {
     /// Per period and route node as `span`, the shared stretches' factors on their evenly spaced waits (T-4514,
     /// `Network::gap_f`). Empty: 1 everywhere.
     pub gaps: Vec<f32>,
+    /// Per period and route node as `span`, the seconds of the stop there beyond the line's normal stop, in the run times
+    /// too (`Network::stay_s`). Empty: 0 everywhere.
+    pub stay_s: Vec<f32>,
     /// Per route node, its island platform id (`Network::rn_island`, 0 for none, T-3978).
     pub islands: Vec<u32>,
 }
@@ -351,6 +356,7 @@ impl NetIn {
             ("runs on", self.on.len(), 2 * lines, "line and direction"),
             ("span", self.span.len(), PERIODS * 2 * stops, "period and route node"),
             ("gaps", self.gaps.len(), PERIODS * 2 * stops, "period and route node"),
+            ("extra stop times", self.stay_s.len(), PERIODS * 2 * stops, "period and route node"),
             ("islands", self.islands.len(), 2 * stops, "route node"),
         ]
         .iter()
@@ -397,7 +403,7 @@ impl Service {
     pub(crate) fn build(plane: Plane, st_xy: &[f32], line_off: Vec<u32>, stops: &[u32], times: Vec<f32>, tph: Vec<[f32; PERIODS]>, cars: &[f32], net: &NetIn, bus_pts: &[f32], merge: (f32, f32)) -> Result<Service, String> {
         let kind = net.check(st_xy.len() / 2, &line_off)?;
         // every field by name, so a new one doesn't compile until it is read
-        let NetIn { complex, ups, way_back, passages, apart, bus_n, bus_pts: _, kind: _, street, back, on, span, gaps, islands } = net;
+        let NetIn { complex, ups, way_back, passages, apart, bus_n, bus_pts: _, kind: _, street, back, on, span, gaps, stay_s, islands } = net;
         let nl = line_off.len() - 1;
         let nstops = stops.len();
         let (px, py, places) = merge_stations(plane, st_xy, &line_off, stops, merge.0, apart, back, islands);
@@ -419,10 +425,11 @@ impl Service {
         let street = flags_for(street, nstops);
         let span = span_for(span, nstops);
         let gaps = gaps_for(gaps, nstops);
+        let stay_s = stay_for(stay_s, nstops);
         let islands = islands_for(islands, nstops);
-        let (back, street, span, gaps, islands) = match &fold {
-            Some(f) => (f.in_stops(&back), f.in_stops(&street), f.in_max(&span), f.in_max(&gaps), f.in_first_u32(&islands)),
-            None => (back, street, span, gaps, islands),
+        let (back, street, span, gaps, stay_s, islands) = match &fold {
+            Some(f) => (f.in_stops(&back), f.in_stops(&street), f.in_max(&span), f.in_max(&gaps), f.in_max(&stay_s), f.in_first_u32(&islands)),
+            None => (back, street, span, gaps, stay_s, islands),
         };
         let (catches, st_bus) = demand_catches(&st_map, n, stops, bus_n, bus_pts);
         Ok(Service {
@@ -450,6 +457,7 @@ impl Service {
             cars: cars.to_vec(),
             span,
             gaps,
+            stay_s,
             islands,
             fold,
         })
@@ -471,6 +479,11 @@ pub(crate) fn span_for(span: &[f32], stops: usize) -> Vec<f32> {
 /// 1 or more.
 pub(crate) fn gaps_for(gaps: &[f32], stops: usize) -> Vec<f32> {
     if gaps.len() == PERIODS * 2 * stops && gaps.iter().any(|&v| v > 1.0) { gaps.iter().map(|&v| if v > 1.0 && v.is_finite() { v } else { 1.0 }).collect() } else { vec![] }
+}
+
+/// `stay_s` if it is one per period and route node of `stops` stops with one past 0, else empty; each held to 0 or more.
+pub(crate) fn stay_for(stay_s: &[f32], stops: usize) -> Vec<f32> {
+    if stay_s.len() == PERIODS * 2 * stops && stay_s.iter().any(|&v| v > 0.0) { stay_s.iter().map(|&v| if v > 0.0 && v.is_finite() { v } else { 0.0 }).collect() } else { vec![] }
 }
 
 /// T-3978: `islands` if it is one per route node of `stops` stops with one non-zero, else empty.
@@ -577,16 +590,16 @@ impl Service {
         };
         let same: [bool; PERIODS] = std::array::from_fn(period_same);
         let nr = 2 * self.stops.len();
-        // a period's span (T-842) and gaps (T-4514), each empty for 1 everywhere
-        fn rows_same(a: &[f32], b: &[f32], q: usize, nr: usize) -> bool {
+        // a period's span (T-842), gaps (T-4514) and extra stop times, each empty for `none` everywhere
+        fn rows_same(a: &[f32], b: &[f32], none: f32, q: usize, nr: usize) -> bool {
             let at = |s: &[f32]| if s.is_empty() { None } else { Some(s[q * nr..(q + 1) * nr].to_vec()) };
             match (at(a), at(b)) {
                 (None, None) => true,
                 (Some(a), Some(b)) => same_bits(&a, &b),
-                (Some(a), None) | (None, Some(a)) => a.iter().all(|&v| v == 1.0),
+                (Some(a), None) | (None, Some(a)) => a.iter().all(|&v| v == none),
             }
         }
-        (0..PERIODS).filter(|&q| same[q] && rows_same(&self.span, &o.span, q, nr) && rows_same(&self.gaps, &o.gaps, q, nr)).fold(0, |m, q| m | 1 << q)
+        (0..PERIODS).filter(|&q| same[q] && rows_same(&self.span, &o.span, 1.0, q, nr) && rows_same(&self.gaps, &o.gaps, 1.0, q, nr) && rows_same(&self.stay_s, &o.stay_s, 0.0, q, nr)).fold(0, |m, q| m | 1 << q)
     }
 }
 
