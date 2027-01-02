@@ -1,7 +1,7 @@
 # Plan: trains that turn past their last station wait on the tail track
 
 Track lead, 2027-01-01, read from master 5fed04d52. No task id yet: rename when it is filed. Nothing was built, run or counted. Why: the last section of `notes/T-7911.md`.
-The two ways to hold it were compared by Neon from the code (`artifacts/trainworld/scratch/track-lead/tail/models.md`); I took B and checked its main points.
+The two ways to hold it were compared by Neon from the code (`artifacts/trainworld/scratch/track-lead/tail/models.md`); I took B. I have read only part of the places it names, so step 1's own plan goes through them first.
 
 **Waits for Anita's yes** to the change for players (asked in the turnaround answer of 01-01): round trips of these lines get about 30 s longer. Step 0 doesn't wait.
 
