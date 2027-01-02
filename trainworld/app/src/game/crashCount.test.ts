@@ -42,6 +42,7 @@ Object.defineProperty(globalThis, "navigator", { value: { hardwareConcurrency: 4
 
 const loading = await import("./loading");
 const figures = await import("./figuresStopped");
+const model = await import("./modelStopped");
 const crash = await import("./crashCount");
 
 // 1. watchFigures builds English lines naming the quiet side(s) and only calls *What when over its limit.
@@ -272,6 +273,97 @@ eq(sent.length, 0, "not the game's own");
 diagnostics.notePageError(thrown(`Wb@${logo}:1:2`));
 diagnostics.notePageError(thrown(`Ib@${logo}:1:2`));
 eq(sent.map((r) => r.line).join("|"), "page error in StartLogo Wb: RangeError: offset is out of bounds", "the first of ours, once");
+
+// 7. T-8732: track model stopped/rebuilt lines name the reason and call, and Rust places keep only the file's name.
+for (const [place, file] of [
+  ["src\\track\\wasm\\copy.rs:412:30", "copy.rs"],
+  ["src/track/wasm/copy.rs:412:30", "copy.rs"],
+  ["/rustc/4eb161250e340c8f48f66e2b929ef4a5bed7c181/library/core/src/panicking.rs:220:5", "panicking.rs"],
+  ["C:\\Users\\someone\\.cargo\\registry\\src\\index.crates.io-6f17d22bba15001f\\smallvec-1.13.2\\src\\lib.rs:956:9", "lib.rs"],
+] as const) {
+  eq(crash.failureLine(`panicked at ${place}: boom`), `panicked at ${file}: boom`, `Rust place stripped: ${place}`);
+}
+
+const rebuildFail = [
+  "Rust panic in the hour's trips, last edit addTrack: panicked at src\\track\\wasm\\tick.rs:10:2: first panic",
+  "repairs attempted: 1, not rebuilt: panicked at src\\track\\store.rs:88:9: called `Option::unwrap()` on a `None` value",
+].join("\n");
+eq(
+  crash.modelLine(rebuildFail, true),
+  "track model stopped (rebuild failed), the hour's trips: panicked at store.rs: called <text> on a <text> value",
+  "failed rebuild sends rebuild's text and keeps apostrophe in call",
+);
+eq(
+  crash.modelLine(
+    "Rust panic in the hour's trips: panicked at src\\track\\store.rs:88:9: called 'None' on a 'Some' value",
+    false,
+  ),
+  "track model rebuilt, the hour's trips: panicked at store.rs: called <text> on a <text> value",
+  "apostrophe in call survives even when message has single quotes",
+);
+eq(
+  crash.modelLine(model.STOPPED_WHILE_OPENING, true),
+  "track model stopped while a game opened",
+  "while a game opened gets its own line",
+);
+eq(
+  crash.modelLine([
+    "Rust panic in question reach: out of memory: 1048576 bytes could not be allocated, 512 MB held",
+    "repairs attempted: 0, not rebuilt: Error: out of memory: 1048576 bytes could not be allocated, 512 MB held",
+    "RuntimeError: unreachable",
+    `    at t$1 (${asset("clock.worker-8wQGx0Oc.js")}:1:2)`,
+  ].join("\n"), true),
+  "track model stopped (out of memory), question reach in clock.worker t$1: Error: out of memory: N bytes could not be allo",
+  "no Rust text keeps Error: and script frames from stack",
+);
+eq(
+  crash.modelLine([
+    "Rust panic in question reach: out of memory: 1048576 bytes could not be allocated, 512 MB held",
+    "repairs attempted: 0, not rebuilt: Error: out of memory: 1048576 bytes could not be allocated, 512 MB held",
+    "RuntimeError: unreachable",
+    "    at wasm://wasm/sim.wasm:1:2",
+  ].join("\n"), true),
+  "track model stopped (out of memory), question reach: Error: out of memory: N bytes could not be allocated, N MB held",
+  "no Rust text with only WASM frames keeps Error: and full message",
+);
+eq(
+  crash.modelLine([
+    "Rust panic in edit route: panicked at src\\track\\edit.rs:12:4: index out of bounds",
+    "repairs attempted: 1, not rebuilt: Error: no network was kept",
+    "RuntimeError: unreachable",
+    `    at t$1 (${asset("clock.worker-8wQGx0Oc.js")}:1:2)`,
+  ].join("\n"), true),
+  "track model stopped (rebuild failed), edit route: Error: no network was kept",
+  "rebuild reason without Rust text does not attach the first panic's stack frames",
+);
+eq(crash.modelLine("unexpected text", true), "track model stopped", "unreadable stopped detail falls back to plain");
+eq(crash.modelLine("unexpected text", false), "track model rebuilt", "unreadable rebuilt detail falls back to plain");
+eq(
+  crash.modelLine("Rust panic in edit copyTo: panicked at src\\track\\wasm\\copy.rs:412:30: index out of bounds: the len is 5 but the index is 5", true),
+  "track model stopped",
+  "stopped detail missing second line falls back to plain",
+);
+
+const beforeModel = sent.length;
+model.modelRebuilt.value = "Rust panic in edit route: panicked at src\\track\\edit.rs:12:4: index out of bounds: the len is 5 but the index is 5";
+model.modelRebuilt.value = "Rust panic in edit route: panicked at src\\track\\edit.rs:99:1: second rebuilt panic";
+model.modelStopped.value = [
+  "Rust panic in edit copyTo: panicked at src\\track\\wasm\\copy.rs:412:30: index out of bounds: the len is 5 but the index is 5",
+  "repairs attempted: 4, not rebuilt: Error: too many panics",
+].join("\n");
+model.modelStopped.value = model.STOPPED_WHILE_OPENING;
+eq(sent.length - beforeModel, 2, "one rebuilt and one stopped row on a page that has both, no second of either");
+eq(
+  sent[beforeModel].line,
+  "track model rebuilt, edit route: panicked at edit.rs: index out of bounds: the len is N but the index is N",
+  "rebuilt row sent",
+);
+eq(
+  sent[beforeModel + 1].line,
+  "track model stopped (too many panics), edit copyTo: panicked at copy.rs: index out of bounds: the len is N but the index",
+  "stopped row sent and capped at 120 chars",
+);
+assert(sent[beforeModel + 1].line.length === 120, `expected 120 chars, got ${sent[beforeModel + 1].line.length}`);
 
 globalThis.setInterval = origSetInterval;
 globalThis.performance = origPerf;

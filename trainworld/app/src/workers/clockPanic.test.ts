@@ -8,8 +8,15 @@ const sent: FromClock[] = [];
 Object.assign(globalThis, {
   location: { search: "", hash: "", href: "http://localhost/", hostname: "localhost" },
   postMessage: (msg: FromClock) => { sent.push(msg); },
+  addEventListener: () => {},
+  document: {
+    visibilityState: "visible",
+    documentElement: { dataset: {}, style: { setProperty() {} }, classList: { toggle() {}, add() {}, remove() {} } },
+    addEventListener: () => {},
+  },
 });
 const { isMemoryFailure, workerText } = await import("../game/loadText");
+const { modelLine } = await import("../game/crashCount");
 const { keep, MODEL_RESTORED, newModel, panicNow, panicState, panicWhy, recover } = await import("./clockPanic");
 const { cs } = await import("./clockState");
 
@@ -37,6 +44,9 @@ assert(cs.api === null && panicState.modelDown, "a model out of memory is stoppe
 const told = sent.filter((m) => m.kind === "recovered");
 assert(sent.length === 1 && told.length === 1 && told[0].down === true && /repairs attempted: 0, not rebuilt: .*out of memory/.test(told[0].detail),
   `one stopped notice and no rebuild: ${JSON.stringify(sent)}`);
+const fullLine = modelLine(told[0].detail, true);
+assert(fullLine === "track model stopped (out of memory), query: Error: out of memory: N bytes could not be allocated, N MB held",
+  `modelLine on full memory: ${fullLine}`);
 
 newModel();
 assert(failed_alloc() === 0, "a new model starts with no failed allocation");
@@ -53,6 +63,25 @@ await recover(panicked, "query", MODEL_RESTORED);
 const stopped = sent.filter((m) => m.kind === "recovered");
 assert(cs.api === null && sent.length === 1 && stopped[0]?.down === true && /repairs attempted: 1, not rebuilt: .*out of memory: [1-9]/.test(stopped[0].detail),
   `a repair that runs out of memory stops: ${JSON.stringify(sent)}`);
+const repairOomLine = modelLine(stopped[0].detail, true);
+assert(repairOomLine === "track model stopped (out of memory), query: Error: out of memory: N bytes could not be allocated, N MB held",
+  `modelLine on repair OOM: ${repairOomLine}`);
+
+// more panics than allowed in a minute stop the model with "too many panics"
+for (let i = 0; i < 4; i++) {
+  panicState.modelDown = false;
+  newModel();
+  sent.length = 0;
+  await recover(panicked, "edit copyTo", MODEL_RESTORED);
+  const hit = sent.find((m): m is Extract<FromClock, { kind: "recovered" }> => m.kind === "recovered" && !!m.down && m.detail.includes("too many panics"));
+  if (hit) {
+    const tooManyLine = modelLine(hit.detail, true);
+    assert(tooManyLine.startsWith("track model stopped (too many panics), edit copyTo: panicked at wasm.rs: a test panic"),
+      `modelLine on too many panics: ${tooManyLine}`);
+    break;
+  }
+  assert(i < 3, `expected too-many-panics stop within 4 panics: ${JSON.stringify(sent)}`);
+}
 
 assert(workerText("loadText.outOfMemory32") !== "loadText.outOfMemory32", "a key with digits is worded");
 

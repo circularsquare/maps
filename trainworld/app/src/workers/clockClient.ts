@@ -29,7 +29,7 @@ import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandCovered, demandEdit, demandUpdating } from "../game/demand";
 import { display, gameCurrency, setDisplay, autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, loadFrom04, marketSlot, ownCopyNote, selection, tool, turnWhy, typesPromptPending } from "../game/ui";
-import { modelStopped } from "../game/modelStopped";
+import { modelRebuilt, modelStopped, STOPPED_WHILE_OPENING } from "../game/modelStopped";
 import { afterStopEdits, busRightHand, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
 import { dropEstimatedQuotes } from "../game/quotes";
@@ -1184,12 +1184,15 @@ export class ClockClient {
         if (msg.down) {
           pendingClear();
           clockWorkerStatus.value = "track model down after a panic"; // i18n-ignore
-          modelStopped.value = true; // T-4109: its notice says it
-        } else say(workerText(msg.notice), true);
+          modelStopped.value = msg.detail; // T-4109, T-8732: its notice says it, and crashCount reports why
+        } else {
+          modelRebuilt.value = msg.detail;
+          say(workerText(msg.notice), true);
+        }
         break;
       case "refused":
         // T-4109: the first refusal puts the stopped notice up; a later one (a save the player asked for) answers with its text
-        if (!modelStopped.value) modelStopped.value = true;
+        if (!modelStopped.value) modelStopped.value = STOPPED_WHILE_OPENING;
         else say(workerText(msg.notice), true);
         break;
       case "failed":

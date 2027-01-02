@@ -14,7 +14,8 @@ import { BUILD } from "./buildInfo";
 import { graphicsGone, graphicsLossBig, graphicsLossPlace, graphicsLost, lighterReopening, loadFailureReport, ownError, type GraphicsPlace } from "./loading";
 import { stepWords } from "./lighter";
 import { figuresWhy } from "./figuresStopped";
-import { modelStopped } from "./modelStopped";
+import { isMemoryFailure } from "./loadText";
+import { modelRebuilt, modelStopped, STOPPED_WHILE_OPENING } from "./modelStopped";
 import { mobileDevice } from "../workers/deviceMemory";
 
 export interface CrashReport { v: string; line: string; device: "phone" | "computer" }
@@ -38,12 +39,41 @@ export function failureLine(raw: string): string {
     .replace(/(\(evaluating )?("[^"]*"|'[^']*'|`[^`]*`|“[^”]*”)/g, (all, evaluating: string | undefined, quoted: string) =>
       evaluating && /^'[\w$.[\]]+'$/.test(quoted) ? all : `${evaluating ?? ""}<text>`)
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, "<url>")
+    .replace(/(?:[A-Za-z]:)?(?:[^\s:"'()[\]]*[\\/])?([\w.-]+\.rs):\d+:\d+/g, "$1") // keep only a Rust source file's name
     .replace(/(?<![\w<])(?:[A-Za-z]:)?(?:[\\/][^\s:"'()[\]]+)+/g, "<path>")
     .replace(/\b[0-9a-f]{8,}\b/gi, "N")
     .replace(/(?<!\bstep (?=[0-3](?![.,]?\d)))\b\d[\d.,]*\b/g, "N") // a lighter step (0 to 3) is what the count is for
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, MAX_LINE);
+}
+
+/** T-8732: the failure count line from a clock worker panic detail (`clockPanic.ts`). Unreadable text falls back to the
+ * plain words so raw text is never sent. */
+export function modelLine(detail: string, stopped: boolean): string {
+  if (stopped && detail === STOPPED_WHILE_OPENING) return `track model stopped ${STOPPED_WHILE_OPENING}`;
+  const plain = stopped ? "track model stopped" : "track model rebuilt";
+  const lines = detail.split(/\r?\n/);
+  const first = lines[0]?.match(/^Rust panic in ([^:]+?)(?:, last edit [^:]+)?:\s*(.+)$/);
+  if (!first) return plain;
+  const [, call, cause] = first;
+  let what = `${plain}, ${call}`, text = cause, stack = lines.slice(stopped ? 2 : 1).join("\n");
+  if (stopped) {
+    const second = lines[1]?.match(/^repairs attempted: \d+, not rebuilt:\s*(.+)$/);
+    if (!second) return plain;
+    const reason = second[1];
+    const why = isMemoryFailure(reason) ? "out of memory"
+      : /\btoo many panics\b/.test(reason) ? "too many panics"
+      : "rebuild failed";
+    what = `${plain} (${why}), ${call}`;
+    if (why === "rebuild failed" || (why === "out of memory" && !isMemoryFailure(cause))) {
+      text = reason;
+      stack = ""; // the stack belongs to the first panic, not the rebuild's error
+    }
+  }
+  const err = /\b[\w.-]+\.rs:\d+:\d+/.test(text) ? text
+    : Object.assign(new Error(text.replace(/^Error:\s*/, "")), { stack });
+  return thrownLine(what, err);
 }
 
 /** T-7628: where the graphics went, and the step the game was on (game/lighter.ts): lines on a step are saves that lost them
@@ -104,7 +134,8 @@ export function startCrashCount(send: (r: CrashReport) => Promise<unknown>) {
     const what = graphicsGone.value ? "refused" : graphicsLost.value ? "lost" : null;
     if (what) report("graphics", graphicsLine(what, graphicsLossPlace(), graphicsLossBig()));
   });
-  effect(() => { if (modelStopped.value) report("model", "track model stopped"); });
+  effect(() => { const detail = modelStopped.value; if (detail) report("model", modelLine(detail, true)); });
+  effect(() => { const detail = modelRebuilt.value; if (detail) report("rebuilt", modelLine(detail, false)); });
   effect(() => { const why = figuresWhy.value; if (why) report("figures", why); });
   effect(() => { const line = demandRecovered.value; if (line) report("recovered", failureLine(line)); });
   effect(() => { if (startFilesRetried.value) report("files", "start files in after another try"); });
