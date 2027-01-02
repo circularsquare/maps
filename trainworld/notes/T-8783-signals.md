@@ -51,3 +51,52 @@ The big save's 8 are the same with both. Why they vanish wasn't looked at; by th
 says whether the one ahead goes on. Max Xiong is right that signals can't decide a fixed timetable; here the map only shows trains late against it.
 
 **Added to the count above:** for each train that vanishes on those saves, what it waited for (single track, crossing, the train ahead, a full end). About 20 minutes more. It says whether T-8783 is worth P3 at all.
+
+## The count (2027-01-02): close T-8783
+
+**Crossings are not worth a rule, and no ring of trains turned up. What makes trains vanish is something else: trains going out of service with no free platform to end at.**
+
+Run on T-8234's tree with trains held at crossings everywhere on the network, as if the player looked at all of it closely. Each run is 59 minutes of game time from the top of an hour, except Connor's: 40 minutes, from its own time.
+The big save's hours are its busiest (8:00) and three where many trains go out of service or just have.
+
+| Save, hour | Trips | Times a train stood over a crossing another waited for | Seconds of that | Vanished | Of those, going out of service |
+|---|---|---|---|---|---|
+| Connor's, 10:26 | 566 | 0 | 0 | 0 | 0 |
+| Typical, 13:00 | 225 | 0 | 0 | 0 | 0 |
+| Typical, 8:00 | 1,086 | 0 | 0 | 0 | 0 |
+| Typical, 17:00 | 1,797 | 0 | 0 | 0 | 0 |
+| Typical, 20:00 | 1,312 | 0 | 0 | 0 | 0 |
+| Big, 8:00 | 7,466 | 118 | 5,034 | 10 | 0 |
+| Big, 13:00 | 4,570 | 19 | 1,178 | 95 | 61 |
+| Big, 17:00 | 1,772 | 3 | 145 | 50 | 48 |
+| Big, 18:00 | 1,409 | 5 | 42 | 5 | 3 |
+
+**What the standing train was waiting for, big save, all four hours (6,399 s):** its own stop 2,960 s and its own line end 1,822 s, because the platform itself lies over the crossing. A full end 1,183 s, a train ahead 241 s, another crossing 173 s, single track 18 s, not yet left 2 s.
+So the rule "never onto a crossing unless it can stand clear past it" could touch about a quarter, 10 of 145 times, all on one save. The rest stands where the player put the platform.
+
+**What the 160 vanished trains waited for (big save, four hours):** a full line end, or the queue behind it, 155. One was traced to single track, none to a crossing. So no ring of waits on these saves with T-8234 in.
+
+**Doubts**
+
+- Every run starts with all trains on time, so a jam that needs longer than that hour to build isn't seen.
+- The tree's simulation was built just before its app code moved on: the page warned that the save format differs (142 against 143, and the list of fleet fields). Trips and track loaded with the usual numbers. Good enough for a count, not for figures.
+- The big save's 8 in the table further up were 2,400 frames at another start; these numbers don't replace it.
+- The script: `artifacts/trainworld/scratch/track-lead/t8783/count.js`, `day.js`, `place8.js`. Its check that it can see crossings: trains placed by the timetable alone overlap at a crossing 0 to 2 times an hour on the small saves (looked at every 5 s), 321 on the big one at 8:00.
+
+## What does make them vanish: T-8797
+
+**A train that goes out of service waits outside its line end for a platform that its own line's next train stands on.** When a line runs fewer trains than the hour before, the train that arrives finds another already waiting for the next departure, so it is the one to go out of service
+(`Service::hand_over`, sim `track/service.rs`). The one waiting keeps the platform until it leaves, which can be over 20 minutes. The one arriving stands outside, others queue behind it, and after 20 minutes the map drops it.
+
+| Save | Worst hours | Trains going out of service | Platform taken when they arrive | By their own line's next train | For over 20 minutes |
+|---|---|---|---|---|---|
+| Big | 11:00 to 13:00 | 1,474 | 1,149 | 836 | 120 |
+| Big | 16:00 and 17:00 | 691 | 398 | 333 | 106 |
+| Typical | 20:00 | 152 | 71 | 63 | 0 |
+
+On the big save at 13:00 about 130 trains are held back at any moment, against 41 at 8:00 with more trains running. So it shows even where nothing vanishes: the typical save at 20:00 has 9 held, 2 at its rush hours.
+
+**The likely mend:** swap the two. The train that arrives takes the next departure, and the one already waiting goes out of service as it comes in. The platform is free, the same trips run with as many trains, so no figure should change. It is one place, `hand_over`.
+Read in the code, not tried. To settle in the plan: a train may arrive too late to be ready for that departure (then as today), a train moved by hand keeps its departure, and lines sharing a platform (22 of the 223 at 17:00 found another train going out of service there, 7 another line's).
+
+**Left over, no task:** the big save at 8:00. 8 of its 10 wanted the same two platforms, which seven lines share (rows 51, 75, 87, 89, 90, 228, 229): on one of them the trains of that hour stand 136 minutes in all. The player runs more there than fits. Whether the capacity figures should say so wasn't looked at.
