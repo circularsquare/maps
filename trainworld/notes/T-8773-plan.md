@@ -4,6 +4,8 @@
 
 **Call made mid-build, 01-02 02:33 (orchestrator, to nowater):** Second Opus review: artifacts/trainworld/review/nowater-T-8773-final-20270102023124587041-opus.md, read it whole. The hole at the new place is closed, but the drags compare with the wrong picture: fix finding 1 at its cause, as it says. The verdict of a drag is asked in the planned view with the move plan taken out (as change_blueprint and your draw.rs code do), so what was already wrong at a waiting place is excused and only what this drag makes worse refuses it; the price of the preview stays on the laid network with master's ops, so move_plan_trial_op goes and no Op::MovePlan enters the priced trial (that is finding 2 too). If a stored plan can't be put in the planned view without changing a shown price or a snap, stop and write me why. Tests first, seen to fail on the code as it is: late water on one waiting branch while a track far away is dragged (accepted); two wet waiting branches, one dragged out (accepted); a second drag of a planned piece into known water, by curve and by node, preview and edit (refused, all four); only the old place wet (accepted); another fault kind at a waiting place, such as a crossing, while something else is dragged (accepted, as on master). Then count a second drag's hover on the big save with a plan stored, master against yours, in G instructions: within 3%. Then check, the filtered tests, held-saves, edit-work typical and big, gates. No test --full. It lands only after Anita's yes on R120's words, so no hurry.
 
+**Call made mid-build, 01-02 03:21 (orchestrator, to nowater):** A third Opus review found three new faults, all in the rebuilt drags (artifacts/trainworld/review/nowater-T-8773-final-20270102031350702477-opus.md). That is the approach, not your care: your Construct side has been right since the first round. So the drags were designed anew and much smaller: section 'Landing 1, the drags' in C:/Users/anita/projects/maps/trainworld/notes/T-8773-plan.md (the main checkout's copy; copy it over your tree's). It wins over every earlier word on drags. All drag code goes back to master's (node trainworld/checks/agent-tree.mjs restore nowater <file>, then put back what stays: constructing, and the two places in draw.rs for newly drawn track), and the one question is asked in the trial's inspect, by both previews and both releases. Keep tests (a) to (h), add its three, and see fail what it says must fail. Delete nothing of the notes' record, but say in one line that the 26% is gone with the old approach. Then its count, check, the filtered tests, held-saves, edit-work typical and big, gates. No test --full.
+
 Written 2027-01-01 from reading master. **Nothing here was run.** Rule and pictures: `T-8735-design.md`. Paths are under `trainworld/`; Rust ones under `sim/src/track/`.
 
 ## Say first
@@ -54,6 +56,28 @@ Tests to show (extend named tests, add no unnamed one; R120 already names five):
 
 Done: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test bridge_tests`, the same with `edit_table` and `move_plan_tests`, `node trainworld/checks/track-rules.mjs`. Master passes all of these
 except the changed assertions; confirm that in the first run.
+
+## Landing 1, the drags (01-02, after the third review; replaces both mid-build calls above where they speak of drags)
+**Choice: the drags are master's code again, plus one question.** Read only, nothing was run.
+
+- **The hole exactly.** A drag's trial lays every waiting move at its new place on the laid network, with the *old* plan still stored. `only_moving_blueprint` then lets planned pieces that plan touches off every fault, meant for where they lie laid. Built pieces, pieces the plan doesn't touch, and stations (`causes` names no piece for them) are never let off, so master already refuses their water.
+- **The question.** Of the planned pieces the stored plan touches (`waits_to_move`): which have a water fault in the trial that they didn't have at their waiting place? Any: the drag is refused with that fault. Compared by piece and kind of fault, as `same_fault` does.
+- **Not "the pieces this drag moves".** That list is what went wrong in `diff`, and it is too short: a piece that stays can pass 30 km because its neighbour moved. The let-off pieces are the whole hole, joints and branches that come along are among them, and one that didn't change answers the same twice.
+- **Not of a shape alone.** 100 m and 30 km count on through joints, so the neighbours must lie at their new place too. Both pictures already exist in every drag: the planned view (waiting place) and the trial (new place), each with its water worked out.
+
+**Where**
+- `net/validate.rs`: the two water checks of `check_edge` move, unchanged, into `water_faults(e)`; `check_edge` calls it.
+- `net/move_plan.rs`: a small record made in the planned view (the let-off pieces, found from the plan's own entries, and their water faults) with one function that gives the new ones in another picture. Empty without a stored plan, so first drags do nothing extra.
+- `wasm/move_plan.rs`: all four (`set_edge_pis_plan`, `preview_edge_plan`, `move_nodes_plan`, `preview_move_nodes_plan`) make it inside their planned view and ask it in the trial's `inspect`, which is `|_| ()` today. Release: refuse. Preview: a good trial with a new water fault becomes a refusal, its ghost kept. `wasm/edits.rs` `preview_moved` takes the `inspect` for this; its laid callers pass none.
+- **Hover cost:** no extra trial, sketch or derive; a dry piece is one look at an empty list. Expect under 1% over master [guess]. nowater's 26% saving goes with its code; if wanted, it is a task of its own.
+
+**Back to master:** all of nowater's drag code in `wasm/move_plan.rs` (`check_planned_move`, `check_planned_preview`, `prepare_preview_price`, `try_with_planned_view_dirty`), `MovePlan::diff`, `trial_check_priced`, `sketch_followed_dirty`, `draw_refused`, `preview_moved_done`. **Stays:** `constructing` and `with_constructing`, and the two places in `draw.rs` that take the plan out while new track is checked (as `change_blueprint` does; the reviews found them sound).
+
+**Knocking it down.** The third review's findings 1-3 come from `diff`, the split price and the merged marks: all gone. What stays as on master: a waiting *built* piece or station that late water reached refuses other drags until it is constructed or moved clear. A piece already wet where it waits may be dragged to other water, as laid track may. Dragged back to its laid place, a piece is refused if late water lies there. A planned piece that a waiting platform side pushes into water is asked with the push, so it could refuse a drag elsewhere; I found no likely way there.
+
+**The others.** *Leaving the hole:* over water the price is charged, but the limits are gone: drag a built end with a planned branch once, the branch a second time, and it crosses any sea in one viaduct past 30 km, or a lake flat without ramps. R120 would be untrue. No. *Planned view laid once with its spreads solved:* cleaner one day, but it moves verdict, price, ghost and marks to a new picture at once, which is the repair that failed three times. Not for this.
+
+**Tests** (in `construct_never_asks_about_water`): keep (a)-(h). Add: a straight with a planned branch partway, both ends moved 50 m twice, accepted by preview and edit (review finding 1); a planned piece left in place whose neighbour's second drag takes the crossing past 30 km, refused by both; a second drag's preview price beside a waiting platform side, equal to master's. Write (d) and the 30 km one first and see them fail on master's drags with `constructing` on. Then `move_plan_tests`, `edit_table`, `track-rules.mjs`, and one count of a second drag's hover, big save: within 1% of master. 50 min, one short review of the diff against master.
 
 ## Landing 2a: the track model can leave pieces out (70 min, Gemini Neon)
 - `net.rs` `Network`: new `left_out` (pieces, stations, move groups, bus and ferry lines), empty by default, never saved. `wasm/world_data.rs`: new `set_left_out`, and new `blueprint_places`, which lists every
@@ -133,7 +157,11 @@ None.
 - `trainworld/sim/src/track/world/load.rs#TrackWorld`
 - `trainworld/sim/src/track/world/reroute.rs#new_faults`
 - `trainworld/sim/src/track/wasm/links.rs#construct_with`
-- `trainworld/sim/src/track/wasm/move_plan.rs#construct_move_group#move_plan_cost#move_plan_group_cost#move_plan_groups`
+- `trainworld/sim/src/track/wasm/move_plan.rs#construct_move_group#move_plan_cost#move_plan_group_cost#move_plan_groups#set_edge_pis_plan#preview_edge_plan#move_nodes_plan#preview_move_nodes_plan`
+- `trainworld/sim/src/track/wasm/edits.rs#preview_moved#preview_move_node#preview_move_nodes`
+- `trainworld/sim/src/track/wasm/draw.rs#preview_route#add_route`
+- `trainworld/sim/src/track/net/validate.rs#check_edge`
+- `trainworld/sim/src/track/net/move_plan.rs#only_moving_blueprint`
 - `trainworld/sim/src/track/wasm/bridge_tests.rs#t8272_long_wet_branch_refused_before_construct`
 - `trainworld/sim/src/track/wasm/edit_table_tests.rs#*`
 - `trainworld/docs/track-rules.md` (R120)
