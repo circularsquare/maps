@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8724 [P3] {L:open-source} A player opens a mod from a file (2027-01-02): closed without code: On master, 0eaa781f2, hidden behind ?mods=1: a player opens a mod from a file in Settings, sees what it may do and switches it on or off.
 - T-8234 [P3] {L:passing-tracks} Trains trap each other on single track (2027-01-02): closed without code: On master since 5:20: trains no longer block each other on single track, a late train turning back partway stands at least a minute. Connor's save 6 vanished trains to 0. The queue over a crossing was counted and isn't worth a rule (T-8783).
 - T-8740 [P3] {L:steam} Real railways packed per country for the download (2027-01-02): offline_layers.py packs a country's real railways from held files, with only OpenStreetMap names and places; 10 tests pass. Hills: T-8791, reading: T-8792. Close check (Neon): done.
 - T-8748 [P3] {L:timetables} A weekend timetable no longer stops weekday waits (2027-01-02): closed without code: On master, 4c7ecc14d: a weekend timetable on one line no longer clears weekday passing waits for slower lines.
