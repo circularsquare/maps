@@ -1,63 +1,68 @@
-# T-8735: the window for downloading places, in pictures
+# T-8735: the "Offline play" window, in pictures, and building past the edge
 
-Design for landings 7 to 9 of `T-3853-plan.md`. Nothing is built. Waits for Anita's yes. Sizes are from `T-8736-plan.md`.
-Pictures: `C:\Users\anita\projects\maps\artifacts\trainworld\review\`. Sources (mock page, scripts): `artifacts/trainworld/scratch/placeswindow/`.
+Design for landings 7 to 9 of `T-3853-plan.md`. Nothing is built. Anita likes the pictures; the name "Offline play" stays. Sizes: `T-8736-plan.md`.
+Pictures: `C:\Users\anita\projects\maps\artifacts\trainworld\review\T-8735-1-picking.png`, `-2-downloading`, `-3-downloaded`, `-4-edge`, `-5-opening`,
+`-sheet` (all five). 1 to 3 are a mock page on the game's own window parts and css; 4 and 5 are v0.6 with shade, red messages and button drawn on.
+Sources: `artifacts/trainworld/scratch/placeswindow/`.
+## Decisions on the window
+- **Layout** as the Real world network window: list left, map right, Done top right. Pink = picked or downloading, teal = on the computer.
+- **One main button**: Download, or Update for all places at once, since trip data must all come from one release. × drops a pick, the bin removes.
+- **Downloads carry on** with the window closed, and by themselves when the internet is back. Removing asks under the row.
+- **The button sits on the start menu and on New game**, because a first visit opens on New game.
 
-## What each picture shows
+## The edge: her answer
+> "um, so an issue maybe with drawing track into nondownloaded zones is that im concerned it might refuse? but if theres nothing that like would refuse
+> placement upon downloading the zone, its fine to be able to draw track into undownloaded zones and stop at contsruct yeah. or just not construct
+> anything that has part in a undownloaded zone. and construct the rest, that does seem ideal."
 
-| Picture | Shows | How real |
+Version A: draw anywhere, and Construct builds everything except what has a part in a zone that isn't downloaded.
+
+### 1. Can a blueprint be refused after the download? Yes, for water only [all read in the code, not run]
+What is known while drawing: zones within 4.5 km of a downloaded one come whole, water included (Johor Bahru does). Farther out there is only
+`world.water`: sea and large lakes in cells of about 1.8 km. Rivers and small lakes count as land (`withMasks` works the edit out without the mask).
+
+| Refusal | Asked while drawing without data? | At Construct after the download |
 |---|---|---|
-| `T-8735-1-picking.png` | Two places picked, with sizes, satellite tick, free disk space; below, a search with nothing downloaded | Mock page using the game's own window, search box, region map and css |
-| `T-8735-2-downloading.png` | One downloading, one waiting, one done; below, the same after the internet went away | Same |
-| `T-8735-3-downloaded.png` | Places on the computer, two with an update; below, removing Japan | Same |
-| `T-8735-4-edge.png` | Singapore offline, building into Johor Bahru, versions A (pick) and B | v0.6 itself; the darker shade, the red messages and B's pointer are drawn on top |
-| `T-8735-5-opening.png` | The button on the start menu and on New game | v0.6 itself, button added; the save card's memory line hidden |
-| `T-8735-sheet.png` | All five stacked | |
+| Ground track over 100 m of water (`GroundOverWater`) | Against the coarse map; a river is taken as land | **Refused** |
+| Ground station in water (`StationGroundOverWater`); viaduct or cut and cover over 30 km of it (`WaterTooLong`, very rare) | Same | **Refused** |
+| No room for a bridge ramp | Only for water it knows | Not asked at Construct |
+| Slopes, hills, roads under track | Not asked; they only set the price | Price only |
+| Street tram | No street to follow; at most drawn as ordinary tram track | As track, above |
+| Bus line, ferry, port | Refused while drawing where the map is missing | Nothing new |
+| Buildings, depth of water | No rule uses them | Nothing new |
+| Curves, ramps, crossings, platforms, room | Yes, needs no map | Same answer |
 
-## Decisions
+Why: Construct checks each piece again, and a fault a blueprint already had still counts once the piece is built (`same_fault`, `world/reroute.rs`).
+**Smallest rule: water refuses track and stations when they are drawn or changed, never at Construct.** In `same_fault`, these three faults are let
+through if the piece had them before Construct. No marker to save: drawing refuses known water, so only water learned later gets through.
+It is priced as over water. The player sees flat track across a river, and can raise it. R120's wording changes to "refused when drawn".
+Shipping all water in the app instead is too big: 325 MB zipped for 4,953 zones [measured].
 
-- **Named "Offline play"**, button and window. "Places" or "Download places" could make players think they must download before playing.
-- **Same layout as the Real world network window**: list left, map right, Done top right. Pink = picked or downloading, teal = on the computer.
-- **One main button**: Download, or Update when there is newer data. × drops a pick or cancels a download; the bin removes a place.
-- **One Update for all places.** Trip data changes with every release and must all come from one copy, so updating one place alone can't work.
-- **Downloads carry on** with the window closed, and by themselves when the internet is back. No retry button. Losing the internet stops
-  every download at once, so a running one and a stopped one are never side by side.
-- **Removing asks under the row**, as saved games do, and mentions saved games that need the place.
-- **The button sits on both screens**, because a first visit opens on New game and never sees the start menu.
+### 2. Construct only part
+Today Construct is all or nothing: too little money or one refused piece and nothing is built. It leaves out only disabled pieces, and those joined to a
+disabled move. Landing 8 treats "not downloaded" as disabled, decided by place (`construct_ops_with_plan`), for every Construct button:
 
-## The edge: what really happens offline
+- **Track**: a piece (joint to joint) with any part outside is left out whole. What is built ends at the joint.
+- **Station**: left out if any of its platform is outside, or if none of its track is built or being built. A station at the last joint is built.
+- **A pending move** waits whole if any of it is outside. **A bus or ferry line** is one piece: any part outside, and it waits.
+- **Train line** with a stop or track left out: stays planned with no trains until the rest is built, as a partly built line does today.
+- **Price**: left-out pieces aren't in the total, as with disabled ones. Too little money for the rest still builds nothing.
+- **Message**: some built: "Constructed for $303M. Johor Bahru isn't downloaded, so the blueprint there stays." Nothing built: "Johor Bahru isn't downloaded."
 
-- Trips to neighbour zones work: their trip data comes with the download. Long trips between two downloaded cities work too, since those
-  tables ship in the app. No station can be built in a city that isn't downloaded.
-- The neighbours' street map does not come, except map tiles that touch the zone. Tried with only Singapore's tiles: Johor Bahru shows in
-  full at zoom 10.6, and at 12.4 the map goes blank along a straight tile edge. So the visible edge is square and moves with zoom.
-- With only those tiles, **Construct built 11 km of track into Johor Bahru**. Near the edge it works, farther out it fails with
-  "The roads here did not load. Try again." (seen in the T-8736 trial). Landing 8 needs its own check by zone; missing map isn't enough.
-- **Both versions**: everything outside the downloaded places gets the darker shade used for countries not shown yet, following the zone
-  outline, and stays shaded when it is the city in focus. A missing tile falls back to the coarser map, never blank.
-- **Version A, pick**: blueprints can be drawn anywhere, and only Construct is refused. A plan survives until the place is downloaded.
-- **Version B**: drawing stops at the edge. Found out sooner, but it adds a refusal to goals Track 4 and Track 9 in `GOALS.md`, which list
-  the only cases where a drawn track or placed station is refused. Those are Anita's.
+### Also for landing 8
+- Decide by zone outline, never by missing map: with only Singapore's map pieces v0.6 constructed 11 km into Johor Bahru [seen]. Land in no zone is outside.
+- Construct waits for the water of every zone whose **box** is within 2 km, so a far zone with a big box could block it inside a downloaded place. Skip those.
+- A missing mask is asked for again, after a second, at every preview. The app must answer "not downloaded" at once, or drawing there lags.
+- Near coasts out there the coarse map can call land sea, so a ground station can be refused while drawing. One level up works.
+- Outside gets the darker shade of countries not shown yet, by zone outline, also when in focus. A missing tile shows the coarser map, never blank.
 
 ## Open
-
-- **"All of" a country can leave gaps.** Zones cover about 24% of Canada's land and 16% of Australia's (66% India, 77% Brazil; about all of
-  the US, Japan, France and the UK). Between cities there would be no map. Landing 5 has to add the land between, or the sizes are wrong.
-- Track between two separately downloaded cities can't be constructed offline, by the same rule.
-- What plays offline between a game update and pressing Update: landing 9.
-- A saved game that needs places you don't have: landing 8, not drawn.
-- Not enough disk: free space turns red and Download is off. Not drawn.
-- New game while offline: cities not downloaded are greyed, hover "Not downloaded". Not drawn.
-- The bus tool wrongly says "Too far from a road" where the map is missing. Same check as above should cover it.
-- London's game data size is a guess. The Update size adds New York's 15 MB and about 39 MB worked out for Japan.
+- "All of" Canada or Australia leaves map gaps: zones cover about 24% and 16% of the land. Landing 5.
+- Bus tool says "Too far from a road" where the map is missing. Saves that need places, a full disk, New game offline: not drawn.
 
 ## Strings
-
-New: Offline play · Find a city or country · 41 regions · Include satellite images · 196 MB more · Free disk space · Download 361 MB ·
-Download · 84/205 MB · Waiting · Waiting for internet · Update available · Update 54 MB · Remove ·
-Remove Japan? One saved game needs it for offline play. · Johor Bahru isn't downloaded. · Not downloaded
-
-Reused: All of United States (`newGame.realWhole`) · About 2 min left (`loadBar.minutes`) · Keep (`startMenu.keepIt`) · Done (`toolNotes.done`)
-
-Neon text check done: 21 rows, one changed (to "Update available"). It had a mild doubt that "Offline play" could read as a mode switch
-on New game, hence the download icon.
+New: Offline play · Find a city or country · 41 regions · Include satellite images · 196 MB more · Free disk space · Download 361 MB · Download ·
+84/205 MB · Waiting · Waiting for internet · Update available · Update 54 MB · Remove · Remove Japan? One saved game needs it for offline play. ·
+Johor Bahru isn't downloaded. · Not downloaded. Newest, no Neon check yet: Johor Bahru isn't downloaded, so the blueprint there stays.
+Reused: All of United States (`newGame.realWhole`) · About 2 min left (`loadBar.minutes`) · Keep (`startMenu.keepIt`) · Done (`toolNotes.done`) ·
+Constructed for $303M. (`lineActions.constructed`)

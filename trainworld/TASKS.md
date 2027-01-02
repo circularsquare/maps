@@ -118,13 +118,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8532 [P3] {L:steam} {waits:world data's runs after 0.6, which rebuild the same files} Replace data a paid download may not ship
   - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound stays: its original is CC0 (plan, landing 1); only its credit lines change, with T-8531.
   - Goal: Nothing in a paid download has a licence that forbids it
-- T-8735 [P3] {L:steam} {waits:the design agent's answer on building past the edge (Anita's yes to the pictures 01-01)} Places window of the downloadable game in pictures
-  - Context: Anita 01-01: 'we can also continue working on standalone game version maybe'. Landing 1 of notes/T-3853-plan.md: the window to choose places and their sizes, and what the edge of a downloaded place looks like. Needs her yes before it is built.
-  - Goal: Anita has seen both in pictures and said yes or what to change
 - T-8736 [P3] {L:steam} The downloadable game's own window opens the game
   - Context: Landings 2 and 5 of notes/T-3853-plan.md: the street map's address as a page setting, then the Electron app. Windows and Linux first, no Mac (Anita 01-01: 'um. okay'). Her 01-01: pack satellite, hill shading and real railways into each region's download too, ideally in the first release. Plan first: sizes per region and whether each licence allows it.
   - Goal: A Windows program opens the game, plays with internet, and keeps its saves after closing
-- T-8739 [P3] {L:steam} One page setting for every file address the game uses (taking, 2027-01-01, agent fileurls)
+- T-8739 [P3] {L:steam} One page setting for every file address the game uses
   - Context: From notes/T-8736-plan.md: satellite, hills, railways and the street map each have their own address in the code, so an app can't answer from disk. One setting in the page names them all. 35 to 50 minutes.
   - Goal: The downloadable game can serve every map layer itself; the website does as today
 - T-8740 [P3] {L:steam} {waits:T-8739, which gives every layer one address} Hills and real railways packed per place for the download
@@ -135,8 +132,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: No visible line where two squares meet, or a rule that hides it
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
 - T-8753 [P3] {L:steam} {after:T-8736} {waits:T-8736 (Anita 01-01 19:10: start unsigned, both packing tools may be downloaded)} The downloadable game is packed into an installer for Windows
-  - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list; updates and signing are to be settled in its plan.
+  - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list. The page put in desktop/dist/ must be without the lines deploy.py puts ahead of the doctype, or the app refuses it. Plan: notes/T-8753-plan.md
   - Goal: One file a player downloads, installs and plays with
+- T-8772 [P3] {L:steam} {after:T-8740} Offline play window picks and downloads places
+  - Context: Landing 7 of notes/T-3853-plan.md; pictures and strings in notes/T-8735-design.md, Anita's yes 01-01 ('yes offline play'). Satellite is one tick. Downloads carry on closed and by themselves after a lost connection; one Update for all. Needs a plan, and the land between zones for whole countries.
+  - Goal: A player picks cities or a country, sees the size, downloads and plays them offline
+- T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded
+  - Context: Landing 8 of notes/T-3853-plan.md. Anita 01-01: drawing anywhere is fine if nothing refuses it after the download; build the rest, leave out what has a part in a zone that isn't downloaded. Rule and refusal table in notes/T-8735-design.md: water refuses track only when drawn or changed, never at Construct (R120, reroute.rs same_fault).
+  - Goal: Blueprint past the edge stays until its place is downloaded, and then it can be constructed
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
 - T-2714 [P3] {L:census-totals} {waits:the world data orchestrator} Census check for the countries still on GHSL
   - Context: Configs, units and plan_edit specs landed for PE, CL, SA, OM, EG (notes/T-2714.md); Korea done in T-6793. Left: rebuild-queue jobs applying the specs and rebuilding the rows, Egypt on its replan (T-2969), then pop_vs_plan on sa fas and om wik.
@@ -465,7 +468,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
   - Context: Found in tests, no player has met it. By hand it works today: with a crossover drawn past the end, both clicks turn trains there. The plan (notes/T-8598-plan.md) fails its check: its steps could also add crossovers to ordinary lines and change R53 and R95. A next try must leave every plain line as it is.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
-- T-8607 [P2] {L:track-rework} Some tracks of a bundle can become any type (taking, 2027-01-01, agent sometracks)
+- T-8607 [P2] {L:track-rework} Some tracks of a bundle can become any type
   - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
   - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
 - T-8304 [P4] {L:track-rework} {goal:T4} {waits:Anita: a new rule needs her OK} Branch from a station whose platform splits over a fork
@@ -496,6 +499,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8760 [P1] {L:track-rework} {waits:T-8607 on master (issues and text files)} Tell players why track or stations can't go there
   - Context: Max Xiong, 01-01: maglev and monorail cannot snap to built track. Run on 0.6: both join their own type at ends and middles, so only the silent pass over another type is left. Anita's yes 19:33 for a tag, and the same for stations. Plan and two checks in notes/T-8760-plan.md.
   - Goal: Resting a tool on track it can't use says why, and never where a click would work
+- T-8770 [P2] {L:track-rework} Monorail can go underground
+  - Context: Anita 01-01 ~22:00: 'we should probably let monorail go underground oops. turns out they do that a lot irl', then 'actually maybe same cost as normal trains would be fine'. A player asked too (Discord 21:16). Today monorail is only on the ground and above. Plan: levels, ramps, stations below ground, real-world track, older games, wiki and Modes window.
+  - Goal: Monorail track and stations can be built below ground at the price of normal train track there
+- T-8771 [P2] {L:track-rework} {after:T-8607} A platform waiting on planned track is always charged
+  - Context: T-8607's second review (artifacts/trainworld/review/sometracks-T-8607-final-20270101215159837824-opus.md, finding 1, with its fix): a built station's plain platform on a planned track is never charged once that track is taken out as another type. Also Tram's greyed-out hover says only regular and high speed can be set for some tracks; rubber-tired, monorail and maglev can now too.
+  - Goal: Construct charges that platform once, and the hover names no wrong list
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
