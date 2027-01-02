@@ -497,6 +497,7 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
   - Smoke covers New York in `t3225-real-load.mjs` (run all cities before release) and includes `t5495-clock-msg-table.mjs` in its Node checks.
   - For world data see `t2213_packs_load.py`.
   - Account checks `t988-cloud.mjs`, `t2614-cloud-fail.mjs` and `t3395-saves.mjs` need shonei-server.
+    A landing that changes where games are claimed or uploaded runs `t988-cloud.mjs --short`.
 - `walk.mjs` compares camera shots and counts I5 drawing breaks by save and cause, including held saves without cameras. After an 8800 build, `tools/ops/snap8800.py` asks whether a walk is due.
   The baseline lives in `artifacts/trainworld/walk/state.json`. Detached Windows launches share `lib/hidden.mjs`.
 - `lib/play.mjs` drives the pointer and panels. Add reads in `lib/reads.mjs` and actions in `lib/actions.mjs`.

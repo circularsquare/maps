@@ -13,22 +13,25 @@
 // Screenshots of the sign-in question and the saves panel, light and dark, go to artifacts/trainworld/;
 // stage 3's, light and dark at desktop and phone width, to artifacts/trainworld/t988s3/; the saves
 // panel signed out (built-a) and signed in with earlier versions open (built-b) to t1395/.
-//   node trainworld/checks/t988-cloud.mjs [app url] [--server]     (from the maps root; default localhost:6169)
+//   node trainworld/checks/t988-cloud.mjs [app url] [--short] [--server]     (from the maps root)
+// Without an app url it serves this tree's app on its own Vite. --short ends after a save by hand on A
+// takes the game back: claiming and uploading, which the landing runs (landing-checks.mjs).
 // Without --server it builds ../shonei-server and runs it on 127.0.0.1:8083 in a temp folder (the
 // page's `?acct=local`); with --server one is already running there in dev mode (SHONEI_SECRET set, SHONEI_DEV=1).
-// Prints PASS or FAIL lines and exits 1 on a failure. A few minutes.
+// Prints PASS or FAIL lines and exits 1 on a failure. The whole run takes 6 to 12 minutes.
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { GAME_NAVIGATION, launchChrome, ANGLE, SHOTS, MAPS, NOISE } from './lib.mjs';
+import { GAME_NAVIGATION, launchChrome, ANGLE, SHOTS, MAPS, NOISE, pickFreePort, startVite } from './lib.mjs';
 import { playerSave } from './lib/player-saves.mjs';
 
 const save = playerSave('typical');
 const saveName = basename(save, '.save');
 const args = process.argv.slice(2);
 const OWN_SERVER = !args.includes('--server');
-const APP = args.find((a) => !a.startsWith('--')) ?? 'http://localhost:6169/';
+const SHORT = args.includes('--short');
+let app = args.find((a) => !a.startsWith('--')), vite = null;
 const SERVER = 'http://127.0.0.1:8083/';
 const Q = 'debug=1&acct=local&demandWorkers=1';
 const SUB = 't988-check-' + Date.now().toString(36);
@@ -88,7 +91,7 @@ async function open(d, query = '') {
     p.on('pageerror', (e) => errors.push(`${d.name}: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error' && !NOISE.test(m.text()) && !/127\.0\.0\.1:8083|Failed to load resource/.test(m.text())) errors.push(`${d.name}: ${m.text()}`); });
   }
-  await p.goto(`${APP}?${Q}${query}&v=${Date.now()}`, GAME_NAVIGATION);
+  await p.goto(`${app}?${Q}${query}&v=${Date.now()}`, GAME_NAVIGATION);
   return p;
 }
 const inGame = (p) => p.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
@@ -136,8 +139,10 @@ const shotsOf = async (p, dir, name, before = async () => {}) => {
 const T1395 = join(SHOTS, 't1395');
 const tipOf = (p, sel) => p.locator(sel).first().getAttribute('data-tip').catch(() => null);
 
-const A = await device('a'), B = await device('b');
 try {
+  if (!app) ({ child: vite, url: app } = await startVite(await pickFreePort()));
+  const A = await device('a'), B = await device('b');
+  run: {
   // 1. A, signed out: the typical save into a slot of its own; nothing asks for the account's games
   let a = await open(A, '&new=1&paused=1');
   await inGame(a);
@@ -217,6 +222,7 @@ try {
   await change(b);
   const bStops = await until(async () => { const s = await state(b); return !s.writable && /another device/.test(s.reason) ? s : null; }, 20000);
   report('save by hand on A takes it back, B stops', !!back && !!bStops, `(writer ${back ? 'A' : '?'}, rev ${back?.rev}; B "${bStops?.reason ?? ''}")`);
+  if (SHORT) break run;
 
   // 6. A plays with the server out of reach: the game opened then cannot claim, its saves stay here
   const revA = (await account()).games.find((g) => g.id === gid)?.rev;
@@ -383,6 +389,7 @@ try {
   await accountPanel(a);
   const usage = await until(() => a.locator('dialog.acct-panel .acct-games').first().textContent(), 15000);
   report('account panel: games and room', /^\d+ games? on your account · [\d.]+ MB of 256 MB$/.test(usage ?? ''), `("${usage}")`);
+  }
 
   report('no page errors', errors.length === 0, errors.slice(0, 4).join(' | '));
 } catch (err) {
@@ -390,6 +397,7 @@ try {
   for (const d of devices) await d.page?.screenshot({ path: join(SHOTS, `t988-failed-${d.name}.png`) }).catch(() => {});
 } finally {
   for (const d of devices) await d.close().catch(() => {});
+  vite?.kill();
   if (OWN_SERVER) { stopServer(); await pause(500); rmSync(serverDir, { recursive: true, force: true }); }
 }
 process.exit(failed ? 1 : 0);

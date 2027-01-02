@@ -57,6 +57,15 @@ test('sim and app without a load change build WASM before typechecking', () => {
   assert.equal(rows['held saves'].why, '');
 });
 
+test('a change to where account games are claimed and uploaded runs the short account check', () => {
+  const why = file => landingChecks({ dir, files: ['trainworld/app/src/' + file], base: 'HEAD' })
+    .find(row => row.label === 'account games').why;
+  for (const file of ['main.ts', 'ui/StartMenu.tsx', 'game/accountGames.ts', 'workers/clockClient.ts', 'workers/slots.ts', 'workers/cloud.ts']) {
+    assert.ok(why(file), file);
+  }
+  assert.equal(why('ui/SavesPanel.tsx'), '');
+});
+
 test('tools changes lint only the relevant paths', () => {
   const rows = at('cceb9cf54');
   assert.ok(rows.ruff.why);

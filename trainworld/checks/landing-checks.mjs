@@ -32,6 +32,9 @@ const checkInputs = new Set([
 ]);
 const appFile = f => f.startsWith('trainworld/app/');
 const pipelineFile = f => f.startsWith('trainworld/pipeline/');
+// Where a game is claimed for the account and uploaded: the page's start, the menu and the clock worker's side.
+const accountFile = f =>
+  /^trainworld\/app\/src\/(main\.ts|ui\/StartMenu\.tsx|game\/account[^/]*\.ts|workers\/(clockClient|slots|cloud[^/]*)\.ts)$/.test(f);
 
 export function worldTables(dir) {
   const r = spawnSync(pythonExe(), ['trainworld/tools/rebuildq.py', 'tables'], {
@@ -104,6 +107,7 @@ export function landingChecks({ dir, files, compile = false, deferRust = false, 
   const rust = [cargo, 'test', '--full'];
   const tests = ['-m', 'unittest', 'discover', '-s', 'trainworld/pipeline', '-p', 'test_*.py'];
   const saves = ['trainworld/checks/held-saves.mjs', '--landing'];
+  const account = ['trainworld/checks/t988-cloud.mjs', '--short'];
   const appDir = path.join(dir, 'trainworld/app');
   const vite = 'trainworld/checks/vite-config.mjs';
   const row = (label, when, why, worker, cmd, args, cwd = dir) =>
@@ -126,6 +130,8 @@ export function landingChecks({ dir, files, compile = false, deferRust = false, 
       path.join(maps(), 'venv/Scripts/ruff.exe'), lint),
     row('pipeline tests', 'Python files under pipeline/ changed', pipeline, [`${py} ${tests.join(' ')}`], pythonExe(), tests),
     row('held saves', 'save loading changed', held, [wasm, `node ${saves.join(' ')}`], process.execPath, saves),
+    row('account games', 'main.ts, StartMenu.tsx, game/account* or workers/clockClient, slots or cloud* changed (needs Go and shonei-server)',
+      files.find(accountFile), [`node ${account.join(' ')}`], process.execPath, account),
   ];
 }
 
