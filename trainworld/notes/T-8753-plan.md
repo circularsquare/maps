@@ -1,6 +1,7 @@
 # T-8753: the downloadable game packed for Windows
 
 Planned 2027-01-01, reading only. Nothing built, packed, downloaded or run. **[measured]** on files here, **[read]** in code or on the page named, **[guess]**.
+Revised the same day after its check ([T-8753-check.md](T-8753-check.md), pass with fixes): all six fixes are in, and two points from its extra questions.
 Comes after T-8736 (the window; being built in `.tw-trees/desktop`) and needs a published page that names its data on the web, so 0.6 or later.
 
 **Differs from the request:** it makes an installer and also the plain folder as a zip. The zip costs nothing extra, and it is what itch and Steam take.
@@ -30,12 +31,17 @@ About **385 MB on disk**. The zip should be about 185 MB and the installer about
 
 **Not in it**: trip data and ground (`packs/`, 7.6 GB; it plays from the web), `.map` files, downloaded places.
 
-The packer refuses: any `.map` in the folder (T-8743's plan leaves this check to us); a page without `tw-data`, or with a `packs/`; an Electron whose version differs from `package.json`; a missing licence file; changes in `trainworld/desktop/` that aren't committed.
+The packer refuses: any `.map` in the folder (T-8743's plan leaves this check to us); a page without `tw-data`, or with a `packs/`; an Electron whose version differs from `package.json`; a missing licence file; changes in `trainworld/desktop/` that aren't committed, unless told `--allow-dirty`. That is for tests and the trial: it marks the version `-dirty` and writes no `desktop.json`.
 
 **Licences**, in a `licences` folder inside:
 - Electron's `LICENSE` (MIT) and `LICENSES.chromium.html` (Chrome's parts, its video library included). Both come with Electron [measured].
 - The game's AGPL text and `NOTICE`, the address of its source, the window's code included.
-- The texts of the 36 libraries, the fonts and the data credits, collected from the list in [T-3853-credits.md](T-3853-credits.md). Parastoo's text is missing there and has to be found first.
+- Everything in [T-3853-credits.md](T-3853-credits.md) section 4, checked on this PC today:
+  - 36 npm packages, texts in `app/node_modules`. Two exceptions: pmtiles ships none (BSD-3, copied once from its repository into `trainworld/desktop/licences/`), and murmurhash-js has its text in its README.
+  - 26 Rust crates, texts in the cargo registry, and Rust's own `COPYRIGHT-library.html` from the toolchain.
+  - The text plugin for right-to-left scripts, in `app/public/rtl`.
+- The six fonts' texts, `app/public/fonts/OFL-*.txt`, all there, Parastoo's too. Only its credit line is missing, from the about page and `NOTICE.md`.
+- The data credits, the same file's section 3.
 - The data questions in T-3853-plan.md section 9 (China's population grid, the three real starts, `snap.wav` and others) have to be settled **before players get it**, not before it is built. So do EOX's satellite pictures if the game is ever sold; for a free game they are as on the website.
 
 ## The installer
@@ -48,9 +54,11 @@ Made with Inno Setup. Installs for this Windows user only, so Windows asks for n
 
 ## Updates: the game says there is a newer one
 
-- The website gets one small file, `trainsworld/desktop.json`: every download still supported, newest first, with version, data version, file addresses, sizes and SHA-256. The packer writes it; it goes live with the website commit, like `builds.json`.
-- When the window opens with internet, `main.cjs` reads it. If its first version is newer than this one, it asks once per version, after the menu has drawn. "Open download page" opens the page in the browser. Nothing is downloaded or installed by itself. No internet, or an unreadable file: nothing is shown.
-- **Old versions keep playing** only while their trip data is still on our storage. `r2_purge.py` keeps just the versions the live and beta pages read and the 3 newest [read], so it would cut off every older download. It must also keep each data version in `desktop.json`. About 3 GB each, roughly 5 cents a month.
+- The website gets one small file, `trainsworld/desktop.json`: every download still supported, newest first. `{ "downloads": [{ "version": "0.7", "dataVersion": "2027-01-20", "files": [{ "url", "size", "sha256" }] }] }`.
+  `dataVersion` is the bare folder name `r2_purge.py` compares (its `DATED`), taken from the page's `tw-data`, never an address. The packer writes the file; it goes live with the website commit, like `builds.json`, **before** the download itself is offered.
+- When the window opens with internet, `main.cjs` reads it: one plain request with `credentials: 'omit'` and the User-Agent `trainsworld`, so it says nothing about the player or the version they have.
+  `mayAsk` lets that one exact address through; it is not added to `WEB_FILES`, so the page can't reach it through the app's own address. If its first version is newer than this one, it asks once per version, after the menu has drawn. "Open download page" opens the page in the browser. Nothing is downloaded or installed by itself. No internet, or an unreadable file: nothing is shown.
+- **Old versions keep playing** only while their trip data is still on our storage. `r2_purge.py` keeps just the versions the live and beta pages read and the 3 newest [read], so it would cut off every older download. It must also keep each `dataVersion` in `desktop.json`, from the website repo's copy and the live one together. About 3 GB each, roughly 5 cents a month.
 - No updater that replaces the program by itself. Steam and the itch app do that already.
 
 ## Unsigned programs, and signing
@@ -89,7 +97,7 @@ A separate task, once someone can try it. Downloading Electron for Linux needs A
 
 | | What | Time [guess] | Waits for |
 |---|---|---|---|
-| **1** | The folder, the zip, licences, `desktop.json`, the newer-version question, the purge guard | 80 min | T-8736, 0.6 published, the yes for rcedit |
+| **1** | The folder, the zip, licences, `desktop.json`, the newer-version question, the purge guard, the newer-save wording | 90 min | T-8736, 0.6 published, the yes for rcedit |
 | **2** | The installer | 45 min | 1, the yes for Inno Setup |
 | 3 | Linux | 45 min | a Linux to try it on |
 
@@ -97,25 +105,29 @@ A separate task, once someone can try it. Downloading Electron for Linux needs A
 
 ## Landing 1
 
-- **`tools/release/desktop_pack.py`** (new): builds the folder in `artifacts/trainworld/desktop-release/<version>/`, then the zip and its SHA-256. `electron.exe` becomes `trainsworld.exe` and `electron_wer.dll` becomes `trainsworld_wer.dll`, which Electron's guide asks for (https://www.electronjs.org/docs/latest/tutorial/application-distribution). Our files go in `resources/app/`.
+- **`tools/desktop_pack.py`** (new): builds the folder, then the zip and its SHA-256, in `--out`, by default `artifacts/trainworld/desktop-release/<version>/`. It sits in `tools/` itself because a worker may run scripts there and not in `tools/release/`. A worker may write only to its tree, its scratch folder and the temp folder, so it always passes `--out`; the default is the orchestrator's. `electron.exe` becomes `trainsworld.exe` and `electron_wer.dll` becomes `trainsworld_wer.dll`, which Electron's guide asks for (https://www.electronjs.org/docs/latest/tutorial/application-distribution). Our files go in `resources/app/`, with the release's version written into the packed `package.json` (0.0.0 in the source), so `app.getVersion()` is what `desktop.json` is compared with.
   rcedit gives the program our icon (made from `icon-512.png`), name and version. `--installer` is landing 2's. It writes `desktop.json` beside its output and never touches the website or R2.
-- **`desktop/main.cjs`**: `newerVersion`, as above. It remembers the last version it asked about in a small file in the saves folder. The trial answers it as it answers the closing question.
+- **`desktop/main.cjs`**: `newerVersion`, as above. A file `store` beside the program turns it off. It remembers the last version it asked about in a small file in the saves folder. The trial answers it as it answers the closing question.
 - **`desktop/files.cjs`**: `isNewer` (versions compared as numbers, 0.10 after 0.9) and the one extra address the request list passes.
-- **`tools/r2_purge.py#live_versions`**: also the data versions in `desktop.json`, here and on the live site. If the live one can't be read, it refuses, unless the site says there is none.
+- **`tools/r2_purge.py#live_versions`**: also every `dataVersion` in `desktop.json`, here and on the live site. Only a 404 means there is none. No answer, another error, a file that isn't the shape above or a `dataVersion` that isn't `DATED`: it refuses to purge anything.
+- **A save from a newer version**: today's message ends "Reload the page to update", which does nothing in the app. `saveFile.ts` gets `newerKey`, which picks the app's wording when the page's address starts with `app:`. `loadText.ts`, `clockSaves.ts` and `cloud.ts` use it, and `clips.ts` does the same for a copied blueprint.
 
 **Done when**
 1. `test_desktop_pack.py`: each refusal above on a made-up folder; no trial, test, beta or `packs/` in the result; the renamed program and its dll; every licence there.
 2. `files.test.mjs`: 0.10 is newer than 0.9, the same version is not, a broken file means no.
-3. `test_r2_purge.py`: a data version named only in `desktop.json` is refused.
-4. `trial.mjs` on the packed program, not the loose files: opens, plays, closes, and the save is there after the folder is deleted and unpacked again elsewhere.
-5. Same trial with a made-up newer version: asked once, "Later" is remembered, no internet means no question.
+3. `test_r2_purge.py`: a data version named only in `desktop.json` is refused, in either copy; a broken file and a failed request refuse everything; a 404 doesn't.
+4. `trial.mjs` on the packed program (`--allow-dirty --out <scratch>`), not the loose files: opens, plays, closes, and the save is there after the folder is deleted and unpacked again elsewhere.
+5. Same trial with a made-up newer version: asked once, "Later" is remembered, no internet or a `store` file means no question, and the request carries no cookie.
+6. A unit test for `newerKey`: the app's wording under `app:`, today's on the website.
+
+Both Python tests name `docs/code-map.md`, "Benches, deploy and tables", where the packer's row goes; the window's files get a row there too.
 
 ## Landing 2
 
 - **`desktop/installer.iss`** (new), run by `desktop_pack.py --installer`.
 - Done when, run silently into a scratch folder: installs without administrator; the trial plays; installing a newer one over it keeps the save and drops a file the new one lacks; with the game open it stops and the game is still running; uninstalling leaves `%APPDATA%\trainsworld` byte for byte. **This uses a scratch data folder, never Anita's own.**
 
-## Downloads needed (Anita's yes)
+## Downloads needed (asked 01-01, 19:04)
 
 | What | For | Size | Where |
 |---|---|---:|---|
@@ -126,14 +138,21 @@ Inno Setup is itself an installer, so it puts a program on her PC.
 
 ## Production files
 
-- trainworld/tools/release/desktop_pack.py (new)
-- trainworld/tools/release/test_desktop_pack.py (new)
+- trainworld/tools/desktop_pack.py (new)
+- trainworld/tools/test_desktop_pack.py (new)
 - trainworld/tools/r2_purge.py
 - trainworld/tools/test_r2_purge.py (new)
 - trainworld/desktop/main.cjs
 - trainworld/desktop/files.cjs
 - trainworld/desktop/files.test.mjs
 - trainworld/desktop/trial.mjs
+- trainworld/desktop/licences/pmtiles.txt (new)
+- trainworld/app/src/workers/saveFile.ts#newerKey (new)
+- trainworld/app/src/workers/clockSaves.ts
+- trainworld/app/src/workers/cloud.ts
+- trainworld/app/src/game/loadText.ts#loadFailKey
+- trainworld/app/src/game/clips.ts
+- trainworld/app/src/i18n/messages/en.json
 - trainworld/docs/code-map.md
 
 Landing 2 adds `trainworld/desktop/installer.iss` (new) and the packer with its test.
@@ -146,8 +165,9 @@ None. Nothing packs the game today.
 
 They download one file, run it, and get past Windows' warning once per version. trainsworld is in the Start menu and opens on the same menu as the website. When a newer version is out, the game says so once and opens the download page if they want. Updating or uninstalling leaves their games alone.
 
-Strings (drafts, new; they go to Anita):
+Strings (drafts, new; they wait for the wording pass):
 - "trainsworld 0.7 is out. You have 0.6." Buttons "Open download page", "Later"
+- A game from a newer version, in the app: "This game was saved on a newer game version. Download the new version to open it." The same last sentence for a copied blueprint, with "use" for "open".
 - Uninstaller: "Your saved games are kept in" and the folder's path
 - Installer, game open: "Close trainsworld to continue."
 - Download page: "Windows will say it protected your PC, because the game isn't signed. Click More info, then Run anyway."
@@ -156,7 +176,7 @@ Strings (drafts, new; they go to Anita):
 
 None built. Idea: the licences folder opened from Settings, next to the credits link. It belongs to T-3853-plan.md's credits landing.
 
-Track rules: none. Edit time: none, no game code. Derived state: `desktop.json`, written by the packer alone. Builder: Sonnet or Opus through `builder.py`, since it runs the trial.
+Track rules: none. Edit time: none, only message wording changes in the game. Derived state: `desktop.json`, written by the packer alone. Builder: Sonnet or Opus through `builder.py`, since it runs the trial.
 
 **Not checked**: sizes of the zip and installer. Whether rcedit 2.0.0 is its newest. Whether an Inno installer can run silently without showing a window here.
 

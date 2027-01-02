@@ -134,7 +134,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
   - Context: EOX 2024 bars commercial use, and a suggested 5 dollars is a grey area. Earth Genome 2025-26 is CC BY 4.0: four of six cities clear, London dark, Mumbai hazy. Next 40 cities by sample (Anita's yes needed), then a rented machine for a day.
   - Goal: Places come with openly licensed satellite pictures that look as good as today's
-- T-8753 [P3] {L:steam} {after:T-8736} {waits:T-8736, then Anita's yes to two packing tools (asked 01-01 19:04)} The downloadable game is packed into an installer for Windows
+- T-8753 [P3] {L:steam} {after:T-8736} {waits:T-8736 (Anita 01-01 19:10: start unsigned, both packing tools may be downloaded)} The downloadable game is packed into an installer for Windows
   - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list; updates and signing are to be settled in its plan.
   - Goal: One file a player downloads, installs and plays with
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
@@ -502,6 +502,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8759 [P3] {L:track-rework} A New York save opens with the red I8 banner
   - Context: ttcm's save (artifacts/trainworld/scratch/stray-lines/saves/rateast.save) opens on 0.6's code with I8, 2 places, worst node 1112: a platform's pushed rail has a 3 m kink on piece 938. Dev builds show the banner, players only see the kink. Earlier case T-8365, an old platform that fills its piece.
   - Goal: The save opens without the banner, or the kink is straightened when it loads
+- T-8760 [P1] {L:track-rework} Maglev and monorail track snaps to built track
+  - Context: Discord bug report 01-01 19:02 by Max Xiong on 0.6: maglev and monorail cannot snap to built tracks. No picture or save. Being diagnosed by reading on 4728fa1f8 (notes/maglev-snap-2027-01-01.md). If real and small it rides with the 0.6.0.1 repair, T-8758.
+  - Goal: A player can join and lay maglev and monorail track on built track of that type as with ordinary rail
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
