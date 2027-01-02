@@ -131,7 +131,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8772 [P3] {L:steam} {after:T-8740} Offline play window picks and downloads places
   - Context: Landing 7 of notes/T-3853-plan.md; pictures and strings in notes/T-8735-design.md, Anita's yes 01-01 ('yes offline play'). Satellite is one tick. Downloads carry on closed and by themselves after a lost connection; one Update for all. Needs a plan, and the land between zones for whole countries.
   - Goal: A player picks cities or a country, sees the size, downloads and plays them offline
-- T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded
+- T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded (taking, 2027-01-02, agent nowater)
   - Context: Landings in notes/T-8773-plan.md: 1 Construct never asks about water (for everyone, can start now), 2a and 2b leave pieces out by zone, 3 no waiting for missing water, 4 shade and messages. Anita 01-01: build the rest, leave out what has a part in a zone that isn't downloaded. Plan: notes/T-8773-plan.md
   - Goal: Blueprint past the edge stays until its place is downloaded, and then it can be constructed
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
@@ -305,7 +305,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it.
   - Other: notes/T-3523-plan.md; notes/T-2913.md
 - T-3377 [P3] {L:open-source} Mod support beyond forks
-  - Context: Level 1 (data open to any site) and level 2 (mods as a settings file) are on master. Levels 3 and 4 are open: a JavaScript mod API, then city packs.
+  - Context: Landing 1, the box, is in (modBox.ts, modPage.ts, mod-box.html). Left: the next landings in T-3377-mods-plan.md, where a player gets to open a mod.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
   - Other: Plan: notes/T-3377-mods-plan.md (landing 1, the locked box; mods as a settings file, notes/T-3377-plan.md, is on master)
@@ -487,7 +487,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8760 [P1] {L:track-rework} Tell players why track or stations can't go there (taking, 2027-01-02, agent whynot)
+- T-8760 [P1] {L:track-rework} Tell players why track or stations can't go there
   - Context: Max Xiong, 01-01: maglev and monorail cannot snap to built track. Run on 0.6: both join their own type at ends and middles, so only the silent pass over another type is left. Anita's yes 19:33 for a tag, and the same for stations. Plan and two checks in notes/T-8760-plan.md.
   - Goal: Resting a tool on track it can't use says why, and never where a click would work
 - T-8770 [P2] {L:track-rework} Monorail can go underground
@@ -514,7 +514,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
-- T-8748 [P3] {L:timetables} A weekend timetable no longer stops weekday waits
+- T-8748 [P3] {L:timetables} A weekend timetable no longer stops weekday waits (taking, 2027-01-02, agent weekwaits)
   - Context: If one faster line has its own weekend, a slow line loses all its timed waits, weekdays too (save 54wwcscq: lines 2, 3, 25, 33, 62, 63, 64, 67; typical 17, 26). Waits go by both lines' weekday timetables; four skips go. Before T-8704. Plan: notes/T-8748-plan.md
   - Goal: Those lines get timed trains, and line 33's 418 stuck passes a day fall
 - T-8750 [P3] {L:timetables} {waits:T-8704 landings 1 and 2; its first step then counts again (notes/T-8750-plan.md, covers T-8671)} Slower trains count their own later waits when giving way
@@ -546,12 +546,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-7931 left three things for trees that still run the old cores.py: the in-use row, cores.py total, and pins in twpaths.ledgers. perf_compare.mjs also still handles an unfair mark nothing sets now. About 5 minutes, once every tree from before 12-26 17:15 has rebased or gone; cores.py lands by hand.
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
-- T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less (taking, 2027-01-01, agent hoverkeep)
+- T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
-- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts
-  - Context: Seen 01-01 on ttcm's save in a dev run (T-8733): after bursts of stop edits the T-4214 check logs that the patched rows differ from the state's, line N's paths, with and without the straight-line repair. Not looked into. Start from the code; earlier case T-5155.
-  - Goal: The check stays silent after a burst of edits, so a line never draws on an old path until the next full state
 - T-8784 [P2] {L:edit-speed} Trains stay on their drawn line after quick edits (taking, 2027-01-01, agent bandkeep)
   - Context: Cause found and replayed: how far sideways a train sits on its colored line is kept without checking that its sample places are still the same (since T-6076, in 0.6). Under 1 mm in the replay, maybe more on curves. Plan: notes/T-8784-plan.md. T-4149 is T-8785, T-4460 goes with T-8234.
   - Goal: After a burst of edits the kept values equal a whole new build, so trains sit on their line
