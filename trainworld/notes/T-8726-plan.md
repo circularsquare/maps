@@ -88,7 +88,7 @@ India is solved state by state: 20 units of 5 to 132 packs and up to 82,000 squa
 3. Good: under 0.5% off and no pair over 5%. **If not, `world_run.py stop <batch>` before the freeze: `Run.freeze` returns at once when a stop was asked.** Publishing waits for its own yes in any case.
 
 **Back to the old program**, without a revert: start the solve with the main build's frozen copy, as `scratch/batch5/after.py` does: `TW_SIM_DIR` = `C:/Users/anita/AppData/Local/Temp/tw-sim-cache/72c64e3c117f/45973d9d291ef360/sim` and `TW_CARGO_TARGET_DIR` = the same folder's `target`. Check first that both are there: the cache keeps only two older copies.
-If it is gone, `git revert` the landing. Units that already passed are not solved again; to have one solved the old way too, move its folder `trainworld/data/built/solve/<unit>` aside first.
+If it is gone, `git revert` the landing. A passed unit is skipped only if its neighbors' packs are unchanged too, so don't give the same command again: use `plan/redo.py <unit> --go` (that one unit, old program, no freeze), then `plan/redo.py rest --go` (what is left, new program, then market rows and freeze).
 
 ## What the player will see
 Commuters between neighboring zones change a little once, where a country is solved again. Changelog: none.
