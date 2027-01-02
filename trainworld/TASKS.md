@@ -48,7 +48,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8732 [P2] {L:releases} {waits:T-8607 on master, same file clockClient.ts} Crash counts say why the track model stopped
+- T-8732 [P2] {L:releases} Crash counts say why the track model stopped
   - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
   - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
 - T-8743 [P3] {L:releases} Each release keeps what its error lines need
@@ -428,16 +428,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8652 [P3] {L:passing-tracks} {waits:one plan with T-8704 and T-8699 by the track lead: as built, many lines run fewer trips} Busy slow lines show longer waits than their trains make
   - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
   - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
-- T-8665 [P3] {L:passing-tracks} The slowest of three speeds leaves before the middle one
-  - Context: Opus review of T-8651, finding 4 (artifacts/trainworld/review/t8651-T-8651-final-20270101073826579866-opus.md). passing_waits in timing.rs times every line before installing any waits, so the slowest line sees the middle one on its average waits and can leave ahead of it. Time the lines fastest first, installing each before the next. After T-8652.
-  - Goal: Where three speeds share a track, no train leaves a passing station ahead of a faster one it then holds up.
 - T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
   - Context: The limit on letting an express past (headway minus platform time) looks at one station, never at waits added up along the trip. On the Korea save 7 pairs of trains of one line meet, 5 before T-8652. Worst is L18: waits of 432, 92 and 166 s in a row. Cases in notes/T-8652.md.
   - Goal: No train waits so long over its trip that the next train of its own line catches it.
 - T-8692 [P2] {L:passing-tracks} {waits:plan written; after T-8651 and the joint plan for T-8652} An express is placed where it meets fewest slow trains
   - Context: T-8676, played 01-01: local every 8 min, express every 12, one passing place. The game's placement gives the express 10.1 to 10.7 min one way, a shift of 3 min gives 8.2 (5.9 with nothing ahead), so every second express runs 4 to 8 min late. Perhaps a line keeps its place unless another is over 10 percent better (track-and-service.md:2507).
   - Goal: The game's own placement comes within 5 percent of the best shift for such a pair.
-- T-8694 [P3] {L:passing-tracks} {waits:T-8607 on master, same file clock.worker.ts} Trips count a changed train length from the sim
+- T-8694 [P3] {L:passing-tracks} Trips count a changed train length from the sim
   - Context: Root of T-8681: sim/src/track/service/build.rs about line 991 lists the lines whose service changed for trips and never compares cars; T-8681 mends it in the app's edit table. Needs the Rust tests.
   - Goal: Any edit that changes a line's cars starts a trip calculation, and the app's own mark for it is gone.
 - T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop
@@ -486,9 +483,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
   - Context: Found in tests, no player has met it. By hand it works today: with a crossover drawn past the end, both clicks turn trains there. The plan (notes/T-8598-plan.md) fails its check: its steps could also add crossovers to ordinary lines and change R53 and R95. A next try must leave every plain line as it is.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
-- T-8607 [P2] {L:track-rework} Some tracks of a bundle can become any type
-  - Context: Anita 12-31, diagnostics (77), (78) 20:14: 2 of 4 tracks selected, the rubber-tired button says 'Select all tracks to change this', stations or not. Today only regular and high speed mix in one piece. 'would be nice if it just split the stations'.
-  - Goal: Two of four tracks can be rebuilt as rubber-tired metro, monorail or maglev
 - T-8304 [P4] {L:track-rework} {goal:T4} {waits:Anita: a new rule needs her OK} Branch from a station whose platform splits over a fork
   - Context: Was T-7418, closed 12-26 as unreported; drawing from the arm works. Drawing a branch from the marker or trunk is refused. Anita kept a nearby refusal (a-2026-12-20-21); a new rule needs her OK.
   - Goal: The branch starts past the platform, on the arm it is drawn towards
@@ -496,7 +490,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8633 [P4] {L:track-rework} {waits:a player who meets it} A waypoint's dot stays right while a track move waits
   - Context: Plan: notes/T-8633-plan.md, medium, needs a new save level. While a move of built track waits for Construct, a waiting line's waypoint dot stays on the old track, and a click on the line where it is drawn misses. Dot and click have to land together.
   - Goal: A waiting line's waypoint is shown and clicked where Construct puts it
-- T-8682 [P3] {L:track-rework} {waits:T-8607 on master, same test file edit_table_tests.rs} A Rust test for cables run through lone stations
+- T-8682 [P3] {L:track-rework} A Rust test for cables run through lone stations
   - Context: T-8669 landed app only, so that 0.6 kept its recorded full Rust pass. Left: in t8668_a_run_goes_on_past_a_stations_far_end, a cable run through a lone station's own node, both ways, and one from a station 17 m along a 30 m cable.
   - Goal: A later sim change that breaks joining cable stations fails a test.
 - T-8728 [P4] {L:track-rework} {waits:T-8713 and T-8203 on master, same file runs.rs} Opening a loop keeps each lap's stops
@@ -505,16 +499,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8729 [P3] {L:track-rework} People change stations along passages, inside the station
   - Context: Measure against the commit before it: draw time on the big save and at New York's Penn Station, and the last network piece at load. The landing agent does it tonight.
   - Goal: Every change inside a complex is drawn along passages and platforms, with no frame rate loss on the big save
-- T-8738 [P3] {L:track-rework} {waits:T-8607 on master, which changes the same files} platforms.rs is split in two so new rules fit
+- T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8760 [P1] {L:track-rework} {waits:T-8607 on master (issues and text files)} Tell players why track or stations can't go there
+- T-8760 [P1] {L:track-rework} Tell players why track or stations can't go there
   - Context: Max Xiong, 01-01: maglev and monorail cannot snap to built track. Run on 0.6: both join their own type at ends and middles, so only the silent pass over another type is left. Anita's yes 19:33 for a tag, and the same for stations. Plan and two checks in notes/T-8760-plan.md.
   - Goal: Resting a tool on track it can't use says why, and never where a click would work
-- T-8770 [P2] {L:track-rework} {waits:T-8607 on master, same lines of rebuild_tests.rs} Monorail can go underground
+- T-8770 [P2] {L:track-rework} Monorail can go underground
   - Context: Anita 01-01 ~22:00: 'we should probably let monorail go underground oops. turns out they do that a lot irl', then 'actually maybe same cost as normal trains would be fine'. A player asked too (Discord 21:16). Levels as trains, full train price and hill surcharge below ground. Plan: notes/T-8770-plan.md
   - Goal: Monorail track and stations can be built below ground at the price of normal train track there
-- T-8771 [P2] {L:track-rework} {after:T-8607} A platform waiting on planned track is always charged
+- T-8771 [P2] {L:track-rework} A platform waiting on planned track is always charged
   - Context: T-8607's second review (artifacts/trainworld/review/sometracks-T-8607-final-20270101215159837824-opus.md, finding 1, with its fix): a built station's plain platform on a planned track is never charged once that track is taken out as another type. Also Tram's greyed-out hover says only regular and high speed can be set for some tracks; rubber-tired, monorail and maglev can now too.
   - Goal: Construct charges that platform once, and the hover names no wrong list
 - T-8781 [P2] {L:track-rework} {after:T-8234} A train reversing partway stands fully on its platform
@@ -535,13 +529,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
-- T-8748 [P3] {L:timetables} {after:T-8665} Lines without weekend times of their own get timed trains
+- T-8748 [P3] {L:timetables} Lines without weekend times of their own get timed trains
   - Context: From T-8665, save 54wwcscq: weekend rates a hair off the weekdays' (9.0630 against 9.0613 trains an hour) seem to count as own weekends, and timing skips such lines. Line 33 gets stuck behind lines 63 and 64 418 times a weekday. First confirm the flag.
   - Goal: Those lines get timed trains, and the 418 fall
-- T-8750 [P3] {L:timetables} {after:T-8665} Slower trains count their own later waits when giving way
+- T-8750 [P3] {L:timetables} Slower trains count their own later waits when giving way
   - Context: From T-8665 (notes/T-8665.md): train_waits uses the run time without the train's own later waits, so it thinks it can stay ahead. Explains about 83 of the 886 times a faster train still gets stuck in the test saves (Korea 55, 2zx44bbq 17).
   - Goal: The local lets the middle train by in the 15/15/10 test, and trips stay within 1%
-- T-8763 [P2] {L:timetables} {waits:T-8607 on master (sometracks holds wasm.rs)} Demand can be told each line's weekend trains
+- T-8763 [P2] {L:timetables} Demand can be told each line's weekend trains
   - Context: Second of T-4242's four landings. The network sent to demand carries weekend trains and hours, also for lines whose way back has other stops. A parameter, off everywhere, decides whether they are read. Plan: notes/T-8763-plan.md.
   - Goal: Weekend trains an hour and hours of service reach the demand workers' message, and with the parameter off nothing sent changes
 
@@ -687,7 +681,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: Anita 01-01: "doesn't matter that much. ideally yeah but is it hard to do this?" So yes if it is small.
   - Context: From T-3077: a click opens a city, and London's figure goes from 4.14M (stored) to 3.45M on the typical save, since outings from unopened neighbours aren't counted. With T-3077's stored figures, before their data run.
   - Goal: An opened city shows the same total as before, and its result gives only the train and walking parts
-- T-8726 [P2] {L:world-rebuild} Country solves settle commutes between zones
+- T-8726 [P2] {L:world-rebuild} Country solves settle commutes between zones (taking, 2027-01-02, agent newtonfit)
   - Context: Cause: each pack's overall factor was off against its fixed neighbors. The correction finds one factor per pack in every step; full solves of Romania come to 0.15 to 0.18 percent off in place of 3.8 to 6.5, in half the steps. Closes T-5848 too. Plan: notes/T-8726-plan.md, patch in scratch/romania/plan.
   - Goal: Solving a country twice gives nearly the same commuters, in no more time
   - Other: notes/T-5848-plan.md

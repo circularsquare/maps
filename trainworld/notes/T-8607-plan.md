@@ -122,3 +122,10 @@ Landing 1:
 - `trainworld/docs/ui-building.md`, `trainworld/docs/track-and-service.md`, `trainworld/docs/code-map.md`, `trainworld/changelog/next.json`
 
 VERDICT: simplest
+
+## Added while building (agreed by the orchestrator, 01-02)
+
+- A stop node with planned platforms and no laid one has no station price yet. This holds for every station, and came from Opus's first review.
+- New refusal, with new player text: "A crossover here runs over the tracks between."
+- A rebuild prices every part of a piece that is cut at planned junctions, where before the parts with new ids were free (second changelog item).
+- Left over: T-8771, a rare case where a built station's worth goes up by a whole station.

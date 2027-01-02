@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8607 [P2] {L:track-rework} Some tracks of a bundle can become any type (2027-01-02): closed without code: landed 45ca527d6.
+- T-8665 [P3] {L:passing-tracks} The slowest of three speeds leaves before the middle one (2027-01-02): Waits follow the faster lines' own (timing.rs); full Rust and held saves pass, riders on the big save -0.002%, no line over 0.4%, edit-work big up to 3% more in 6 of 93 steps. Close check (Neon): done.
+- T-8759 [P3] {L:track-rework} A New York save opens with the red I8 banner (2027-01-01): closed without code: Harmless (notes/T-8759-plan.md): a 3 m kink in an old platform's rail; T-8757's run on the save passed with 62 lines and no page errors.
+- T-8680 [P2] {L:timetables} Riders who board don't pay a stop's extra time (2027-01-01): closed without code: landed 3427c9418.
+- T-8731 [P2] {L:track-rework} Copying track a planned branch starts from no longer crashes (2027-01-01): A planned branch becomes a real junction in the copy where its track is picked and leaves no trace where it isn't; full Rust and held saves pass. Close check (Neon): done.
+- T-8764 [P2] {L:timetables} City and outing populations solve on a second train set (2027-01-01): EverydayApi::twin opens outings on a second network from the pack already in memory (everyday/opening.rs); typical riders identical. Close check (Neon): done.
 - T-8735 [P3] {L:steam} Places window of the downloadable game in pictures (2027-01-01): Five pictures, Anita's yes 01-01; her rule for the edge settled in notes/T-8735-design.md; landings 7 and 8 filed.
 - T-8768 [P3] {L:checks} Two account checks take turns (2027-01-01): A lock held for a check's whole length (data/work/account-check.lock), taken before its cores; t988-cloud, t2614 and t3395 use it, and standing.mjs shares the lock code. Close check (Neon): done. (on the worker's report; tree unchanged).
 - T-8767 [P3] {L:small-fixes} Build toolbars keep their layout as the modes picked change (2027-01-01): closed without code: Done: on master (60dd34172); modes a game lacks take no room, and nothing moves when another type is picked.
