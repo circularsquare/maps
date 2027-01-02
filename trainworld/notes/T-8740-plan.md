@@ -1,5 +1,7 @@
 # T-8740 plan: hills and real railways packed per place
 
+**Call made mid-build, 01-02 03:40 (orchestrator, to railpack):** Good work, Opus clears the licence side and the track shapes. Three findings in artifacts/trainworld/review/railpack-T-8740-final-20270102033746726601-opus.md, all to be fixed as it writes: (1) check works the whole stations table out again from stops.pkl and the published stations and wants it equal, its own allowed stop test stays beside that; tests for a station taken out and for a changed l. (2) the number of longitude cells of the 500 m search comes from the latitude, in one helper both loops use; a test near 67 N with a stop 470 m to the east. Then count on this PC how many stations of NO, SE, FI and RU change by it, and give it. (3) rails takes its own and check's section out of report.json before it writes its first file; a test with a run that stops after the track. Also name Natural Earth in credits.json for the outlines. Then the tests, SG, CA and JP again with check, ruff, gates, and report.
+
 Budget: tooling
 
 Written 2027-01-02 against master a33125a27, revised the same day after Neon's check (`notes/T-8740-check.md`). Read and measured here: the code, the held railway files, every region's OSM stops, tile counts for three places. Not run: the window, a real hill download. Nothing was downloaded. [guess] marks what isn't measured. The licence lines are my reading, not legal advice.
