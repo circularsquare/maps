@@ -1,6 +1,6 @@
-# Plan: a train reversing partway stands on its platform
+# T-8781 plan: a train reversing partway stands on its platform
 
-Track lead, 2027-01-01, third version, read from master. No task id yet: rename to `T-####-plan.md` when it is filed. Nothing was built or run.
+Track lead, 2027-01-01, third version, read from master. Nothing was built or run.
 The first two versions changed what a run's offsets mean (extra legs, then a gap at the turn). Their checks found nine and then seven places that add up those offsets, the app's own sums among them. This one leaves offsets alone; its check passed with fixes, which are in.
 
 **Report:** Qiufen, Discord 01-01, picture 1 (`artifacts/trainworld/feedback/discord/bug-reports/1588716898638372864-1-bug1.png`): at a station where a line reverses partway
