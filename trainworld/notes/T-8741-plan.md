@@ -3,7 +3,7 @@
 Written 2027-01-02. The rule, the seams and the samples are in [T-8741.md](T-8741.md). Nothing was built or downloaded for this plan. 73 file sizes were asked of source.coop (answers without a body), so the MB below are real.
 
 **Country: Hong Kong.** One landing, about 90 minutes of worker time, then one run of about half an hour.
-No goal in GOALS.md is touched, no track rule row is added or removed, nothing changes in the game.
+No goal in GOALS.md is touched and no track rule row is added or removed. Players see nothing new.
 
 ## Model
 
