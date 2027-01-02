@@ -4,6 +4,8 @@
 
 **Call made mid-build, 01-02 05:40 (orchestrator, to offlist):** One addition (agreed plan change): a layer's table may hold a file for the whole world (key world: the low zooms, about 20 MB; notes/T-8794-plan.md on master describes it, the street map will have one too). The list reads it and place_files/place_totals add it once per download, however many places are picked. One test: two places share the world file and it counts once. A table without it is fine.
 
+**Call made mid-build, 01-02 05:43 (orchestrator, to offlist):** Second Opus review (artifacts/trainworld/review/offlist-T-8772-final-20270102054221584853-opus.md): four of the six hold, three small things are left, all agreed: 1. After a failed list the staged copy stays (the 7-day cleanup takes it later), so that the printed command works; that command names the layers folder, and the upload command with its headers is printed after it. The test checks that bin and gz survive a failed list and that the command names the layers folder. 2. `import offline_list` moves inside the guarded part, dry run and real run. 3. Addresses are built from the `uploaded` folder when an entry has no url of its own; `date` is information only. Test with the two different. Also print one line when an uploaded satellite or map table has no world file. Then the same checks. A short report, please.
+
 Budget: tooling
 
 (Landing 1. Brief landings 2 to 4 and 7 with `--kind logic`, 5 with `--kind ui`, 6 with `--kind logic`.)
