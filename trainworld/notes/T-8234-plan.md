@@ -1,139 +1,111 @@
-# T-8234 plan — A train turning back keeps its way out
+# T-8234 plan, second version: trains on single track don't trap each other, and a late turn keeps a minute
 
-**Keep the task open. A player can build this network.** The long wait was observed with the game's own timetable in a playable sandbox. Whether an existing player's save exhibits it remains unverified.
+Track lead, 2027-01-01, read from master 5fed04d52. Nothing was built or run. The first version failed its check (`T-8234-check.md`); it is in git.
+Two faults, one landing: both are in `app/src/map/trainGuard.ts`, both are drawing only, and a player (Qiufen, Discord 01-01) met them together.
+The second is a new fault; give it its own id beside T-8234 if you want one.
 
-Reviewed master `060af5ef9` and the incoming T-8170 tree. Read only. No files changed or game tests run.
+## The reports
 
-## Why the train waited 1,109 seconds
+- Qiufen's picture 2 (`artifacts/trainworld/feedback/discord/bug-reports/1588716898638372864-2-bug2.png`): a single track switchback. One train stands in
+  the stub and needs the track a second train is standing on; the second needs the stub. "Often ends in a deadlock." No save. This is the first
+  player report; the task waited for one.
+- Same message: the turnaround is ignored when the train is late.
 
-The three branches are separate single-track sections. A train coming from C enters the branch to B, reverses there and needs the branch from J to A to get out.
+## Causes, read in code
 
-1. The simulation deliberately ends single-track sections at a three-way junction. The renderer receives those sections separately (`trainworld/sim/src/track/capacity/sections.rs:117-134`, `trainworld/sim/src/track/wasm/service.rs:605-617`).
-2. Master considers the next uncleared section, looking further only when the train already occupies that section and its clearance overlaps entry to the next (`trainworld/app/src/map/trainGuard.ts:1457-1483`).
-3. T-8170 protects the return over the **same** section and prevents a train waiting for its own grant. That protects J–B–J. It does not secure J–A while the train is turning at B (`.tw-trees/t8170/trainworld/app/src/map/trainGuard.ts:1458-1484,1517-1521`).
-4. The train leaving A can therefore occupy A–J and wait for the stub. The train leaving B can occupy B–J and wait for A–J. Each needs the track the other holds. The guard keeps charging lateness while both stand (`.tw-trees/t8170/trainworld/app/src/map/trainGuard.ts:1495-1550`).
+1. `holdOnSingles` grants each stretch alone. The sim cuts stretches at every junction and reversal, so a switchback is three to five stretches in a row
+   with nowhere to pass between them. A train may enter the first while another stands on a later one and needs the first to get out.
+   Both then wait until the 20 minute limit drops one.
+2. Last loop of `update` (T-2199): once a held train is free and stands still, its lag is set to what is left of the stand, down to nothing. T-2199 meant a wait
+   the timetable added at a merge. It cuts every stand, a turn's 180 s too, so a train over 3 minutes late reverses at once. R28 says at least 60 s.
 
-The builder recorded departures at 714.41 and 896.43 seconds, the returning train at 3,834 m and peak lag of 1,108.95 seconds (`.tw-trees/t8170/trainworld/notes/T-8170.md:49-51`). The forced-departure replay on line 49 was a different experiment.
+## The rule
 
-**Uncertainty:** The circular wait is possible from the code and fits the observation. The note lacks the frame-by-frame grants needed to prove which event released it. The 1,200-second drop limit is real (`trainworld/app/src/map/profiles.ts:13-16`), but 1,109 seconds is not that limit. I would not claim a drop without the trace.
+**A train doesn't enter single track while another train there needs that same track to get off track the first one will need.**
+**A late train turning back still stands 60 s (R28 as written).**
+Track rules: 0 added, 0 removed, 0 rewritten (R61 and R28 already say it). Goals: none less true. Drawing only: no figure, route, width, price or save changes.
 
-The existing player report concerns a different, potentially self-blocking reversal (`trainworld/TASKS.md:344-346`). The São Paulo example ran without lag on a double-track reversal (`.tw-trees/t8170/trainworld/notes/T-8170.md:59`). Neither establishes this fault on a real save.
+## Change 1: the trap test, in `holdOnSingles`
 
-## Simplest model and invariant
+**Chain.** From stretch `q` of a row, the stretches a train takes before it can stand clear of single track: `q`, then each next one while the gap between the
+end of one and the start of the next is under the train's own length plus `GUARD_GAP_M`. Each has its way over the stretch (`BOTH_WAYS` is opposite to everything).
+The check asked how a passing place is told from a plain junction: by that length. A junction or reversal has gap 0; a crossover leg, a short throat or a loop
+shorter than the train has a gap the train doesn't fit in, and stays in the chain. It needs nothing new from the sim.
 
-**A train may enter a single-track movement only when it can reach the next place where an opposing train can pass, including the way out after a reversal.**
+**Holding.** A train holds the stretch it is on (`on`), and the one it was let onto this frame. A train that is due and waiting also counts as holding
+the stretch it waits for, for trains due after it. Without this, a steady stream the other way could keep it waiting for ever.
 
-A junction dividing capacity sections does not itself give two trains somewhere to pass.
+**Trap.** Train c, due onto stretch Y, waits for train d when d holds some X, c's chain has X the other way, and d's chain from X on has Y the other way.
+c then goes `SINGLE_AFTER_S` after d is off the last such stretch of c's chain at or before X (times from `singleSpan` and d's lag, as today).
+- Tested in one order for all stretches: when each was first due (`singleWaitFrom`, else its `A`), ties by candidate. So two never wait for each other.
+- Not tested for a train already on a stretch joined to Y in one chain: waiting there helps nobody. The order below keeps it from arising;
+  two trains found that way after a clock jump are left to today's rule and its 20 minute limit.
+- `singleWaitRes` records Y, the stretch asked for, as today.
 
-The renderer already has the ordered passes, their directions, timetable times and train identity. Give the connected movement one admission decision, retaining each section's actual occupancy interval. A train waiting for admission stays at the movement's entrance.
+**The check's example stays as it is.** A to J to C against C to J to B: the first train holds A-J, which the second never needs, so there is no trap. The second goes first and the
+first waits 15 s at J, as on master. Only circular cases wait longer. Three trains in a ring of waits aren't caught; the limit stays for them.
 
-Checking only the stub leaves the circular wait. Combining all three branches into one permanent resource would unnecessarily exclude trains using compatible routes. A timeout would merely conceal the conflict.
+**Order of work in the function:** the per stretch loop needs all asks sorted together instead of stretch by stretch. Keep one pass: registrations as now, then asks of every stretch
+in one list by due time, each judged against its own stretch's grants (today's loop, unchanged) and then the trap test. Stretches used one way only keep
+skipping the whole thing.
 
-**On the edge:** The guard must distinguish a genuine opportunity to pass from a junction between consecutive single sections. Use the existing run and section boundaries. If they cannot identify that distinction without reconstructing track connectivity in the renderer, stop and reconsider the model before coding.
+## Change 2: the late turn, in `update`'s last loop
 
-## Rules and goals
+A turn's stand is the one phase whose start lies past where the phase before it ends (`Run::jump`, always over 1 m: every reversal stands half a train short of its node).
+For such a stand, the lag is cut no further than leaves `TURN_MIN_S * (1 + LAG_DECAY)` seconds of it: while it stands the train makes up 0.3 s a second, so 78 s of timetable are 60 s on the map.
+A turn already shorter than that isn't cut at all. Every other stand is cut as today, so T-2199's queue at a merge stays mended.
+- `TURN_MIN_S` is sim's (`params.rs`). Check how the app reads other sim constants and use that; a second copy of 60 only if there is none.
+- **Left, on purpose:** an ordinary stop is also cut. The app can't tell a stop's own time from a wait added to it, both are one stand. No player has named it.
+- Turns at a line's end aren't touched: they are the gap between two trips, and lateness passes on whole.
 
-- R61, shared single track (`trainworld/docs/track-rules.md:78`).
-- R27, permitted reversals (`trainworld/docs/track-rules.md:143`).
-- R37, drawing on the simulation's paths (`trainworld/docs/track-rules.md:180`).
-- **Rows added 0, removed 0, rewritten 0.** No new track rule or exception. The existing rule about taking single track in turn already requires trains to leave each other somewhere to pass.
-- The timetable deliberately approximates meetings (`trainworld/docs/track-and-service.md:1484-1491`). Exact equality between every drawn and scheduled wait is therefore not promised.
-- Goals none further away. No refusal, rollback, edit, route, width, capacity or save change (`trainworld/GOALS.md:5-41,43-58`). No departure from Anita's request.
+## Readers
 
-## What the player will see
-
-When a train goes down a dead-end branch and comes back out, an approaching train waits where it can still let the first train through. The returning train continues towards its next station without the two trains trapping one another for many minutes. The timetable, passenger journeys and service frequency stay the same.
-
-## Not asked for
-
-None. No new controls, indicators or player text.
-
-## Changes
-
-One landing after T-8170, Gemini Neon.
-
-1. **Confirm the cause first.** Read the current player saves available to the worker for this arrangement. Look for two opposing scheduled trips through a reversal with a shared single exit. Record whether a real instance exists. Do not treat an old-save conversion test as a track behaviour test.
-2. **`networkEval.test.ts`, existing switchback and shunt block.** Extend the incoming fixture with both single approaches. Establish the circular wait on the landed baseline before changing the guard. Record each train's first hold, occupied section, blocking train, release, peak lag and arrival.
-3. **`TrainGuard.holdOnSingles`.** Use the ordered passes already supplied by `singleRow` and the entry and clearance times already supplied by `singleSpan`. Make the uninterrupted movement through the reversal one request for admission.
-4. Decide conflicting requests together before committing any of their grants. A train already committed keeps its exit. Otherwise preserve first-due order and the existing tie break. A refused request gains no partial grant. Charge its wait once at the entrance.
-5. Keep separate section intervals, same-direction following, the five-second clearance, the trip-end limit and the existing handling of late trips. Release each occupied section when clear. Stop looking ahead at a real passing opportunity.
-6. Apply the same decision in both run directions. Stops and waypoints use the same physical passing opportunities. A waypoint alone creates none.
-7. **`docs/ui-map.md`, “Taking single track in turn”.** Clarify that a train reversing without room to pass keeps the exit it needs, and that an opposing train waits before entering that exit.
-
-## Readers, from grep
-
-Paths below refer to `.tw-trees/t8170/trainworld/`, the prerequisite version. All guard entries are in `app/src/map/trainGuard.ts`.
-
-| Thing | One owner | Readers |
+| Thing | Owner | Readers |
 |---|---|---|
-| Single-track pass construction | `singleRow:563` | `app/src/map/trainGuard.ts:556` |
-| Ordered passes, `singleOn` | `readSingles:501` | `app/src/map/trainGuard.ts:337,341-342,346,352,355-356,394,447,834,862,1453` |
-| Entry and clearance times | `singleSpan:1563` | `app/src/map/trainGuard.ts:1461,1481` |
-| Existing return reservation | `holdOnSingles:1444` | `app/src/map/trainGuard.ts:1469` (created at 1458, assigned at 1475) |
-| Single-track registrations and grants | `holdOnSingles:1444` | `app/src/map/trainGuard.ts:1470-1472,1489-1505,1509-1521,1531-1534` |
-| Single-track admission | `holdOnSingles:1444` | `app/src/map/trainGuard.ts:862`, in `update` |
-| Regression fixture | Existing numeric parity block | `app/src/map/networkEval.test.ts:254-302` |
-
-No exported data, buffer layout or simulation resource changes. The crossing grants in `app/src/map/trainGuard.ts:1296-1417` are separate and remain untouched.
+| `singleOn` rows | `readSingles`, `singleRow` | `trainGuard.ts` 340-397, 450, 838, 866, 1457, 1568, 1585 |
+| Times over a stretch | `singleSpan` | `holdOnSingles`, `singleUses` (timetable chart; unchanged) |
+| Grants and asks | `holdOnSingles` | itself |
+| `singleWaitRes`, `singleWaitFrom` | `holdOnSingles` | `update`, `endWait`, the copy at 671-713 |
+| `gapped` and the cut stand | `update` | itself |
 
 ## Deletes
 
-- Delete the incoming `heldReturn` special case. The movement's admission owns the return and its exit together.
-- Delete independent admission of the constituent passes of that movement. Keep one path through the ordinary grant decision.
-- Remove temporary tracing after recording the evidence.
-- No saved model changes, conversion, fallback or later deletion landing.
+None: the one-stretch lookahead (`tInN <= tOut + SINGLE_AFTER_S`) also registers the next stretch for timing, which the trap test doesn't do. If the builder finds the chain makes it
+unnecessary with the tests still passing, take it out and say so.
 
-## Edit time and derived state
+## Work per frame
 
-**Edit time ok.** No edit, preview, pricing or network construction changes. No whole-save scan inside a stops, pairs or lines loop. Keep the existing candidate filtering, incremental network update and `singleSpan` cache.
+Chains are built only for trains due now or on single track, and only when two trains have registered. They read rows already in hand. Nothing per edit.
+Derived state: none kept between frames.
 
-Frame work stays within the existing visible candidates and their ordered passes. Walk the connected movement once, using registrations indexed by section. No searches over unrelated lines or the network for each train.
+## What the player will see
 
-**Derived state:** No new persistent state. The admission request and its grants live for the current guard update. Existing lag, FIFO wait times and previous position remain with `TrainGuard`. No second route table or reservation cache to invalidate after edits.
+On a single track switchback a train waits at its stop until the other has come out, and both go on. A late train turning back stands a minute before it leaves.
+
+## Not asked for
+
+Nothing.
+
+## Tests, `app/src/map/networkEval.test.ts`, the switchback block
+
+- Its net A-J-B-J-C has one stub as single track. Add the same with both approaches single. Two trains from A and from C, the second entering before the first is out:
+  on master they stand facing each other (show that first: peak lag to the limit); after, both reach their last stop and the peak lag is at most the other's time through.
+- The check's example above: the second train's lag stays 0 and the first's under 30 s.
+- A stream: three trains from C two minutes apart against one from A. The one from A goes before any that was due after it.
+- A turn of 180 s with the train 300 s late and freed just before it: it stands at least 60 s. A 10 s shunt stand isn't lengthened. A 120 s stand without a jump is still cut to nothing.
+- One look in the game on a switchback laid with the track tool at two trains, clock fast, 5 minutes: no standoff. One screenshot.
+- Typecheck. No Rust changes, no benchmark.
+
+`docs/ui-map.md`, "Taking single track in turn" and "Never through the train ahead": one sentence each, rewritten in place.
+Changelog: "trains no longer block each other on single track where they turn back partway", "late trains still take a minute to turn back".
 
 ## Production files
 
-Paths relative to `trainworld/`.
+- `trainworld/app/src/map/trainGuard.ts#holdOnSingles#update`
+- `trainworld/app/src/map/networkEval.test.ts#*`
+- `trainworld/docs/ui-map.md`
+- `trainworld/changelog/next.json`
 
-- `app/src/map/trainGuard.ts#holdOnSingles`
-- `app/src/map/networkEval.test.ts#switchbackAdmission` — new named local test helper extending the existing switchback block
-- `docs/ui-map.md`
-- `changelog/next.json` — through the changelog tool only
-
-## Tests, fixture and stop rules
-
-Copy the incoming `networkEval.test.ts:254-302` fixture. Its current single-track list includes the stub and unrelated train, leaving both approaches out. Preserve its existing shunt, reversal and following-train assertions.
-
-Extend that same test under `docs/ui-map.md` “Taking single track in turn”. No additional unnamed track test.
-
-- Both single approaches, opposite departures. The first train exits without waiting for the opposing train it would otherwise trap. The second waits outside, then completes its trip. Neither disappears.
-- Reverse the departures and run direction. The same rule must hold.
-- A genuine passing opportunity ends the reservation. Compatible trains still proceed, and a following train still waits for the reversal.
-- Preserve the five-second clearance and the existing late-trip behaviour. Compare both trains' peak lag, actual holds and completion with the unchanged baseline in the same run. A shorter wait obtained by dropping a trip or overlapping opposing trains fails.
-
-**Stop** if the extended fixture does not reproduce the circular wait in two runs. Report the missing shape or timing. If the trace shows another cause, stop before implementing this model. If the existing shunt or switchback assertions fail, do not weaken them.
-
-The game check uses the builder's NYC three-single-branch layout, 999 m stub and the game's own two-train departures. Use a matching current player save instead if found.
-
-## Done command and budget
-
-**App logic** (`trainworld/CLAUDE.md:114-125`). Typecheck, targeted unit test and one game run showing the fix. No benchmark, standing game sweep, Rust build or new option.
-
-- `npm run test:ts --prefix trainworld/app src/map/networkEval.test.ts`
-- `npm run check --prefix trainworld/app`
-- `node trainworld/checks/play.mjs start nyc --port <assigned-port> --mode sandbox`
-- `node trainworld/checks/play.mjs do --file <worker-scratch-probe>`
-- `node trainworld/checks/play.mjs stop`
-- Done command `node trainworld/checks/gates.mjs --change fix`
-
-Record one raw track fix through `trainworld/tools/changelog.py add`, following `trainworld/docs/changelog-style.md:7-12`. Suggested wording: “Fixed trains waiting for each other on single track after one turned back at a dead end.”
-
-**Verification gap:** No existing standing game check is proposed. The only measured baseline available is T-8170's 1,108.95 seconds. I have no independent master result. The permission checker failed while locating a writable temporary directory (`trainworld/tools/worker_allowlist.py:915,929`, `trainworld/tools/gemini_agent.py:136`). The command forms are supported by the source at `trainworld/tools/worker_allowlist.py:209-210,293-305` and `trainworld/tools/gemini_agent.py:154`. Question 6's executable permission verification remains outstanding.
-
-## Estimate
-
-**80–90 minutes, Gemini Neon, one landing.** Comparable guard fixes T-8188 and T-8199 landed with 62 and 48 added lines (`trainworld/notes/landings.jsonl:2110,2115`). Their recorded worker times were 89.9 and 70.9 minutes (`trainworld/notes/agent-tokens.jsonl:4647,4652`).
-
-If the renderer lacks sufficient information about passing opportunities, split before implementation. The first landing supplies that fact from the simulation's existing section construction. The second replaces the renderer's independent grants with admission through the reversal. Do not build a second connectivity model in TypeScript.
+Estimate: 90 minutes to landed (T-8170 took 150, T-7125 30, same function). Builder: Opus, or Neon with an Opus review: a wrong order here is quiet.
 
 VERDICT: simplest
