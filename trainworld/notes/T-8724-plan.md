@@ -1,5 +1,7 @@
 # T-8724: a player opens a mod from a file and switches it on and off
 
+**Call made mid-build, 01-02 04:24 (orchestrator, to modfile):** Opus clears it with one fix (artifacts/trainworld/review/modfile-T-8724-final-20270102042137496991-opus.md): the frame gets no title, because the game's hover would show a stranger's words as its own; use aria-label with the fixed tag, 'Mod: <name>'. Two small things from your pictures: in Settings the error runs straight on from the mod's name ('Morning report Line 2 of the code has a mistake'), so put a colon after the name there (the same key pattern other places use for a name with a message), and give a mod that is broken the same row as the others, with the error under its name and its bin. Then typecheck, the mod test, gates, both pictures again, report.
+
 Cut out of notes/T-3377-mods-plan-2.md (the whole, with its check) on 01-02; this file is what the builder follows.
 
 ## After the plan check (orchestrator, 01-02 04:10; these win over the text above)
