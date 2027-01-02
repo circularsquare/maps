@@ -573,7 +573,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less (taking, 2027-01-01, agent hoverkeep)
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
-- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts (taking, 2027-01-01, agent linetail)
+- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts
   - Context: Seen 01-01 on ttcm's save in a dev run (T-8733): after bursts of stop edits the T-4214 check logs that the patched rows differ from the state's, line N's paths, with and without the straight-line repair. Not looked into. Start from the code; earlier case T-5155.
   - Goal: The check stays silent after a burst of edits, so a line never draws on an old path until the next full state
 
