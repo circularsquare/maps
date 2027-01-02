@@ -99,9 +99,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
-- T-8767 [P3] {L:small-fixes} Build toolbars keep their layout as the modes picked change
-  - Context: Max Xiong, Discord bug-reports 01-01 19:47, on 0.6: the layout of some construction tool bars is not stable when the number of modes selected changes. Modes are picked in the New game window and Modes panel since 0.6. Find which bars: buttons that move, wrap or change width as modes are switched on or off.
-  - Goal: A tool stays in the same place whichever modes are in the game
 - T-4242 [P2] {L:timetables} {waits:T-8763 and T-8764 on master} Weekend riders follow weekend trains
   - Context: Her yes 01-01 19:33. A setting, off by default, not on phones. Plan notes/T-4242-plan.md: landings 1 (T-8764) and 2 (T-8763) first; 3, weekend riders calculated on weekend trains (Opus, 280 min), and 4, the control in Settings, are this task.
   - Goal: With the setting on, weekend riders follow each line's weekend trains; off, every figure is today's
@@ -121,13 +118,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8532 [P3] {L:steam} {waits:world data's runs after 0.6, which rebuild the same files} Replace data a paid download may not ship
   - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound stays: its original is CC0 (plan, landing 1); only its credit lines change, with T-8531.
   - Goal: Nothing in a paid download has a licence that forbids it
-- T-8735 [P3] {L:steam} {waits:its design agent is drawing the pictures (01-01 21:15), then Anita} Places window of the downloadable game in pictures
+- T-8735 [P3] {L:steam} {waits:Anita: the pictures (asked 01-01 evening; notes/T-8735-design.md)} Places window of the downloadable game in pictures
   - Context: Anita 01-01: 'we can also continue working on standalone game version maybe'. Landing 1 of notes/T-3853-plan.md: the window to choose places and their sizes, and what the edge of a downloaded place looks like. Needs her yes before it is built.
   - Goal: Anita has seen both in pictures and said yes or what to change
-- T-8736 [P3] {L:steam} The downloadable game's own window opens the game (taking, 2027-01-01, agent desktop)
+- T-8736 [P3] {L:steam} The downloadable game's own window opens the game
   - Context: Landings 2 and 5 of notes/T-3853-plan.md: the street map's address as a page setting, then the Electron app. Windows and Linux first, no Mac (Anita 01-01: 'um. okay'). Her 01-01: pack satellite, hill shading and real railways into each region's download too, ideally in the first release. Plan first: sizes per region and whether each licence allows it.
   - Goal: A Windows program opens the game, plays with internet, and keeps its saves after closing
-- T-8739 [P3] {L:steam} {waits:T-8736, whose builder adds the page setting it reads} One page setting for every file address the game uses
+- T-8739 [P3] {L:steam} One page setting for every file address the game uses (taking, 2027-01-01, agent fileurl)
   - Context: From notes/T-8736-plan.md: satellite, hills, railways and the street map each have their own address in the code, so an app can't answer from disk. One setting in the page names them all. 35 to 50 minutes.
   - Goal: The downloadable game can serve every map layer itself; the website does as today
 - T-8740 [P3] {L:steam} {waits:T-8739, which gives every layer one address} Hills and real railways packed per place for the download
@@ -539,7 +536,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} {waits:2027-01-03, the week's count} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8768 [P3] {L:checks} Two account checks take turns (taking, 2027-01-01, agent cloudturns)
+- T-8768 [P3] {L:checks} Two account checks take turns
   - Context: t988-cloud.mjs starts its server on port 8083, so a second run fails at once with 'a server already answers' (four times on 01-01). The whole run stops and restarts its server, so waiting for the port alone isn't enough. Also time the --short run apart from its wait for cores: under 3 minutes was the promise (T-8766).
   - Goal: A second account check waits for the first and then passes
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
