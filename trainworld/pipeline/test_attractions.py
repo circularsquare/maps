@@ -1,8 +1,12 @@
 """Which attractions are left out as gone, shut or an office, and what spares one; and where famous nature's visitors go
 (docs/data-register.md "Which places are attractions")."""
+import bz2
+import io
 import pathlib
+import tempfile
 import time
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 import numpy as np
@@ -19,8 +23,8 @@ def place(kind, *classes, figure=None):
 
 
 class GoneIds(unittest.TestCase):
-    def gone(self, by, ended={}, state={}, standing=(), offices=()):
-        have = {"dissolved": [{"s": s, "t": f"{y}-01-01"} for s, y in ended.items()],
+    def gone(self, by, ended={}, state={}, standing=(), offices=(), closed={}):
+        have = {"dissolved": [{"s": s, "p": p, "t": f"{y}-01-01"} for p, d in (("P576", ended), ("P3999", closed)) for s, y in d.items()],
                 "state": [{"s": s, "u": u} for s, u in state.items()], "standing": [{"s": s} for s in standing]}
         return aj.gone_ids(have, by, set(offices))
 
@@ -43,6 +47,9 @@ class GoneIds(unittest.TestCase):
 
     def test_a_date_still_to_come_is_no_sign(self):
         self.assertEqual(self.gone({"x": place(ZOO)}, ended={"x": time.localtime().tm_year + 1}), {})
+
+    def test_an_official_closing_date_shuts_only_a_business(self):
+        self.assertEqual(self.gone({"church": place("Q16970"), "zoo": place(ZOO)}, closed={"church": 1929, "zoo": 2018}), {"zoo": "end or closing date"})
 
     def test_a_closed_castle_stays(self):
         self.assertEqual(self.gone({"x": place(CASTLE)}, state={"x": CLOSED}), {})
@@ -72,6 +79,38 @@ class Places(unittest.TestCase):
                                         (aground, None, 700, False)):
             with patch.object(aj.aosm, "nearest", lambda *a: (0, metres)):
                 self.assertEqual(aj.out_at_sea(it, figure, wrecks, None), out, (figure, metres))
+
+
+class PageViews(unittest.TestCase):
+    def test_a_refused_download_stops(self):
+        refused = urllib.error.HTTPError(aj.PV_DUMP, 403, "Forbidden", {}, io.BytesIO())
+        with patch.object(aj.urllib.request, "urlopen", side_effect=refused), patch.object(aj, "PV_DIR", pathlib.Path("none")), \
+                patch.object(aj.time, "sleep", side_effect=AssertionError("asked again")), self.assertRaises(SystemExit):
+            aj.pageviews([("en", "Foo")])
+
+    def test_a_copy_is_read_once_and_a_bad_one_saves_nothing(self):
+        dump = bz2.compress(b"en.wikipedia Foo 1 desktop 7 A7\n")
+        kept = '{"en:Old": 12}'
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            copy, saved = d / aj.PV_DUMP.rsplit("/", 1)[-1], d / "pageviews.json"
+            saved.write_text(kept, encoding="utf-8")
+            with patch.object(aj, "PV_DIR", d), patch.object(aj, "PV_COPY", copy):
+                for data, title in ((b"", "Foo"), (dump[:-8], "Foo"), (b"not bzip2", "Foo"), (dump, "Bar")):
+                    copy.write_bytes(data)
+                    with self.assertRaises(SystemExit, msg=(data, title)):
+                        aj.pageviews([("en", title)])
+                    self.assertEqual(saved.read_text(encoding="utf-8"), kept)
+                copy.write_bytes(dump)
+                self.assertEqual(aj.pageviews([("en", "Foo")]), {"en:Old": 12, "en:Foo": 84})
+
+    def test_a_copy_must_bear_the_dumps_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("pageviews-202608-user.bz2", "pageviews-202609-spider.bz2"):
+                other = pathlib.Path(d) / name
+                other.write_bytes(b"")
+                with self.assertRaises(SystemExit):
+                    aj.views_copy(other)
 
 
 class Reach(unittest.TestCase):
@@ -144,6 +183,11 @@ class FamousNature(unittest.TestCase):
     def test_an_estimate_stops_at_its_hotel_rooms(self):
         self.assertEqual(self.visits([sight("peak", 0, 0, aj.MOUNTAIN, 9)], [(10, 0, 100)], est=5e6)["peak"][0], 200_000)
 
+    def test_an_uncounted_peak_climbers_go_to_draws_nobody(self):
+        high = lambda fig=None: {**sight("peak", 0, 0, aj.MOUNTAIN, 9, fig), "climb": True}
+        self.assertEqual(self.visits([high()], [(10, 0, 500)], est=5e6)["peak"][0], 0)
+        self.assertEqual(self.visits([high(3e5)], [(10, 0, 500)], est=5e6)["peak"][0], 300_000)
+
     def test_a_ruin_is_nature_only_when_the_list_does_not_count_it(self):
         def ruin():
             return {**sight("ruin", 0, 0, LAKE, 9, 1e6), "kinds": {LAKE, RUIN}}
@@ -176,6 +220,13 @@ class FamousNature(unittest.TestCase):
         for kinds in ([aj.BAY], [aj.MOUNTAIN, aj.ISLAND], [LAKE, "Q8514"], [LAKE, "Q486972"]):
             self.assertFalse(famous(*kinds), kinds)
         self.assertTrue(famous(aj.BAY, heritage=["x"]))
+
+    def test_a_valley_needs_a_count(self):
+        famous = lambda s, *kinds: aj.is_famous({"id": s, "kinds": {aj.VALLEY, *kinds}}, set())
+        self.assertFalse(famous("x"))
+        self.assertTrue(famous("x", "Q150784"))
+        with patch.dict(aj.FIGURES, {"x": (2e5, 2025, False)}):
+            self.assertTrue(famous("x"))
 
 
 if __name__ == "__main__":

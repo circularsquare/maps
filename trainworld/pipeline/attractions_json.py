@@ -24,9 +24,10 @@ for no article. Names are the English label, else the multilingual one, else the
 Run from the maps root (`--fetch` asks QLever again; otherwise its last answers, kept in
 data/built/attractions/wikidata.json, gone.json and nature.json, are reused unless the query changed; page views and the World Bank's
 tables are kept in data/built/attractions/views/, and only what is missing there is asked for):
-    venv/Scripts/python.exe trainworld/pipeline/attractions_json.py [--fetch] [--report] [--no-osm] [--out <path>]
-`--out` writes the rows there instead of app/src/game/attractions.json. `--no-osm` reads no OSM places file: no OSM
-rows, and government offices stay in, since only OSM's tag tells them.
+    venv/Scripts/python.exe trainworld/pipeline/attractions_json.py [--fetch] [--report] [--no-osm] [--out <path>] [--views <file>]
+`--out` writes the rows there instead of app/src/game/attractions.json. `--views` reads a copy of the page view file
+(PV_DUMP) from disk. `--no-osm` reads no OSM places file: no OSM rows, and government offices stay in, since only
+OSM's tag tells them.
 """
 
 import json
@@ -88,7 +89,7 @@ KINDS = {
     "Q34038": "waterfall", "Q35509": "cave", "Q177380": "hot spring", "Q153562": "opera house",
     "Q202570": "Ferris wheel",
     # a wat is not under Buddhist temple in Wikidata
-    "Q427287": "wat",
+    "Q427287": "wat", "Q13016741": "Khmer temple", "Q21177212": "Khmer temple",
     # Landforms people travel to stand in front of. Not cape, cliff, valley, bay, peninsula or forest: those are
     # mostly articles about geography.
     "Q25391": "dune", "Q150784": "canyon", "Q83471": "geyser", "Q954501": "natural arch",
@@ -149,8 +150,17 @@ LEFT_OUT = {
     "Q28059934": "Shiv Smarak: not built, the state halted the work in January 2019 and no opening date is set",
     # famous nature (T-8634)
     "Q216894": "Mount Arafat: its pilgrims are in the mosques' counts",
-    "Q970717": "Kathmandu Valley: a region people live in",
-    "Q2361576": "Kashmir Valley: a region people live in",
+    "Q1142729": "Bulgarian Black Sea coast: a whole coast",
+    "Q121327032": "Kabul synagogue: shut, its last keeper left in 2021",
+    "Q11543654": "Karafuto Shrine: gone, remains only",
+    "Q2838250": "Women's prison of Barcelona: gone",
+    "Q5052441": "Cathedral of the Immaculate Conception, Burlington: shut in 2018",
+    "Q128123107": "2024 Olympic cauldron: in Paris only in summer, for the last time in 2027",
+    "Q20182311": "Boulay-Moselle synagogue: shut in 2023",
+    "Q65063750": "Prudnik Castle: destroyed, its tower has under 10,000 visitors a year",
+    "Q1960702": "Marapi: climbing shut for good in January 2025",
+    "Q818475": "Taal Volcano: its point is on the island, which nobody may enter",
+    "Q7237726": "Prahladpuri Temple, Multan: in ruins since 1992, not rebuilt",
     "Q1137542": "Fuji-Hakone-Izu National Park: Mount Fuji is a row of its own, and this one's point is about 80 km from it, in Izu",
 }
 # Wikidata's point is out in the water: where visitors go instead, (lon, lat, the sight).
@@ -183,9 +193,9 @@ SCENIC = {"Q23397": "lake", "Q8502": "mountain", "Q23442": "island", "Q4022": "r
 
 # Famous nature (T-8634, `famous_nature`), with its subclasses, from NATURE_EDITIONS Wikipedia editions.
 NATURE_EDITIONS = 20
-MOUNTAIN, NATIONAL_PARK, BAY, ISLAND = "Q8502", "Q46169", "Q39594", "Q23442"
-NATURE = {MOUNTAIN: "mountain", NATIONAL_PARK: "national park", "Q23397": "lake", BAY: "bay", "Q150784": "canyon", "Q39816": "valley",
-          "Q1139493": "inselberg", "Q1138494": "monolith", "Q40080": "beach", "Q45776": "fjord", "Q35666": "glacier",
+MOUNTAIN, NATIONAL_PARK, BAY, ISLAND, VALLEY = "Q8502", "Q46169", "Q39594", "Q23442", "Q39816"
+NATURE = {MOUNTAIN: "mountain", NATIONAL_PARK: "national park", "Q23397": "lake", BAY: "bay", "Q150784": "canyon", VALLEY: "valley",
+          "Q1139493": "inselberg", "Q40080": "beach", "Q45776": "fjord", "Q35666": "glacier",
           "Q631305": "rock formation"}
 # Hotels all over them already stand for these. A mountain in one of them still counts, but not an island that is a mountain.
 REGIONS = {ISLAND: "island", "Q33837": "archipelago", "Q46831": "mountain range", "Q8514": "desert", "Q4421": "forest"}
@@ -202,7 +212,7 @@ ICONS = {
     "mosque": {"Q32815"},
     "church": {"Q16970", "Q2977", "Q163687"},
     "synagogue": {"Q34627"},
-    "temple": {"Q44539", "Q5393308", "Q845945", "Q842402", "Q427287"},
+    "temple": {"Q44539", "Q5393308", "Q845945", "Q842402", "Q427287", "Q13016741", "Q21177212"},
     "casino": {"Q133215"},
     "amusement": {"Q194195", "Q2416723", "Q740326", "Q43501", "Q2281788", "theme_park", "zoo", "aquarium"},
     "theatre": {"Q153562"},
@@ -343,6 +353,8 @@ DESTROYED = "Q19860854"  # the class "destroyed building or structure"
 STILL_STANDING = {
     "Q1142661": "Alcatraz", "Q850268": "Tuol Sleng", "Q1359941": "Hoa Lo Prison", "Q152802": "Buchenwald",
     "Q190497": "Ulucanlar Prison Museum", "Q968028": "Tomb of the Virgin Mary", "Q425622": "St. Nicholas Church, Hamburg",
+    "Q856262": "Bibi-Heybat Mosque", "Q471946": "Shakespeare's New Place", "Q12072724": "West Somerset Railway",
+    "Q10986155": "Horsens Statsfaengsel",
 }
 
 
@@ -364,7 +376,7 @@ def ask_kept(path, pattern, fresh, queries):
 
 def fetch_gone(fresh):
     return ask_kept(GONE_CACHE, PATTERN, fresh, [
-        ("dissolved", f"SELECT DISTINCT ?s ?t WHERE {{ {PATTERN} ?s wdt:P576|wdt:P3999 ?t }}"),
+        ("dissolved", f"SELECT DISTINCT ?s ?p ?t WHERE {{ {PATTERN} VALUES ?p {{ wdt:P576 wdt:P3999 }} ?s ?p ?t }}"),
         ("state", f'SELECT DISTINCT ?s ?u ?l WHERE {{ {PATTERN} ?s wdt:P5817 ?u OPTIONAL {{ ?u rdfs:label ?l FILTER(LANG(?l) = "en") }} }}'),
         ("wrecks", f"SELECT ?s WHERE {{ ?s wdt:P279* wd:{SHIPWRECK} }}"),
         ("standing", f"""SELECT DISTINCT ?s WHERE {{ {PATTERN}
@@ -386,6 +398,9 @@ def fetch_nature(fresh):
         ("heritage", f"SELECT DISTINCT ?s WHERE {{ {NATURE_PATTERN} ?s wdt:P1435 wd:{WORLD_HERITAGE} }}"),
         ("figures", figures_query(NATURE_PATTERN)),
         ("countries", countries_query(NATURE_PATTERN)),
+        # normalized to metres: some heights are in feet
+        ("heights", "PREFIX psn: <http://www.wikidata.org/prop/statement/value-normalized/> "
+                    f"SELECT DISTINCT ?s ?h WHERE {{ {NATURE_PATTERN} ?s p:P2044/psn:P2044/wikibase:quantityAmount ?h }}"),
     ])
     # by id: QLever fails on the pattern joined with every label
     return ask_kept(NATURE_CACHE, pattern, False, [("labels", labels_query(sorted({qid(r["s"]) for r in have["items"]})))])
@@ -396,23 +411,25 @@ def gone_ids(have, by, offices):
     same. An end date is also a closed prison's, a castle's last lord's, a church's earlier building's (Alcatraz, Osaka
     Castle, Hagia Sophia), so a place that ended, was destroyed or closed stays if it is a ruin or archaeological site
     (Pompeii, the Old Summer Palace), has a heritage designation (P1435), or a visitor figure (from after the date,
-    where there is one); a date in a year to come is no sign yet. None of that opens a government office (the Istana is a listed monument): only a museum in it
-    does. `offices`: the Q-ids OSM tags as one."""
+    where there is one); a date in a year to come is no sign yet. An official closing date (P3999) is a sign for a
+    BUSINESS only: on a church it is mostly the year a state shut it. None of that opens a government office (the Istana
+    is a listed monument): only a museum in it does. `offices`: the Q-ids OSM tags as one."""
     standing = {qid(r["s"]) for r in have["standing"]} | STILL_STANDING.keys()
     states, ended = {}, {}
     for r in have["state"]:
         states.setdefault(qid(r["s"]), set()).add(qid(r["u"]))
     for r in have["dissolved"]:
         if year_of(r["t"]) <= time.localtime().tm_year:
-            ended.setdefault(qid(r["s"]), []).append(year_of(r["t"]))
+            ended.setdefault(qid(r["s"]), []).append((qid(r["p"]), year_of(r["t"])))
     out = {}
     for s, it in by.items():
         state = states.get(s, set())
+        ends = [y for p, y in ended.get(s, ()) if p == "P576" or it["kinds"] & BUSINESS]
         stands = s in standing or RUIN in it["kinds"]
         counted = figure(it["figs"])[0] is not None
         signs = {
             "demolished": state & GONE_STATES.keys(),
-            "end or closing date": not stands and any(all(year_of(f.get("t")) <= y for f in it["figs"]) for y in ended.get(s, ())),
+            "end or closing date": not stands and any(all(year_of(f.get("t")) <= y for f in it["figs"]) for y in ends),
             "destroyed": not (stands or counted) and DESTROYED in it["classes"],
             "closed business": not (stands or counted) and state & CLOSED_STATES.keys() and it["kinds"] & BUSINESS,
             "proposed": state & PROPOSED_STATES.keys(),
@@ -457,6 +474,7 @@ LABEL_BATCH = 2000
 # in data/built/attractions/views/ (hours to fetch: a wipe of data/work must not lose them).
 PV_DIR = ROOT / built_dirs.ATTRACTIONS / "views"
 PV_DUMP = "https://dumps.wikimedia.org/other/pageview_complete/monthly/2026/2026-09/pageviews-202609-user.bz2"
+PV_COPY = None  # --views' copy of it on disk
 # A country's own Wikipedia editions; English for every place besides.
 LANG_OF = {
     "CN": "zh", "TW": "zh", "HK": "zh", "MO": "zh", "SG": "zh", "JP": "ja", "KR": "ko", "KP": "ko", "VN": "vi", "TH": "th",
@@ -500,6 +518,38 @@ SELECT ?s ?w ?t WHERE {{ VALUES ?s {{ {values} }} VALUES ?w {{ {parts} }} ?a sch
     return have["by"]
 
 
+def views_copy(path):
+    """--views' file, refused unless it bears PV_DUMP's own name: another month's dump, or the spider or automated one,
+    would be saved as these views for good."""
+    path, name = pathlib.Path(path), PV_DUMP.rsplit("/", 1)[-1]
+    if path.name != name or not path.is_file():
+        raise SystemExit(f"--views needs the file named {name}; {path} is not it.")
+    return path
+
+
+def dump_bytes():
+    """The compressed page view dump, piece by piece: PV_COPY's once where there is one, else the download's, going on
+    from where a dropped line left it."""
+    if PV_COPY:
+        with PV_COPY.open("rb") as f:
+            while chunk := f.read(1 << 20):
+                yield chunk
+        return
+    at = 0
+    while True:
+        req = urllib.request.Request(PV_DUMP, headers={**UA, "Range": f"bytes={at}-"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                while chunk := r.read(1 << 20):
+                    at += len(chunk)
+                    yield chunk
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if 400 <= getattr(e, "code", 0) < 500:
+                raise SystemExit(f"{PV_DUMP} was refused ({e}). Download it by hand and pass it with --views <file>.")
+            print(f"  ({e}; going on from {at:,})", flush=True)
+            time.sleep(10)
+
+
 def pageviews(articles):
     """Views a year of each (wiki, title): a month's user views from Wikimedia's monthly
     pageview dump (PV_DUMP, about 6 GB, read as it downloads and never kept) times 12. The API
@@ -514,28 +564,29 @@ def pageviews(articles):
     if not want:
         return have
     wikis = {k.split(b" ")[0] for k in want}
-    print(f"page views of {len(want)} articles from {PV_DUMP}...", flush=True)
+    source = PV_COPY or PV_DUMP
+    print(f"page views of {len(want)} articles from {source}...", flush=True)
     got = dict.fromkeys(want.values(), 0)
     dec, at, tail, t0 = bz2.BZ2Decompressor(), 0, b"", time.time()
-    while not dec.eof:
-        req = urllib.request.Request(PV_DUMP, headers={**UA, "Range": f"bytes={at}-"})
-        try:
-            with urllib.request.urlopen(req, timeout=120) as r:
-                while chunk := r.read(1 << 20):
-                    at += len(chunk)
-                    lines = (tail + dec.decompress(chunk)).split(b"\n")
-                    tail = lines.pop()
-                    for line in lines:
-                        p = line.split(b" ")
-                        if len(p) == 6 and p[0] in wikis and (k := p[0] + b" " + p[1]) in want:
-                            got[want[k]] += int(p[4])
-                    if at % (500 << 20) < (1 << 20):
-                        print(f"  {at / 1e9:.1f} GB, {time.time() - t0:.0f} s", flush=True)
-                    if dec.eof:
-                        break
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-            print(f"  ({e}; going on from {at:,})", flush=True)
-            time.sleep(10)
+    try:
+        for chunk in dump_bytes():
+            at += len(chunk)
+            lines = (tail + dec.decompress(chunk)).split(b"\n")
+            tail = lines.pop()
+            for line in lines:
+                p = line.split(b" ")
+                if len(p) == 6 and p[0] in wikis and (k := p[0] + b" " + p[1]) in want:
+                    got[want[k]] += int(p[4])
+            if at % (500 << 20) < (1 << 20):
+                print(f"  {at / 1e9:.1f} GB, {time.time() - t0:.0f} s", flush=True)
+            if dec.eof:
+                break
+    except OSError as e:
+        raise SystemExit(f"{source} could not be read ({e}). No page views were saved.")
+    if not dec.eof:
+        raise SystemExit(f"{source} is empty or cut off. No page views were saved.")
+    if PV_COPY and not any(got.values()):
+        raise SystemExit(f"{source} has none of the {len(want)} articles asked for, so it is not the page view dump. No page views were saved.")
     have.update({k: v * 12 for k, v in got.items()})
     PV_DIR.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(have, ensure_ascii=False), encoding="utf-8")
@@ -689,14 +740,71 @@ NOT_IN_WB = {"TW": (11_864_000, 23_603_000)}
 # City-states whose visitors stay across the border share their neighbour's tourists (Monaco's are the Riviera's).
 POOL_OF = {"SM": "IT", "MC": "FR"}
 
-# Visitors a year by a count Wikidata lacks, past MAX_FIGURE (T-7070). The two holy mosques: the General
+# Visitors a year by a count Wikidata lacks (a ceiling where a row says so), past MAX_FIGURE (T-7070). The two holy mosques: the General
 # Authority for the Care of the Grand Mosque and the Prophet's Mosque counts worshippers a month (Masjid al-Haram
 # 26-35M a month outside Ramadan, Jumada al-Awwal 1447 25,987,679, Muharram 27,531,599, Ramadan 1446 75,573,928;
 # the Prophet's Mosque Jumada al-Awwal 1447 23,296,185, Muharram 21,576,200, Rajab 25,074,929), about 1M and
 # 750,000 a day. Each prayer is counted and people stay between prayers: half is taken as visits (Anita 12-18).
 # The third value: whether the row is spared AREA_MAX (Anita 12-18: Mecca and Medina are; their pilgrims come
-# from far away).
-FIGURES = {"Q428858": (182_500_000, 2025, True), "Q486080": (137_000_000, 2025, True)}
+# from far away). Mount Siguniang and Mesa Verde are spared too: few people live near, so the limit would cut their
+# counts to a fraction.
+FIGURES = {
+    "Q428858": (182_500_000, 2025, True), "Q486080": (137_000_000, 2025, True),
+    # Natural sights and others Wikidata has no count for. Chinese and Vietnamese counts are visits, and some stop before
+    # the year's end.
+    "Q216059": (8_000_000, 2025, False),  # Mount Tai, over 8M visits: Dazhong News
+    "Q2410894": (7_609_800, 2025, False),  # Sayram Lake, visits to 17 December: Xinhua
+    "Q120314": (7_274_400, 2025, False),  # Mount Wutai, visits: Huanqiu
+    "Q4111": (6_028_000, 2025, False),  # Jiuzhaigou, visits to 24 October: Science and Technology Daily
+    "Q3861073": (5_500_000, 2024, False),  # Tianmen Mountain, over 5.5M visits: Hunan Daily
+    "Q134927": (4_749_700, 2023, False),  # Mount Emei, visits: broker reports on the operator
+    "Q3895620": (3_815_500, 2024, False),  # Zhangjiajie, buyers of the park bus ticket: the operator's annual report
+    "Q190128": (3_400_000, 2025, False),  # Ha Long Bay, about 3.4M visits: Bao Moi
+    "Q622616": (2_880_100, 2025, False),  # Mount Lu, ticket buyers: China News
+    "Q832362": (2_565_466, 2026, True),  # Mount Siguniang, visitors to 19 December: Sichuan Daily's Chuanguan News
+    "Q83497": (1_905_649, 2025, False),  # Mount Rushmore, visits: KRDO
+    "Q23513": (893_000, 2025, False),  # Phong Nha-Ke Bang, visits: the park board in Dau Tu
+    "Q1466242": (654_786, 2024, False),  # Ranthambore, visitors 2023-24: Deccan Herald
+    "Q192017": (525_000, 2024, False),  # Monument Valley, nearly 525,000 visitors: Navajo Nation Parks in the Spokesman-Review
+    "Q237128": (463_130, 2025, True),  # Mesa Verde, visits: National Park Service, KSJD
+    "Q16466024": (299_831, 2025, False),  # Annapurna, foreigners in the conservation area: ACAP
+    "Q1480481": (255_000, 2025, False),  # Kanha, visitors: Free Press Journal
+    "Q40729": (199_125, 2025, False),  # Wadi Rum, visitors to November: Ministry of Tourism in Jordan News
+    "Q665110": (166_300, 2025, False),  # Bandipur, visitors: News Karnataka
+    "Q1973199": (150_000, 2011, False),  # Timna, about 150,000 visitors a year: Israel21c
+    "Q2749982": (110_000, 2026, False),  # Sao Cristovao palace, over 110,000 from 21 June to October: Diario do Rio
+    "Q39739": (106_000, 2026, False),  # Aconcagua park, over 106,000 in the season 2025-26: Diario Uno
+    # under MIN_VISITORS, so these leave the list
+    "Q750251": (96_927, 2024, False),  # Chapada dos Veadeiros, visitors: ICMBio in Mais Goias
+    "Q917369": (66_000, 2025, False),  # Huascaran park, visitors July 2024 to July 2025: a ministry official in RPP
+    "Q1131821": (51_169, 2025, False),  # Coudenberg, visitors: BX1
+    "Q503433": (40_000, 2024, False),  # Toubkal, about 40,000 visitors, the year a guess: US National Park Service
+    # parks and treks by the high peaks, and remote Nepal: under MIN_VISITORS, so these leave the list
+    "Q829688": (66_000, 2025, False),  # Alpamayo, no more than all of Huascaran park, July 2024 to July 2025: a ministry official in RPP
+    "Q2211959": (55_979, 2024, False),  # Sagarmatha park, visitors in 11 months of 2023-24: the park
+    "Q4351267": (42_230, 2025, False),  # Langtang park, visitors in 11 months of 2024-25: the park office in eKantipur
+    "Q2120180": (19_457, 2025, False),  # Rara Lake, visitors 2024-25: Kathmandu Post
+    "Q1112110": (10_000, 2018, False),  # Roopkund, about 10,000 trekkers a summer: Indiahikes' own estimate
+    "Q3236458": (4_000, 2025, False),  # Shey Phoksundo park, 19,537 visitors in five years: the park in the Kathmandu Post
+    "Q935435": (8_481, 2022, False),  # Lauca park, visits: Chile's tourism office
+    "Q964013": (2_118, 2025, False),  # Makalu Barun park, foreigners: Nepal Tourism Statistics 2025 in Travel Nepal Today
+    # these two stay listed
+    "Q3123431": (346_644, 2025, False),  # Shivapuri Nagarjun park, visitors 2024-25: Nepal's national parks department
+    "Q1075023": (249_956, 2025, False),  # Chitwan park, visitors 2024-25: Nepal's national parks department; the park office says 231,329
+    # mountains and parks that page views sized far too high
+    "Q572801": (280_000, 2024, False),  # Mount Washington, road and railway (state sign) and on foot (historical marker), the year a guess
+    "Q548153": (750_000, 2016, False),  # Periyar park, over 700,000 visitors: Deccan Herald, Deccan Chronicle
+    "Q2720864": (291_000, 2025, False),  # Pench park, its two sides in 2024-25 and 2023, the second side taken to be Maharashtra's: The Hitavada
+    "Q548489": (270_000, 2026, False),  # Ijen, a ceiling and no count: the 12 busiest days' 8,952 held all year, beritajatim
+    "Q665399": (146_000, 2024, False),  # Arjuno-Welirang, a ceiling and no count: the quota of about 400 climbers a day, Antara, all year
+    "Q377485": (140_000, 2026, False),  # Mount Sinai, no count: 290-390 climbers on reported days all year, Egypt Today as quoted in search results
+    # under MIN_VISITORS, so these leave the list
+    "Q657225": (20_000, 2025, False),  # Mount Elbert, 15,000-20,000 hiker days: Colorado Fourteeners Initiative in the Gazette
+    "Q626809": (20_000, 2026, False),  # Mount Arayat, "20,000+" on a park listing with no source, the year a guess
+    "Q1451": (11_000, 2025, False),  # Mount Pinatubo, over 500 a week in a season of five months: Philstar
+    "Q390831": (4_100, 2025, False),  # Agastya Mala, a ceiling and no count: 100 a day in a 41-day season, the year a guess; 70 for 29 days in 2026 (Onmanorama)
+    "Q572865": (1_200, 2018, False),  # Misti, about 100 climbers a month: Sernanp in Andina
+}
 
 
 def game_editions():
@@ -870,6 +978,8 @@ FAR_HOTEL = 0.02
 ROOM_VISITS = 2000.0
 # Hotel rooms a resident, for a country whose hotels were not read (hotel_rooms.rates).
 USUAL_ROOMS = 0.01
+# An uncounted sight this high draws climbers and trekkers, tens of thousands a year where they are counted.
+CLIMB_M = 6000.0
 # People and jobs within aosm.AROUND_M of a sight that takes visitors: the Grand Canyon's would land at Phantom Ranch on the
 # canyon floor, and Fuji's on the summit.
 SIGHT_PEOPLE = 100
@@ -880,6 +990,8 @@ def is_famous(it, heritage):
     k = it["kinds"]
     if NATIONAL_PARK in k:
         return True
+    if k & NATURE.keys() == {VALLEY} and it["id"] not in FIGURES:  # a region people live in, which its hotels already stand for
+        return False
     if k & BUILT.keys() or ISLAND in k or (BAY in k and it["id"] not in heritage):
         return False
     return MOUNTAIN in k or not k & REGIONS.keys()
@@ -890,6 +1002,7 @@ def nature_places(raw, no_more, hotels):
     import numpy as np
 
     heritage = {qid(r["s"]) for r in raw["heritage"]}
+    high = {qid(r["s"]) for r in raw["heights"] if float(r["h"]) >= CLIMB_M}
     out = [it for it in places_of(raw).values() if is_famous(it, heritage) and it["id"] not in LEFT_OUT and it["id"] not in no_more]
     tree = aosm.tree_of(aosm.metres_xyz(hotels[:, 0], hotels[:, 1]))
     at = aosm.metres_xyz([it["lon"] for it in out], [it["lat"] for it in out])
@@ -897,6 +1010,7 @@ def nature_places(raw, no_more, hotels):
         it["hotels"] = np.array(near, int)
         it["fig"], it["year"] = counted(it)
         it["name"] = name_of(it["labels"])
+        it["climb"] = it["id"] in high
     return [it for it in out if len(it["hotels"]) and it["name"]]
 
 
@@ -938,7 +1052,7 @@ def famous_nature(nature, listed, todo, hotels, usual, cells):
         figs = [it["fig"] for it in h["members"] if it["fig"] is not None]
         near = hotels[h["hotels"]]
         h["rooms"] = float(near[:, 2].sum())
-        h["limit"] = ROOM_VISITS * max(0.0, h["rooms"] - usual.get(h["pool"], USUAL_ROOMS) * h["pop"])
+        h["limit"] = 0.0 if h.get("climb") else ROOM_VISITS * max(0.0, h["rooms"] - usual.get(h["pool"], USUAL_ROOMS) * h["pop"])
         h["total"], h["src"], h["at"] = (max(figs), 0, []) if figs else (min(h["est"], h["limit"]), 1, [])
         at = aosm.metres_xyz(near[:, 0], near[:, 1])
         weight = near[:, 2] * np.maximum(FAR_HOTEL, 1 - np.linalg.norm(at - aosm.metres_xyz(h["lon"], h["lat"]), axis=1) / (HOTEL_KM * 1000.0))
@@ -1149,7 +1263,10 @@ def area_limit(places):
 
 
 def main():
+    global PV_COPY
     out_path = pathlib.Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else OUT
+    if "--views" in sys.argv:
+        PV_COPY = views_copy(sys.argv[sys.argv.index("--views") + 1])
     raw = {} if "--fetch" in sys.argv or not CACHE.exists() else json.loads(CACHE.read_text(encoding="utf-8"))
     raw = fetch(raw)
     rows, dropped, merged = build(raw, fetch_gone("--fetch" in sys.argv), fetch_nature("--fetch" in sys.argv))
