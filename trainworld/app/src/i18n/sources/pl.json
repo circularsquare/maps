@@ -305,7 +305,6 @@
   "blueprint.selectedTracks": "{count, plural, one {# track selected} other {# tracks selected}}",
   "blueprint.selection": "Selection",
   "blueprint.singleTrack": "Single track",
-  "blueprint.someTracksTip": "You can set some of the tracks to regular or high speed.",
   "blueprint.speedLimit": "Speed limit",
   "blueprint.stationsFactor": "Stations",
   "blueprint.sum": "= {money}",

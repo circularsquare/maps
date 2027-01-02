@@ -305,7 +305,6 @@
   "blueprint.selectedTracks": "{count, plural, one {Wybrano # tor} few {Wybrano # tory} many {Wybrano # torów} other {Wybrano # toru}}",
   "blueprint.selection": "Zaznaczenie",
   "blueprint.singleTrack": "Tor pojedynczy",
-  "blueprint.someTracksTip": "Możesz też ustawić tylko niektóre tory jako zwykłe lub dużych prędkości.",
   "blueprint.speedLimit": "Limit prędkości",
   "blueprint.stationsFactor": "Stacje",
   "blueprint.sum": "= {money}",

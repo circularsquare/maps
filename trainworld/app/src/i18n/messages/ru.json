@@ -285,7 +285,6 @@
   "blueprint.selectedTracks": "{count, plural, one {Выбран # путь} few {Выбрано # пути} many {Выбрано # путей} other {Выбрано # пути}}",
   "blueprint.selection": "Выделение",
   "blueprint.singleTrack": "Однопутный участок",
-  "blueprint.someTracksTip": "Обычными или скоростными можно сделать и только часть путей.",
   "blueprint.speedLimit": "Лимит скорости",
   "blueprint.stationsFactor": "Станции",
   "blueprint.sum": "= {money}",

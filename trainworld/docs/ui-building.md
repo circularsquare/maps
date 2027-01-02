@@ -1068,10 +1068,11 @@ a box because ordinary drag pans and Shift+drag zooms outside it (`map/blueprint
   connection, a detour as in "Runs") it adds the clicked track alone; a clicked single track follows "Runs" and the pick
   becomes whole pieces. Once every track of the picked places is picked, the pick is the whole of them again. With whole
   places picked, Shift+click adds or takes out all the tracks of a place. A finger's tap is a Shift+click throughout.
-  While a piece is only partly picked, Direction and Remove act on the picked tracks, and so do the Regular and High
-  speed type buttons and Rebuild (`trackMasks`, the sim's `tracks`). The bar counts tracks ("2 tracks selected"). The
-  other types, the + and - buttons and the level, speed limit, Copy, Construct and Enable/Disable controls are greyed,
-  since they change whole pieces (`partlyPicked`). A piece with every track picked is removed as a piece, in the same
+  While a piece is only partly picked, Direction, Remove, Rebuild and any type button that fits (`typeFits`: a type the
+  piece can hold beside what it has, or one that cannot join it) act on the picked tracks (`trackMasks`, the sim's
+  `tracks`). The bar counts tracks ("2 tracks selected"). Any other type button (a joining type the piece cannot mix,
+  such as Tram on train track), the + and - buttons and the level, speed limit, Copy, Construct and Enable/Disable
+  controls are greyed, since they change whole pieces (`partlyPicked`). A piece with every track picked is removed as a piece, in the same
   edit. See
   [Adding a point](#reshaping-blueprint) for split mode.
 - **Runs** (`runOf`, `pathTo` in `game/blueprintPick.ts`): by default a double click on track picks

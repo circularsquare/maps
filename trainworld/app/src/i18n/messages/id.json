@@ -285,7 +285,6 @@
   "blueprint.selectedTracks": "{count, plural, other {# rel dipilih}}",
   "blueprint.selection": "Pilihan",
   "blueprint.singleTrack": "Rel tunggal",
-  "blueprint.someTracksTip": "Sebagian rel saja juga bisa dijadikan rel biasa atau kecepatan tinggi.",
   "blueprint.speedLimit": "Batas laju",
   "blueprint.stationsFactor": "Stasiun",
   "blueprint.sum": "= {money}",

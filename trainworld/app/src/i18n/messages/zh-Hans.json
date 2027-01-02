@@ -285,7 +285,6 @@
   "blueprint.selectedTracks": "{count, plural, other {已选#条轨道}}",
   "blueprint.selection": "选择",
   "blueprint.singleTrack": "单线",
-  "blueprint.someTracksTip": "可以只把其中几条轨道设为普通或高速轨道。",
   "blueprint.speedLimit": "限速",
   "blueprint.stationsFactor": "车站",
   "blueprint.sum": "= {money}",

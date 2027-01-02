@@ -285,7 +285,6 @@
   "blueprint.selectedTracks": "{count, plural, one {# ray seçildi} other {# ray seçildi}}",
   "blueprint.selection": "Seçim",
   "blueprint.singleTrack": "Tek hat",
-  "blueprint.someTracksTip": "İstersen rayların yalnızca bir kısmını normal veya yüksek hızlı yapabilirsin.",
   "blueprint.speedLimit": "Hız sınırı",
   "blueprint.stationsFactor": "İstasyonlar",
   "blueprint.sum": "= {money}",

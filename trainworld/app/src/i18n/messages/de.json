@@ -285,7 +285,6 @@
   "blueprint.selectedTracks": "{count, plural, one {# Gleis ausgewählt} other {# Gleise ausgewählt}}",
   "blueprint.selection": "Auswahl",
   "blueprint.singleTrack": "Eingleisig",
-  "blueprint.someTracksTip": "Du kannst auch nur einzelne Gleise zu normalem Gleis oder Hochgeschwindigkeitsgleis machen.",
   "blueprint.speedLimit": "Tempolimit",
   "blueprint.stationsFactor": "Stationen",
   "blueprint.sum": "= {money}",

@@ -285,7 +285,6 @@
   "blueprint.selectedTracks": "{count, plural, other {선로 #개 선택됨}}",
   "blueprint.selection": "선택",
   "blueprint.singleTrack": "단선",
-  "blueprint.someTracksTip": "일부 선로만 일반 선로나 고속 선로로 바꿀 수도 있어요.",
   "blueprint.speedLimit": "제한 속도",
   "blueprint.stationsFactor": "역",
   "blueprint.sum": "= {money}",

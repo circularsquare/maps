@@ -285,7 +285,6 @@
   "blueprint.selectedTracks": "{count, plural, other {線路#本を選択中}}",
   "blueprint.selection": "選択",
   "blueprint.singleTrack": "単線",
-  "blueprint.someTracksTip": "一部の線路だけを通常の線路や高速線路にすることもできます。",
   "blueprint.speedLimit": "制限速度",
   "blueprint.stationsFactor": "駅",
   "blueprint.sum": "= {money}",

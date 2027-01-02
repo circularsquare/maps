@@ -331,7 +331,6 @@
   "blueprint.selectedTracks": "{count, plural, zero {لم تُحدَّد أي سكة} one {سكة واحدة محددة} two {سكتان محددتان} few {# سكك محددة} many {# سكة محددة} other {# سكة محددة}}",
   "blueprint.selection": "التحديد",
   "blueprint.singleTrack": "سكة مفردة",
-  "blueprint.someTracksTip": "يمكنك أيضاً جعل بعض السكك فقط عادية أو فائقة السرعة.",
   "blueprint.speedLimit": "حد السرعة",
   "blueprint.stationsFactor": "المحطات",
   "blueprint.sum": "= {money}",

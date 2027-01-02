@@ -305,7 +305,6 @@
   "blueprint.selectedTracks": "{count, plural, one {# binario selezionato} other {# binari selezionati}}",
   "blueprint.selection": "Selezione",
   "blueprint.singleTrack": "Binario singolo",
-  "blueprint.someTracksTip": "Puoi anche rendere normali o ad alta velocità solo alcuni binari.",
   "blueprint.speedLimit": "Limite di velocità",
   "blueprint.stationsFactor": "Stazioni",
   "blueprint.sum": "= {money}",

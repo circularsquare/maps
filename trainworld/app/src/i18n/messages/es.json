@@ -285,7 +285,6 @@
   "blueprint.selectedTracks": "{count, plural, one {# vía seleccionada} other {# vías seleccionadas}}",
   "blueprint.selection": "Selección",
   "blueprint.singleTrack": "Vía única",
-  "blueprint.someTracksTip": "También puedes poner solo algunas vías como normales o de alta velocidad.",
   "blueprint.speedLimit": "Límite de velocidad",
   "blueprint.stationsFactor": "Estaciones",
   "blueprint.sum": "= {money}",

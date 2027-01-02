@@ -285,7 +285,6 @@
   "blueprint.selectedTracks": "{count, plural, other {已選取#條軌道}}",
   "blueprint.selection": "選取",
   "blueprint.singleTrack": "單線",
-  "blueprint.someTracksTip": "可以只把其中幾條軌道設為一般或高速軌道。",
   "blueprint.speedLimit": "速限",
   "blueprint.stationsFactor": "車站",
   "blueprint.sum": "= {money}",

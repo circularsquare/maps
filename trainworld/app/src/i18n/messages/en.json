@@ -384,7 +384,6 @@
   "blueprint.level": "Level",
   "blueprint.wholeOnly": "Select all tracks to change this",
   "blueprint.wholeTypeTip": "Select all tracks to change to this type.",
-  "blueprint.someTracksTip": "You can set some of the tracks to regular or high speed.",
   "blueprint.speedLimit": "Speed limit",
   "blueprint.limitMixed": "Mixed",
   "blueprint.hsrTip": "Costs {factor}x as much as regular track",
