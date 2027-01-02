@@ -55,9 +55,14 @@ it with the old trains' samples. A second stored way back on every line row is w
 2. **`clockMain.ts#buildStateSteps`**: sets it when the model still owes services (`owes`) as the rows are read.
 3. **`clockPatchLines.ts`**, new pure function `linePatchDiffers`: the fields in which a patched line differs from a state's row, by name, with the way
    back's piece counts. Given "owed", it leaves the way back out and hands it back to be compared later.
-4. **`clockClient.ts#checkPatched`**: uses it in place of its own comparison. A way back handed back is kept with the state's edit number, and compared
-   with the next state that owes nothing **if that state has the same edit number**. With a newer edit in it, it is forgotten.
-   The message names the field: `line 37's way back: patch 12 pieces, state 9`.
+4. **`clockClient.ts#checkPatched`**: uses it in place of its own comparison. A way back handed back is kept with the state's edit number (`upTo`).
+   The message names the field: `line 37's way back: patch 12 pieces, state 9`. At each state, for what is kept:
+   - same edit number, services still owed (rows alone, then the network, say): kept on;
+   - same edit number, nothing owed: compared, then emptied;
+   - a newer edit number: emptied without comparing, before that state's own are added.
+   **This runs at every state, outside the test that every edit has its patch** (`before.length`) **and before its early return.** The first owed state
+   empties the waiting patches, so at the settled one that test is never true and the comparison would never run.
+5. **`clockClient.ts`, where the worker says `ready`**: what is kept is emptied, so another game's edit numbers can't match it.
 
 **Stop rule:** write the sim test below first. If the way back in the row does not differ from the network's while owed, this diagnosis is wrong: stop and report.
 
@@ -81,7 +86,7 @@ Nothing. Dev check only. No changelog item.
 
 None.
 
-**Edit time:** nothing in a published build; in dev, the same comparison as now. **Derived state:** one small map in the dev check, emptied as in change 4.
+**Edit time:** nothing in a published build; in dev, the same comparison as now. **Derived state:** one small map in the dev check, emptied as in changes 4 and 5.
 **Track rules:** 0 rows added, 0 removed. **Goals:** none made less true.
 
 ## Tests
@@ -93,18 +98,26 @@ None.
 
 ## Done
 
+- **First, before any edit to the code:** `node trainworld/checks/t4214-waiting-clicks.mjs <own Vite>` on the unchanged tree. That is master's result: put it in the report
 - `npm run check --prefix trainworld/app`
 - `npm run test:ts --prefix trainworld/app src/workers/clockPatchLines.test.ts`, and the same for `src/workers/stateRows.test.ts`
-- `node trainworld/checks/t4214-waiting-clicks.mjs <own Vite>`: no `T-4214 check` line. Master's result isn't known here: run it there first
+- `node trainworld/checks/t4214-waiting-clicks.mjs <own Vite>`: the same result as before, and no `T-4214 check` line
 - `node trainworld/checks/gates.mjs --change fix`
-- When the computer has room, once: the bursts of `artifacts/trainworld/scratch/stray-lines/many.part` on ttcm's save, and no `T-4214 check` line. A line that
-  still comes now names its field: a new finding, not a reason to loosen the check.
+- The game run, once, on ttcm's save (12 bursts of 4 stop edits; written for this, not run yet):
+  1. `node trainworld/checks/play.mjs start C:/Users/anita/projects/maps/artifacts/trainworld/scratch/stray-lines/saves/rateast.save --port <own port> --cores 2 --banner-task T-8759`
+  2. `node trainworld/checks/play.mjs do --file C:/Users/anita/projects/maps/artifacts/trainworld/scratch/stray-lines/t8757-bursts.js --timeout 170`
+  3. `node trainworld/checks/play.mjs stop --port <own port>`
+
+  Step 2 must accept most edits (`acks.ok`) and list no `T-4214 check` under `pageErrors`. One that still comes names its field: a new finding, not a reason to loosen the check.
+  The task is T-8759: this save opens with a red I8 banner (track piece 938, 3 m), `play.mjs` wants the open task for it, and a search of TASKS.md finds none.
+
+**Docs heading the new tests cite:** `docs/architecture.md`, "Edits that owe services". Its text stays true, so no doc changes.
 
 **About 40 minutes**, a guess: no similar task was timed. One run, Gemini Neon or Sonnet.
 
 ## Production files
 
-- trainworld/app/src/workers/clockClient.ts#checkPatched
+- trainworld/app/src/workers/clockClient.ts#checkPatched#receiveMessage
 - trainworld/app/src/workers/clockPatchLines.ts#linePatchDiffers (new function)
 - trainworld/app/src/workers/clockMain.ts#buildStateSteps
 - trainworld/app/src/workers/protocolState.ts#ClockState
