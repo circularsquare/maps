@@ -1,4 +1,4 @@
-# Laying bus stops (T-8320, with T-8727), planned 2027-01-01 against master 5b4069e1d
+# Laying bus stops (T-8320, with T-8727), planned 2027-01-01 against master 5b4069e1d, places checked again on e712a47eb (one line moved)
 
 From `T-8320-design.md` (played; Anita 01-01: yes to all six, "though we should prob have a way to quick delete all stops except the endpoints"). Change numbers are the design's. Planned by reading; nothing was built. Fixes from `T-8320-check.md` are in.
 
@@ -22,14 +22,14 @@ Derived state: none new. Edit time: the same one plan of the line for each edit;
 
 | # | Change | What | Minutes | Builder |
 |---|---|---|---|---|
-| A | 5 and T-8727 | Manual keeps the stops. A button deletes all but the ends | 45 | Sonnet |
-| B | 1 | A click is a stop | 90 | Opus |
-| C | 2 | A drag moves a stop | 90 | Opus |
-| D | 3 | In Edit route a click adds or takes out a stop | 45 | Sonnet |
-| E | 4 | Delete takes out a stop | 30 | Sonnet |
-| F | 6 | Roads with separate sides | own plan, 60 to plan and 90 or more to build | Opus |
+| A | 5 and T-8727 | Manual keeps the stops. A button deletes all but the ends | 45 | Neon |
+| B | 1 | A click is a stop | 90 | Astra |
+| C | 2 | A drag moves a stop | 90 | Astra |
+| D | 3 | In Edit route a click adds or takes out a stop | 45 | Neon |
+| E | 4 | Delete takes out a stop | 30 | Neon |
+| F | 6 | Roads with separate sides | own plan, 60 to plan and 90 or more to build | Opus plans it, the builder is settled there |
 
-One after another, since B, C and D share `busDraw.ts`. A to E can go out in any round.
+One after another, since B, C and D share `busDraw.ts`. A to E can go out in any round. A starts once T-8318, T-8607 (`clockEdits.ts`, `net.rs`, texts) and T-8769 (`protocolEdits.ts`) are on master, C after the speed rule (T-8317 changes `bus_quote` too).
 
 **A.** Two actions in the simulation. `set_bus_hand` keeps its name and starts with none, which the button sends (today's behaviour, so its 36 test calls stand). A new `keep_bus_stops` starts from the stops shown, which choosing Manual sends. There, each stop of the line's plan between its ends becomes a placed stop at its own place: a station's at that station, any other as `Near`; the one direction a stop serves is kept. `hand_kept` goes. The button works on a line already on Manual too, where the start comes back if it had been taken out. One undo step, free, no question asked first. A loop keeps the one stop it needs between its ends (T-3123).
 Where: bus line panel, Stops, under Auto / Manual, in both modes, only while there is a stop between the ends. Same look as Edit stops.
@@ -40,7 +40,7 @@ Tests, in `stop_spacing_is_one_undoable_edit_kept_through_a_redraw_and_a_save`: 
 Real saves, once, by a scratch script on the built WASM (`artifacts/trainworld/scratch/busdesign/extract.mjs` opens a save and lists every stop): every stop where master has it on `artifacts/trainworld/perfbench/saves/belgrade-df9whrkk-r1-converted.save` and `artifacts/trainworld/perfbench/saves/sao-paulo-buses-day207.save`.
 **C.** The redraw edit gets a list of stops to take out (`off`), so moving is one edit: a marked point where the stop was dropped, and its old place in `off`. The quote takes the same list, so the preview is the sim's answer. If `off` names a stop the game placed, the line turns to Manual first. A moved stop keeps its one direction where the road still runs that way.
 With no tool on, the press and drag open Edit route as they do today, now carrying the stop. In stop editing the same drag does the same, and saving or Esc returns to stop editing. Dropped on the same street the road doesn't change; on another street the route follows. Dragging the road between stops still bends it.
-`set_bus_route` and `bus_quote` each get the list as one more argument. Callers to change: about 40 in the Rust tests (an empty list), `checks/incremental-state-rows.mjs:267`, `clockEdits.ts:383`, and for the quote `clockDemand.ts` `busQuoteLL`, `clockQueries.ts:134`, `protocolEdits.ts:684`, `busDraw.ts:454,1197`.
+`set_bus_route` and `bus_quote` each get the list as one more argument. Callers to change: about 40 in the Rust tests (an empty list), `checks/incremental-state-rows.mjs:267`, `clockEdits.ts:383`, and for the quote `clockDemand.ts` `busQuoteLL`, `clockQueries.ts:134`, `protocolEdits.ts:690`, `busDraw.ts:454,1197`.
 Tests, in `undoing_a_redraw_puts_the_stops_back_where_they_were`: a clicked stop and a game-placed one moved 150 m, the others stay, one undo step. In `an_exact_stop_beside_a_station_stays_a_plain_stop_through_a_redraw_and_a_save` one at a station, and in `bus_stop_only_survives_station_build_brt_redraw_and_copy` a one direction stop.
 **D.** Not extending, a click on the road puts a marked point there; on a stop, clears its mark or adds it to `off`. While extending, a click on the road still adds at the active end.
 **E.** `deletePick` gives the stop under the pointer, if it is between the ends; an end and the road give the line, as today. `remove_bus_stop` on a line not on Manual turns it to Manual first. The Delete key on a selected bus stop does the same (`main.ts`, beside a selected station's).

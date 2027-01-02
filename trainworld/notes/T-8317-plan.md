@@ -1,155 +1,97 @@
-# T-8317 plan: a bus goes as fast as its road
+# T-8317 plan: the road sets a bus's speed, and each stop costs it time
 
-Planned 2026-12-31, 20:00, by reading and by a copy of the speed formulas; nothing built or played. Scripts and output:
-`artifacts/trainworld/scratch/plan-bus/` (`places.py`, `variants.py`, `live.py`, each with its `.txt`). The design is
-`artifacts/trainworld/scratch/busdesign/index.html`, rule A, Anita's yes 12-31.
+Rewritten 2027-01-01 against master a9fe873df, by reading; nothing built. Landings 6 and 10 of `bus-update-plan.md`. T-8595 is part of landing 6 and doesn't land on its own. Needs T-8318's table of bus types.
+Anita, 12-31: yes to rule A as the design page shows it (`scratch/busdesign/index.html`): streets 25 in town and 50 outside, city buses up to 70.
 
-**Two landings.** Landing 1 (small, for 0.6) takes the 94 km/h off ordinary streets. Landing 2 is the whole rule, after 0.6,
-in the same release as coaches (T-8319). Landing 1 needs its own task id, so T-8317 stays open for landing 2.
+**This landing moves existing lines**, on purpose. Figures at the end.
 
-**Differs from an earlier call.** On 12-26 (T-7866) she kept the 94 in hops over 20 km. Landing 1 ends it on ordinary
-streets, which is what she called buggy on 12-31, and keeps it on motorways.
+## Model
+**Invariant: a bus's moving speed comes from the road under it, the place, and its own top speed. Stops only add their seconds.**
 
-## Her question: can a bus do 94 on a normal street in a town?
-**Yes, even in Manhattan.** `Pace::hop_time` gives every meter over 10 km from both of a hop's stops the open highway's
-speed (85% of 110 = 93.5), and looks at neither the road nor the place. It needs two stops over 20 km apart. Lines on
-automatic stops never get it. Under 10 km the place does count. Moving speed today, km/h, plain bus:
-
-| Place (homes and jobs per km2) | Street: near a stop | 2 and 5 km | over 10 km | Motorway: near | 2 and 5 km | over 10 km |
-|---|---|---|---|---|---|---|
-| Midtown Manhattan (122,000) | 25 | 25 | **94** | 35 | 35 | **94** |
-| Paris, Chatelet (64,000) | 25 | 25 | **94** | 35 | 35 | **94** |
-| South Philadelphia (16,000) | 25 | 28 | **94** | 35 | 35 | **94** |
-| Bayside, Queens (9,600) | 25 | 35 | **94** | 35 | 35 | **94** |
-| Levittown, Long Island (4,300) | 27 | 47 | **94** | 50 | 50 | **94** |
-| Southampton, Long Island (1,200) | 33 | 63 | **94** | 76 | 76 | **94** |
-| Open country | 37 | 75 | **94** | 94 | 94 | 94 |
-
-"Near" is within 500 m of a stop, or 2 km of the line's first or last. At exactly 10 km the speed is still the 2 and 5 km one.
-
-**Real lines: 1 of 632.** 493N in the Belgrade game (59 km, 20 stops) runs 13.5 km at 94 on roads not marked as motorway,
-in suburbs and open country. No scanned line does it in a dense town. 101 lines pass 50 km/h somewhere on a street, up to
-75, all where there are under about 3,500 homes and jobs per km2. Four big saves were too slow to read and aren't counted.
-
-# Landing 1: the place sets the speed on a street, however far the stops (0.6)
-
-## 1. Model
-**Invariant: over 10 km from both stops, a street runs at the same speed as it does 2 km from one. Only a marked motorway or
-trunk road gives the open highway's 93.5.**
-- One closure in `hop_time` changes: the middle stretch asks whether the step is a trunk road, and if not uses
-  `main_bus_kmh_at`. Streets then top out at 25 in a dense center and 75 in open country.
-- Simpler still is deleting the highway middle for every road. That slows marked motorways too: 45 km through New Jersey
-  suburbs goes from 32.9 to 37.4 minutes. Her own New York to Philadelphia buses are that kind of line, and coaches aren't
-  there yet to take them. So not before landing 2, which deletes the whole split.
-- A 70 km/h top for all city buses isn't landing 1 either. It changes 43 of 632 lines, leaves a street at 70 in Manhattan,
-  and slows motorway buses with no coach to switch to.
-- Track rule rows: none added, removed or reworded.
-
-## 2. What changes
-- `sim/src/track/bus.rs`, `Pace::hop_time`: the middle stretch, and the doc comment above it.
-- `docs/track-and-service.md`, 6.7 "Run": "road over 10 km from both of a hop's stops is on open highway at 110" becomes
-  that only for a trunk road or motorway; on other roads it stays a main road.
-- `wiki/buses.md` stays: it never mentions the far speed. No string changes, so nothing for the 15 languages but the changelog.
-- Changelog, area `other`, fix, draft: "fixed buses reaching 94 km/h on ordinary streets when their stops are over 20 km apart".
-
-## 3. Readers
-| Thing | Readers on master | Effect |
+| Road | Plain bus | BRT |
 |---|---|---|
-| `hop_time` | `bus.rs:1789` (`run_profile`); tests `bus/tests.rs:101, 107, 116, 145, 167, 170, 185, 349` | same arguments |
-| `run_profile` through `profile_cut` | `service/build.rs:721`; tests `bus/tests.rs:378-379` | new times on far hops |
-| `CAR_OPEN_KMH` | `streets.rs` `bus_open_road_kmh`, `bus.rs` `hop_time`, `demand/kernel.rs:350`, `bus/tests.rs:344` | same value |
+| Street | the larger of 25 and 50 x openness | 35 in place of 25 |
+| Highway (a marked stretch, `K_TRUNK`) | the larger of 35 and 110 x openness | 49 in place of 35 |
+| Busway | 60, or 93.5 x openness if that is higher, as today | same |
 
-Not touched: `auto_time`, `speed_runs` (tags while drawing), `road_speeds` (the route tool), the Modes window, the demand car.
+- Openness is `streets::openness`: 0 in a dense center, 1 in open country.
+- Every row stops at the bus's top speed: 70 for Standard, Articulated and Double decker. It is a new column of `BusSize::spec()`; `Pace` already holds the type after T-8318.
+- **One function in `streets.rs`, `bus_speed_kmh(road, car_kmh, brt, top_kmh)`**, with `road` a street, a highway or a busway, gives km/h: `max(floor, fast x openness(car_kmh)).min(top_kmh)`. Numbers: streets `lane_kmh(brt)` and a new `BUS_STREET_KMH` = 50; highways `BUS_TRUNK_MAX_X x lane_kmh(brt)` (1.4 x 25 = 35, 1.4 x 35 = 49, so the constant stays with a new comment) and `CAR_OPEN_KMH` = 110; busways `BUSWAY_KMH` and a new `BUSWAY_OPEN_KMH` = 93.5. The trip, the speeds while drawing, BRT's town, the route tool's weights, the Modes window and the wiki figure all call it. Landing 7 divides by the hills in one line of it, before the floor.
+- An empty `Pace` stays open country with no highway: streets at 50. A `Pace` told no type is a Standard bus.
+- `hop_time(a, b)` becomes the drive plus the stop's seconds. `auto_time` keeps its stop cost for each `STREET_STOP_M` and reads the real road, so a marked highway counts on automatic stops too.
+- Nothing simpler: today's rule needs the distance from the nearest stop and from the line's ends, a share of the car's speed, and a second cap for highways. T-8595 would have mended one of those and left the rest.
+- Track rule rows: 0 added, 0 removed.
+
+## What follows from it, settled
+- **BRT's town gets smaller.** It is where a plain bus on a street is slower than 35: car streets under 36 km/h, now under 41. Lanes, their price, upkeep and the outline follow, as they share `brt_in_town`. 360 to 353 km on the 29 BRT lines scanned. Lanes already built stay paid for.
+- **The route tool** weighs roads by the speeds in a dense town: 25, 35, 60. Highways keep their 1.4; busways pull harder, 2.4 against 1.6, so a new route can take a busway it didn't before. No drawn route changes.
+- **While drawing**, the quote passes the line's own type (a new line is Standard), so it shows what the trip will take. The Speed view doesn't change: it colors each hop by its own average.
+- **Track panel: a busway's range stays 60 to 94.** That is the road's speed, and a coach reaches it (landing 9). The earlier plan had 60 to 70.
+- **Modes window:** bus 25 to 70, BRT 35 to 70, busway 60 to 70 (now 25 to 52, 35 to 52, 60). The figures change by themselves in landing 6. The hover "Bus speeds are for towns..." is then wrong and goes in landing 10.
+
+## Landing 6: the rule (80 minutes, Astra, with an Opus review beside Neon's since it moves BRT's money)
+Everything above but the hover and the text in landing 10. **The wiki's Buses page is in this landing**: it reads four of the deleted constants by name, so it would stop building. New text for its "How fast":
+> **How fast.** The road sets how fast a bus moves. That's {25} km/h on streets in town and up to {50} outside it, or {35} to {70} on a highway. Each stop costs it {28} seconds. In a dense center, with a stop every {400} m, that comes to about {17} km/h. [[brt|BRT]] is faster.
+
+## Landing 10: why a line is slow (60 minutes, Neon)
+- **The hover on Average speed in a bus line's panel**, for one trip one way. Lines with nothing are left out:
+  "One way" / "Streets: 21 min" / "Highways: 8 min" / "Busways: 5 min" / "Stops: 14 min"
+  The first line is `lineInspector.oneWay`, or `lineInspector.lap` on a ring. Times through `duration`, in that order, as an optional `tip` of `AverageSpeed`.
+- From one new read, `TrackApi::bus_minutes(line)`: seconds on streets, highways and busways summed over `Pace`'s steps, and the rest of run 0's time as stops. `BusInspector` asks it as `linePeriods` is asked, only while the panel is open, so no edit does more work. Ferries share the panel and get no hover.
+- Modes window: `modesSheet.speedTip` goes, from all 16 language files. No new text for it.
+- The four new texts go to every language. Changelog, two items: "changed bus speeds: a bus goes as fast as its road, and each stop costs 28 seconds" and "a bus line's average speed has a hover with its time on streets, on highways and at stops".
+
+## Readers (grep on master a9fe873df)
+
+| Thing | Where |
+|---|---|
+| The speed functions | track/streets.rs:15-110 (owner); `town_outline` 189 through `brt_in_town` |
+| `Pace` and the trip | track/bus.rs:1532-1735; `run_profile` 1779-1797 |
+| `Pace` built for a line | service/build.rs:658; wasm/bus.rs:640 (the quote, gets the type); world/load.rs:1060 and bus/lanes.rs:75 (place only, no speed: no change) |
+| BRT's town | bus/lanes.rs:82; bus.rs `town_m` |
+| Route tool and busway range | wasm/bus.rs:78-86; map/busSpeeds.ts:13, 28 (no change) |
+| Modes window figures | app_tables.rs:28-44 `bus_figures`; modeFigures.ts:62-67, 157 |
+| A stranger's bus minutes | demand/kernel/effective_table.rs:92. Its home street is at the floor of 25, so the table comes out the same |
+| Average speed | ui/inspector/schedule.tsx:624; ui/inspector/BusInspector.tsx:538 |
+| Wiki and docs | wiki/buses.md:7; wiki/brt.md:5, 13 (still true); docs/track-and-service.md:3695-3713, 3744, 3805-3806 |
+| Comments only | map/busDraw.ts:94; map/townArea.ts:1; map/roadGraph.ts:184 |
 
 ## Deletes
-The open highway's speed on roads that aren't marked. The rest of the split goes in landing 2.
+- Landing 6: `BUS_SHARE`, `bus_kmh`, `bus_kmh_at`, `bus_fast_kmh`, `bus_trunk_kmh`, `bus_open_road_kmh` (its busway use moves into `busway_kmh`), `car_main_kmh`, `CAR_LOCAL_M`, `CAR_END_M`, `BUS_STOP_LOCAL_M`, `CAR_TRUNK_KMH` in `streets.rs`; `street_bus_kmh_at`, `main_bus_kmh_at` and `hop_time`'s two line-end arguments in `bus.rs`.
+- Landing 10: `modesSheet.speedTip`.
 
-## 4. What the player will see
-A line with stops over 20 km apart on ordinary streets takes longer. Nothing else moves. Trip minutes, two stops:
+## What the player will see
+Bus lines outside town get faster on streets, and slower on empty roads where they ran up to 94. Trip times, buses needed and fares follow at the first solve after the update. **Not asked for:** nothing. Old saves: nothing stored changes. Highway marks can't be added on load, since they come from the map tiles along the route; redrawing a line adds them.
 
-| | Dense center | Suburb (Southampton) | Open country |
+## Edit time and derived state
+`Pace` samples the same steps; each hop does one pass where it did up to three. Derived state: none. Goals: none further away.
+
+## Production files
+- `trainworld/sim/src/track/streets.rs#*`, `trainworld/sim/src/track/bus.rs#BusSize#Pace#road_speeds#street_bus_kmh_at#main_bus_kmh_at#run_profile`, `trainworld/sim/src/track/wasm/bus.rs#bus_quote#bus_minutes` (`bus_minutes` new), `trainworld/sim/src/track/service/build.rs#build_bus`
+- `trainworld/sim/src/app_tables.rs#bus_figures`, `trainworld/sim/src/demand/kernel/effective_table.rs#*`, `trainworld/app/src/game/trackSpecs.ts#*` (generated), `trainworld/app/src/game/modeFigures.ts#*`
+- `trainworld/app/src/workers/protocolEdits.ts#*`, `trainworld/app/src/workers/clockQueries.ts#*`, `trainworld/app/src/workers/clockClient.ts#PANEL_READS`, `trainworld/app/src/ui/inspector/schedule.tsx#AverageSpeed`, `trainworld/app/src/ui/inspector/BusInspector.tsx#*`
+- `trainworld/app/src/map/busDraw.ts#*`, `trainworld/app/src/map/townArea.ts#*` (comments), `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`, `trainworld/app/src/i18n/messages/ar.json`, `trainworld/app/src/i18n/messages/ca.json`, `trainworld/app/src/i18n/messages/de.json`, `trainworld/app/src/i18n/messages/es.json`, `trainworld/app/src/i18n/messages/fr.json`, `trainworld/app/src/i18n/messages/id.json`, `trainworld/app/src/i18n/messages/it.json`, `trainworld/app/src/i18n/messages/ja.json`, `trainworld/app/src/i18n/messages/ko.json`, `trainworld/app/src/i18n/messages/pl.json`, `trainworld/app/src/i18n/messages/pt.json`, `trainworld/app/src/i18n/messages/ru.json`, `trainworld/app/src/i18n/messages/tr.json`, `trainworld/app/src/i18n/messages/zh-Hans.json`, `trainworld/app/src/i18n/messages/zh-TW.json`
+- `trainworld/docs/track-and-service.md` (6.7 Run, Money, Busways), `trainworld/docs/ui-inspectors.md`, `trainworld/wiki/buses.md`, `trainworld/wiki/brt.md`, `trainworld/changelog/next.json` (through `tools/changelog.py`)
+- Tests: `trainworld/sim/src/track/bus/tests.rs`, `trainworld/sim/src/track/streets/tests.rs`, `trainworld/sim/src/track/wasm/bus_tests.rs`
+
+## Tests and done
+No new track test function. Changed expected results, approved here, each with the new rule's figure worked out by hand in the test:
+- `bus/tests.rs`: `a_hop_is_the_cars_time_at_its_share_plus_the_stop`, `a_trunk_road_runs_at_highway_speed_even_on_a_short_hop`, `a_hop_takes_the_time_of_the_streets_it_crosses`, `a_trunk_road_is_capped_at_its_share_over_the_street_speed_and_brt_keeps_its_floor` (names follow the rule). Two cases of T-8595 go in here: 40 km of dense street runs at 25 however far the stops are, and a marked highway keeps its speed.
+- `streets/tests.rs`: the first three functions, and the last line of `the_car_speed_is_demands` (it pins two deleted constants; the rest stays).
+- `wasm/bus_tests.rs`: `a_bus_in_dense_streets_runs_slower_and_needs_more_buses` (548), `a_brt_line_runs_at_its_floor_is_paid_for_saved_and_undone` (799, 814), and the two busway tests (1225, 1293), where a Standard bus now tops out at 70.
+- `trackSpecs.ts` written again: the three bus rows. `effectiveTable.ts` must not change.
+
+Commands, landing 6: `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test bus` while working, `test --demand streets`, `test write_track_specs --ignored`, `test --full` once at the end, `wasm`, typecheck; `node trainworld/checks/edit-work.mjs <tree> --saves typical`, then `big`, no worse than master in the same run; `node trainworld/checks/gates.mjs --change feature`.
+Landing 10: `wasm`, typecheck, `node trainworld/checks/i18n.mjs`, one game run with a picture of the hover on a line with streets, a highway and a busway. Its four figures add up to the one-way time.
+Landing 6's figure diff moves bus lines and riders near them, nothing else. Landing 10's is empty.
+
+## Existing games (632 lines of 12 saves, door to door)
+
+| | Over 5% slower | Over 5% faster | Worst |
 |---|---|---|---|
-| 30 km street | 55 to 73 | 30 to 33 | 26 to 28 |
-| 45 km street | 65 to 109 | 40 to 48 | 36 to 40 |
-| Marked motorway, any length | same | same | same |
+| Against master | 19 (17 in Belgrade) | 55 | 83 to 103 minutes |
+| Against the released 0.5.2.1 | 3 | 75 | 13% |
 
-Of the 632 lines one changes: 493N, 87 to 90 minutes. A line drawn before motorways were marked counts as street until redrawn.
-Times are worked out at load, so there is nothing to convert. A slower line may need another bus at its next edit.
-
-**Not asked for:** nothing.
-
-## 5. Edit time, derived state, goals
-No new work: the same five stretches per hop. Derived state: none. No goal names buses; Saves 1 (old lines keep running) holds.
-
-## 6. Production files
-- `trainworld/sim/src/track/bus.rs#hop_time`
-- `trainworld/docs/track-and-service.md`
-- `trainworld/changelog/next.json` (through `tools/changelog.py`)
-
-Tests: `trainworld/sim/src/track/bus/tests.rs`.
-
-## 7. Tests and done
-No new test function. In `a_hop_is_the_cars_time_at_its_share_plus_the_stop`:
-- **Changed result, approved by this plan:** 40 km of open country with no motorway, 73.7 to 67.1 km/h.
-- Added: 40 km of dense street runs at the 25 floor all the way, and 40 km of marked motorway in open country keeps 93.5.
-
-Every other expected result stays. Stop and report if another test fails that passes on master in the same run.
-- `venv/Scripts/python.exe trainworld/tools/agent_cargo.py test bus` while working, `test --full` once at the end
-- `node trainworld/checks/gates.mjs --change fix`
-
-The orchestrator: held saves and riders in the same round as the other sim trees. Only far-stop bus lines may move.
-
-## 8. Size
-About 20 minutes to build and 10 to review (my guess; one closure and one test), plus its share of a landing round. Any builder.
-If that round can't take it by about noon on January 1, leave it for after 0.6: one line in 632 isn't worth a late sim change.
-
-# Landing 2: rule A whole (after 0.6, with coaches)
-
-**Invariant: a bus's moving speed comes from the road, the place and its own top speed. Stops only add their seconds.**
-
-| Road | Plain | BRT |
-|---|---|---|
-| Street | the larger of 25 and 50 x openness | 35 and 50 x openness |
-| Motorway or trunk road | the larger of 35 and 110 x openness | 49 and 110 x openness |
-| Busway | 60, or 93.5 x openness if higher, as today | same |
-
-Every row stops at the bus's top speed: 70 for both sizes there are. Openness is `streets::openness`, 0 in a dense center and 1
-in open country. So that other kinds fit: the top speed is one figure on `bus::BusSize`, which `Pace` is given as it is given BRT.
-
-**Changes:** `streets.rs` (one speed function for the three roads), `bus.rs` (`Pace`, `hop_time` becomes the drive plus the
-stop, `speed_runs`, `road_speeds`), `service/build.rs` and `wasm/bus.rs` (pass the size), `app_tables.rs` `bus_figures`, `effective_table.rs`.
-
-**Deletes:** `BUS_SHARE`, `bus_kmh`, `bus_kmh_at`, `bus_fast_kmh`, `bus_trunk_kmh`, `bus_open_road_kmh` (its busway use moves to
-`busway_kmh`), `car_main_kmh`, `main_bus_kmh_at`, `CAR_LOCAL_M`, `CAR_END_M`, `BUS_STOP_LOCAL_M`, `CAR_TRUNK_KMH`, and `hop_time`'s line ends.
-
-**What follows from it, each to be settled in that landing's own plan:**
-- **BRT's town gets smaller.** `brt_in_town` is where a plain bus is slower than BRT's 35. That moves from car streets under 41
-  km/h to under 36, so lanes, their price, upkeep and the outline in the bus tool cover less (360 to 353 km on the 29 BRT lines scanned).
-- **The route tool** weighs roads by `road_speeds`. Use the town figures (25, 35, 60): motorways keep their 1.4, busways pull
-  harder (2.4, now 1.6), so a redrawn route can choose a busway it didn't before.
-- **Speeds while drawing** become the true ones (`speed_runs` and the trip then share one function). The Speed view doesn't:
-  `busLayer.ts` `runSpeed` colors each hop by its own average. The design's "same colors" is separate work.
-- **Modes window:** bus 25 to 70, BRT 35 to 70, busway 60 to 70 (now 25 to 52, 35 to 52, 60). The hover "Bus speeds are for
-  towns. Buses go faster in the countryside." is then wrong and goes, from 15 languages too. No new text for it.
-- **Track panel:** a busway's range is 60 to 70 (now 60 to 94). **Wiki:** buses, brt. **Docs:** 6.7 Run, Busways, Money.
-- **Expected results:** the speed tests in `bus/tests.rs`, `streets/tests.rs` and `wasm/bus_tests.rs` (548, 797, 812, 1223, 1291), and
-  `trackSpecs.ts` written again. `effectiveTable.ts` should come out the same (its home street is at the 25 floor).
-
-**Existing games**, 632 lines, door to door:
-
-| | over 5% slower | over 5% faster | worst |
-|---|---|---|---|
-| Rule A against master | 19 (17 in Belgrade) | 55 | 83 to 103 min |
-| Rule A against the released 0.5.2.1 | 3 | 75 | 13% |
-| Streets up to 60 out of town, against master | 3 | 210 | 12% |
-
-- Most of the loss is speed that 0.6 itself adds (T-7866, 500 m of local streets round a stop in place of 2 km). The worst line,
-  581N, is 100 minutes in the released game, 83 in 0.6 and 103 under rule A.
-- **No fix on load for Belgrade's motorways.** The marks come from the map tiles along the route, and a load doesn't fetch them.
-  Redrawing marks them. Keeping the old speeds for unmarked lines would be a second model beside the new one.
-- Streets up to 60 would spare all but 3 lines but speeds up 210. I'd keep her 50.
-
-**Size:** 90 to 120 minutes to build (my guess; T-5565, the last bus speed change, was 340 lines with articulated buses in it), then
-riders and money on the Belgrade and Sao Paulo saves. Opus: BRT's money and the route tool need judgement.
+All lines together: 0.6% less time. Streets up to 60 would spare all but 3 lines but speed up 210; she chose 50. Riders and money are measured once, after landing 10 (`bus-update-plan.md` section 3).
 
 VERDICT: simplest

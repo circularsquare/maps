@@ -1,0 +1,36 @@
+1.
+VERDICT: simplest
+- Storing `seats` and `rated` on `BusSize::spec()` and `all_seated` on `TrainSpec` (exported to `trackSpecs.ts`, passed as optional `seats`/`rated` lists in `NetIn`, and carried as `car_rated` on `LineSvc`) removes the cable-car-by-name branches without keeping any second model or old-save fallback.
+- rule: Each vehicle has its own seats, 100% load and maximum capacity; where everyone sits, crowding adds only a wait for room; a coach seats 55, takes 60 s per stop, and runs up to 100 km/h only where the road allows it (highways up to 100, busways up to 93.5, streets 25 in town / 50 outside); exceptions: none.
+- Coach in town is not a cheat: on streets it is capped at 25 km/h (35 on town highways) and 60 s/stop makes normal town lines much slower and costlier; even on a 2-stop town express, a double decker (86 uncrowded riders at $7/km) beats a coach (55 at $6/km) on cost per uncrowded seat-km.
+
+2. edit time ok
+- Adds at most two `f32`s per line when packing `NetIn` (omitted when all lines have a car's shares) and one extra `rgba32f` texel per line in `u_cars` ([networkTypes.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/networkTypes.ts#L16-L25), [renderer.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/renderer.ts#L860-L861)). No new scans or per-edit loops.
+
+3. derived state: none
+- `seats` and `rated` come from one source (`BusSize::spec()` / `TrainSpec::all_seated` -> `trackSpecs.ts`); `LineSvc::car_rated` is set beside `car_crush` in [build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L587) and [build.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/service/build.rs#L742), and `Service::same_layout` ([service.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/api/service.rs#L506)) plus `optParts` ([demandClusters.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/workers/demandClusters.ts#L488)) keep demand caching in sync.
+
+4. visible: as asked
+controls: Coach button in `BusSizeRow` = existing `ModeIcons` button in `BusSizeRow` (from T-8318); Coach row in Modes window = existing `busRow` ([modeFigures.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/modeFigures.ts#L61-L74)); Coaches fleet in Money tab = existing bus fleet loop (from T-8318).
+- 9a updates double-decker seats/crowding; 9b adds Coach to the Bus row, Modes window, and Money tab, matching Anita's 12-31 approval.
+
+5. limits: ok
+- No fixed speed or memory stop rules; no penalties, refusals, or test limits loosened; 0 track rule rows added or removed. Rewritten demand row M134 is 24 words (≤ 30).
+
+6. gaps: four concrete bugs in the plan plus three minor omissions
+- **`crowd_factors` condition breaks existing tests (`rated == crush` vs `seats >= crush`):** The plan ([T-8319-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8319-plan.md#L22)) skips crowding where `rated == crush`. In [network.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/network.rs#L219-L220), `net.rated(l)` falls back to `line_crush[l]` when `line_rated` is empty, which `common_test_net` and 10 other tests do ([tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/kernel/tests.rs#L33)). Checking `rated == crush` disables crowding in `crowding_starts_near_full` ([tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/demand/kernel/tests.rs#L1203-L1219)). Use **`seats >= crush`** instead: true for cabins (10/10/10) and coaches (55/55/55), false for standing vehicles and `common_test_net` (100/empty/200).
+- **`TRAIN_VS` fill formula breaks cable car (9a) and coach (9b) load colors:** The plan ([T-8319-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8319-plan.md#L28)) drops `cabin ?` from [rendererShaders.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/map/rendererShaders.ts#L1004). Without it, when `seats == rated == crush`, every load below `crush - 0.5` hits `aboard <= seats` and evaluates `0.5 * aboard / seats`, capping the fill bar at half-full until it jumps to `2.0` (red). Replace `cabin ?` with **`seats >= crush ?`** (keeping `aboard / crush`), so cable cars stay identical to master in 9a and coaches fill smoothly to 1.0 before turning red.
+- **Missed cable-car exception in `track/boarding/hour.rs:193` and test break in `boarding/tests.rs:1355`:** [hour.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/boarding/hour.rs#L193) still checks `ls.train == Some(TrainType::Cabin)` (`0.95` vs `CROWDED_FROM = 1.005`), so a full coach (`1.0`) would never get a map strain mark. Replace with `if ls.rated() >= ls.crush() { (ls.crush() - 0.5) / ls.rated() } else { CROWDED_FROM }` (`0.95` for cabins, `54.5/55` for coaches). Also update [tests.rs](file:///C:/Users/anita/projects/maps/trainworld/sim/src/track/boarding/tests.rs#L1352-L1355), which sets `ls.car_crush = 10.0` without `ls.car_rated` and will fail once `LineSvc::rated()` reads `car_rated`.
+- **`CABIN_FULL_SHARE` in `today.ts:170` misdescribed and missing callers:** [today.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/today.ts#L170) only controls the tutorial's `shortStretch` hint (dot colour comes from `crowdColour` in [palette.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/palette.ts#L86-L87), where 1.0 is yellow, not red). Moreover, `CABIN_FULL_SHARE` (`9.5/10 = 0.95`) is cabin-specific (coach is `54.5/55`), and `crowdIn` ([today.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/today.ts#L151)) only receives `vehicle: Vehicle`, not bus size or `vehicleRoom`; changing it requires updating `crowdLevel`, `rowDot`, [schedule.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/inspector/schedule.tsx#L334), [LinesTab.tsx](file:///C:/Users/anita/projects/maps/trainworld/app/src/ui/LinesTab.tsx#L127), and [rowDot.test.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/rowDot.test.ts#L31).
+- **Minor omissions:**
+  - [buses.test.ts](file:///C:/Users/anita/projects/maps/trainworld/app/src/game/buses.test.ts#L13) calls `capacity(BUSES[i].cars)` (which gives 37 rated for a coach, not 55) — switch it to `vehicleRoom(...)`.
+  - [old-save-survey.mjs](file:///C:/Users/anita/projects/maps/trainworld/tools/old-save-survey.mjs#L94) hardcodes bus car counts and needs Coach (`55 / 240`) in 9b; [wiki/brt.md](file:///C:/Users/anita/projects/maps/trainworld/wiki/brt.md#L11) may also need Coach stop time if T-8318 added double decker there.
+  - Note for 9a bit-exactness: if a save contains both a cable car and a Standard bus, `demandPack.ts` fills `seats`/`rated` for all lines, where `f32(70.0 * 160.0 / 240.0)` (`46.666668`) differs by 1 ULP from `f32(70.0 / 240.0) * 160.0f32` (`46.666664`).
+- Worker commands in [T-8319-plan.md](file:///C:/Users/anita/projects/maps/trainworld/notes/T-8319-plan.md#L73) are all allowed by [worker_allowlist.py](file:///C:/Users/anita/projects/maps/trainworld/tools/worker_allowlist.py), and the new demand test cites M134, M135, M137 (`docs/demand-rules.md` "Capacity and crowding").
+
+## Goals
+
+- No goal id in `T-8319`'s head tag ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L379)).
+- goals: none further away
+
+CHECK: PASS WITH FIXES

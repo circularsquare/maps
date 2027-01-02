@@ -1,12 +1,12 @@
-# The bus update (planned 2027-01-01 against master a3bb474fd)
+# The bus update (planned 2027-01-01, landings and places checked again on master e712a47eb)
 
 Anita, 12-31: "lets do all the bus changes at once so people only get their buses messed with once." Tasks: T-8317, T-8318, T-8319, T-8320, T-8727, T-8730, T-8595, T-7723.
-Updated 01-01 after her yes to all six changes in T-8320 and two wishes: bus depots, and deleting all stops but the ends.
+Updated 01-01 after her yes to all six changes in T-8320 and two wishes: bus depots, and deleting all stops but the ends. Updated again that night: 0.6 is out, so landings that move existing lines go onto master as soon as they are built, and every landing has its plan. 0.6.1 has no date and holds no work back (Anita).
 Planned by reading, plus a copy of the speed formulas run on 632 bus lines from 12 saves (`scratch/busplan/whole.py`, `best.py`). Nothing was built or played.
 
 ## 1. What a player sees
-- **A bus goes as fast as its road, and each stop costs time.** Streets are 25 km/h in town and up to 50 outside; motorways 35 in town and up to 70 outside. How far the next stop is no longer matters. City buses top out at 70 (today an empty road gives up to 94).
-- **You can see why a line is slow.** The hover on a line's average speed gives its minutes on streets, on motorways and at stops. The speeds on the map while drawing are the real ones.
+- **A bus goes as fast as its road, and each stop costs time.** Streets are 25 km/h in town and up to 50 outside; highways 35 in town and up to 70 outside. How far the next stop is no longer matters. City buses top out at 70 (today an empty road gives up to 94).
+- **You can see why a line is slow.** The hover on a line's average speed gives its minutes on streets, on highways and at stops. The speeds on the map while drawing are the real ones.
 - **Two new buses.** Double decker: more riders, longer stops. Coach: up to 100 km/h, a seat for everyone, a minute at each stop. Articulated and standard buses keep their size and price.
 - **Hills slow the roads.** Main roads and highways take 1.5 times as long in high hills and 2.5 times in mountains, for cars and buses, so trains, trams and cable cars there get more riders.
 - **Laying stops.** A click while drawing is a stop. Stops can be dragged, added and deleted one by one, and one button deletes all but the ends. Switching to Manual keeps the stops (`T-8320-plan.md`).
@@ -16,7 +16,7 @@ Changelog, draft:
 - changed bus speeds: a bus goes as fast as its road, and each stop costs 28 seconds
 - lowered the top speed of city buses to 70 km/h
 - added double deckers and coaches
-- a bus line's average speed has a hover with its time on streets, on motorways and at stops
+- a bus line's average speed has a hover with its time on streets, on highways and at stops
 - driving is slower in high hills and mountains, for cars and buses
 - clicks while drawing a bus line are stops
 - drag bus stops to move them, or delete them one by one
@@ -26,33 +26,48 @@ Changelog, draft:
 
 ## 2. The landings
 
-| # | Task | What | Minutes | Needs | Moves existing lines |
-|---|---|---|---|---|---|
-| 1 | T-8318 | Double decker, and one table of bus types. Plan ready: `T-8318-plan.md` | 80-90 | - (figures settled 12-31) | no |
-| 2 | T-8320, T-8727 | Laying stops, five landings in this order: Manual keeps its stops and the delete button (45), a click is a stop (90), dragging (90), clicking in Edit route (45), Delete (30). Plan ready: `T-8320-plan.md` | 300 | its plan check | no |
-| 3 | T-8730 | Bus depots: the simulation (90), then placing and panels (90) in the same round, then buses driving there and standing inside (90), then wiki and languages (30). All in one update. Plan ready: `bus-depots-plan.md` | 300 | 1, and her answer on the figures | no, until a player builds one |
-| 4 | T-7723 data | Each zone's share of high hills and of mountains, in the packs (world data's) | 60, and a 30 minute run | the last data pass | no, the game ignores it |
-| 5 | T-7723 prep | One function for a drive's minutes in place of the copies in seven files. Same figures to the bit | 50 | `wayback` landed | no |
-| | | **Everything below moves existing lines or their riders** | | | |
-| 6 | T-8317 | The speed rule, in the simulation (T-8595 is part of it) | 80 | 1 | **yes** |
-| 7 | T-7723 buses | Hills in the new bus speed function | 45 | 4, 6 | **yes** |
-| 8 | T-7723 cars | Hills in the demand model | 60 | 4, 5; same round as 7 | **riders** |
-| 9 | T-8319 | Coach, and seats as a column of the table | 90 | 1, 6 | no |
-| 10 | T-8317 | The hover on average speed, the Modes window, the wiki, 15 languages | 60 | 6 | no |
-| 11 | - | Measure once (section 3) and tune | 60, and the runs | all | - |
-| 12 | T-8320 | Roads with separate sides (change 6). Last, and the one that can wait for a later update | 60 to plan, 90 or more to build | 2, played | no |
+| # | Task | What | Minutes | Model | Waits for | Moves existing lines |
+|---|---|---|---|---|---|---|
+| 1 | T-8318 | Double decker, and one table of bus types. `T-8318-plan.md` | 80-90 | started | - | no |
+| 2A | T-8320, T-8727 | Manual keeps its stops, and the delete button. `T-8320-plan.md`, as are 2B to 2E | 45 | Neon | 1, T-8607, T-8769 | no |
+| 2B | T-8320 | A click is a stop | 90 | Astra | 2A | no |
+| 2C | T-8320 | A drag moves a stop | 90 | Astra | 2B, 6 | no |
+| 2D | T-8320 | Clicking in Edit route | 45 | Neon | 2C | no |
+| 2E | T-8320 | Delete takes out a stop | 30 | Neon | 2D | no |
+| 3.1 | T-8730 | Depots, the simulation. `bus-depots-plan.md`, as are 3.2 to 3.5 | 90 | Astra | 1, T-8607 | no |
+| 3.2 | T-8730 | Depots, placing and panels | 90 | Astra | 2E, 3.1, T-8769 | no, until a player builds one |
+| 3.3 | T-8730 | Door, bays, buses standing inside | 75 | Astra | 3.2 | no |
+| 3.4 | T-8730 | Buses drive there and back | 75 | Astra | 3.3 | no |
+| 3.5 | T-8730 | Depots: wiki, languages | 30 | Neon | 3.4 | no |
+| 4 | T-7723 data | Each zone's share of high hills and of mountains, in the packs (world data's, tree `hillspacks`) | being built, run ready Saturday afternoon | world data's | batch 5's freeze | no, the game ignores it |
+| 5 | T-8776 | One function for a drive's minutes. `T-8776-plan.md` | 50 | started | - | no |
+| 6 | T-8317 | The speed rule (T-8595 is part of it). `T-8317-plan.md` | 80 | Astra, Opus review | 1 | **yes** |
+| 7 | T-7723 buses | Hills in the bus speed. `T-8777-plan.md` | 45 | Astra | 6; its effect needs 4 | **yes** |
+| 8 | T-7723 cars | Hills in the demand model. `T-8778-plan.md` | 60 | Astra | 5; its effect needs 4 | **riders** |
+| 9a | T-8319 | Seats and the 100% load in each vehicle's own row. `T-8319-plan.md` | 75 | Astra | 1, 8, boardstop's landing round | double deckers only |
+| 9b | T-8319 | Coach. Same plan | 60 | Neon | 6, 9a, T-8769 | no |
+| 10 | T-8317 | The hover on average speed, the Modes window, languages. Same plan as 6 | 60 | Neon | 6, T-8607, T-8769 | no |
+| 11 | - | Measure once (section 3) and tune | 60, and the runs | Astra | 1, 4, 6 to 10 | - |
+| 12 | T-8320 F | Roads with separate sides. No plan yet; can wait for a later update | 60 to plan, 90 or more to build | settled in its plan | 2E, played | no |
 
 The minutes are guesses from T-5565 (340 lines) and T-7840 (102 minutes).
 
-**Keeping the movers back: by order.** 1 to 5 and 12 land on master as they are ready. 6 to 10 land one after another, and only once the update before this one has its release branch. Repairs to live players start from the released commit, so master may then hold the new speeds.
-- No switch: it would keep two speed rules side by side, and every landing would have to be tested with both.
-- No waiting tree: `tbus` is 445 commits behind after one day.
-- If 1 goes out in an earlier update, no old line changes. Double deckers bought before landing 6 then drop from 94 to 70 on empty motorways, as all buses do.
+**Side by side.** Four rows that can each go on while the others do; inside a row, one after another:
 
-**T-8595 as its own landing should be dropped.** It was a small step for 0.6. Landing 6 deletes the code it mends, and both would reach players on the same day.
-Keep its test cases for landing 6 (40 km of dense street at 25; a motorway keeps its speed) and don't land its changelog item (`tbus-1`).
+| Row | Order | Files |
+|---|---|---|
+| Riders | 5, 8, 9a | `sim/src/demand/`; 9a also the vehicle tables |
+| Speeds | 6, 7, 9b, 10 | `track/streets.rs`, `Pace` in `track/bus.rs`, then the bus panel |
+| Stops, then depots | 2A to 2E, 3.2 to 3.5 | `busDraw.ts`, the tools, `BusRoute` and `plan_by` in `track/bus.rs` |
+| Depot simulation | 3.1 | `track/building.rs`, `track/net/`, `wasm/buildings.rs` |
 
-**Landing 9 needs more than a table row.** Everyone on a coach sits, and the demand model works seats out as a fixed share of any vehicle; only cable cars are excepted, by name. Seats and the 100% load become columns of the table, the cable car's exception goes, and the double decker gets its real 86 seats (24 until then).
+- 1 and 5 share no file and are being built now. They were the only two that could start before T-8607 and T-8769.
+- Right after 1: **6, 8 and 3.1**. 8 and 3.1 share no file. 6 and 8 share `effective_table.rs`, one line each. 6 and 3.1 share only the test file `wasm/bus_tests.rs` and the docs. 2A can join once T-8607 and T-8769 are in: it changes other functions of `bus.rs` and `wasm/bus.rs` than 6.
+- The one function two rows both change is `bus_quote` (6 and 2C), so 6 goes first. `hill_x` in `shared/mod.rs` comes with 7 or 8, whichever lands first.
+- 9a waits for 8 because both change demand's rules and tests, and for the round with `boardstop`, which changes most of its demand files.
+- **An update cut in the middle has either none or all of 6, 7 and 8**, so that old lines change once. 7 without 8 makes a bus slower than a car on the same mountain road.
+
+**T-8595 doesn't land on its own.** Landing 6 deletes the code it mends. Its two test cases are in `T-8317-plan.md`; its changelog item (`tbus-1`) doesn't land.
 
 ## 3. What it does to existing lines
 
@@ -77,43 +92,24 @@ Keep its test cases for landing 6 (40 km of dense street at 25; a motorway keeps
 
 Related: T-7640 ("bus lines that made money don't suddenly lose it") waits for a player's answer. Look at its save in the same run if it has come.
 
-## 4. The older plans
+## 4. What changed in the older plans
 
-**T-8317-plan.md.** The rule and its figures hold; the two landings don't.
-- Landing 1 is dropped (above). Landing 2 becomes 6 and 10 here, since the rule plus the texts is over 90 minutes.
-- "The top speed is one figure on `BusSize`" becomes a column of the table from landing 1. `Pace` learns the bus type there; landing 6 adds the top speed, also where the drawing tool reads speeds (`wasm/bus.rs:640`).
-- Its line numbers in `bus.rs`, `streets.rs` and their tests are still right (neither file changed since). `service/build.rs` and the Modes window did: search again. The Modes window's bus hover has been worked on since; read it before deleting it.
-- It doesn't know about hills. Leave one place in the speed function where landing 7 divides.
+- **T-7723-plan.md:** the strength (1.5 and 2.5, settled 01-01) and the data half hold. Its bus half is void, since landing 6 deletes what it edits; `T-8777-plan.md` replaces it. Two things differ for players: bus streets slow in hills too (an out of town line with a stop every 400 m takes about 29% longer than today in open mountains), and BRT's faster floor counts in town only. Its car half is now `T-8778-plan.md`.
+- **Hills between two flat ends: settled, they get nothing.** Measured with slope (`T-7723-evidence.md`): 15M people's worth of such commutes against 237M where the rule acts, and the drives there aren't clearly wrong (Dali - Eryuan is 76 minutes in the game and 80 in life; a rule by the line between gives 97). The pairs that raised the question, Dali - Midu and Dali - Binchuan, would gain 4 minutes each of the 33 and 92 they lack; Binchuan's fault is a road far longer than the game's. It would need a figure for every pair of zones.
+- **The design page (`scratch/busdesign/index.html`):** the double decker's price and size are out of date (`T-8318-plan.md` has them). The coach's stand.
+- T-8320 has two notes that look like plans (`-design`, `-plan`), so name `notes/T-8320-plan.md` at launch, and `notes/bus-depots-plan.md` for T-8730. T-7723 has three: one task each for 7 and 8 avoids that.
+- If time runs short: 2A helps every player with a bus. Drop 12 first, then depots as a whole (never depots without the driving buses).
 
-**T-7723-plan.md.** The strength, the data half and the cars half hold. **Its bus half is void once landing 6 is in**: `bus_kmh_at`, `bus_trunk_kmh`, `car_main_kmh`'s bus use, `CAR_TRUNK_KMH` and the highway middle, which it edits, are what landing 6 deletes.
-- New bus half: in the one function, divide the street's or motorway's speed by the hill factor, then apply the floor (25, BRT 35; motorway 35 and 49), then the bus's top speed. A busway keeps its speed. In open mountains a street goes from 50 to the floor of 25 and a motorway from 70 to 44.
-- So "the first and last 2 km are unchanged" holds for cars only. Without the distance from a stop a bus has no such stretch, and sparing streets would leave a bus at 50 where a car does 35. An out of town line with close stops gets slower in hills too, about 29% longer than today in open mountains with a stop every 400 m.
-- "A bus doesn't pass a car because of its floor" is no longer true for BRT on a mountain motorway (49 against 44). It has its own lanes, so that is fine.
-- Split the cars half in two (5 and 8): its own estimate is 100 minutes.
-- **The strength is settled at 1.5 and 2.5.** TASKS.md still says "with a softer figure than planned", and the ask log has "a slight change, not super aggressive" (09:06). She took that back at 09:20 ("ok maybe we can do full first version ... itll be tunable anyways") and chose the map's classes at 10:17.
-- Its own open point stands: two flat ends with hills between get nothing. That is a known gap, not a reason to wait.
+**Files other open trees change too** (trees compared with master, 01-01 late)
 
-**The design page (`scratch/busdesign/index.html`).** The double decker's price and size are out of date after research/bus-types.md (settled, section 5). The coach's figures stand: 55 seats, 60 s a stop, $0.7M, $6 a km, 100 km/h. bus-types.md didn't cover coaches.
-
-**T-8320 and the depots.** Both move no existing line by themselves, so they can land before the movers. Two places touch: the bus line panel (`BusInspector.tsx`) and `toolDelete.ts` change in both, so laying stops goes first. Depots and landing 1 both change `wasm/money.rs`, a few lines each.
-If time runs short: T-8320's first landing (45 minutes) helps every player with a bus, drop wide roads first, then depots as a whole (never depots without the driving buses). T-8320 has two notes that look like plans (`-design`, `-plan`), so its task needs `Plan: notes/T-8320-plan.md`, and T-8730 needs `Plan: notes/bus-depots-plan.md`.
-
-**Files other open work changes too**
-
-| File | Landings here | Open trees and tasks |
+| Tree | Landings it meets | Files |
 |---|---|---|
-| sim/src/track/bus.rs, streets.rs | 1, 2, 6, 7 | stack104, stack105, t4248 (old, kept trees) |
-| sim/src/demand/kernel/mode.rs, demand/api/pass.rs, demand/network.rs | 1, 5, 8, 9 | wayback |
-| sim/src/track/service/build.rs | 1 | stack172; the passing work (T-8652, T-8704, T-8699) |
-| sim/src/track/params.rs | 1 | wikipass |
-| app saveFile.ts, protocolEdits.ts, protocolState.ts | 1 | takingturns, platarrows, t8438 |
-| app clockState.ts | 1 | t8438 |
-| app i18n/messages/en.json, docs/track-and-service.md | 1, 6, 10 | most trees |
-| app busDraw.ts, BusInspector.tsx | 2, 3, 10 | none now |
-| app protocolEdits.ts, turn.test.ts, StationInspector.tsx | 2, 3 | takingturns |
-| pipeline/, checks/pack_gate.py | 4 | world data's runs |
+| sometracks (T-8607) | 1, 2A, 2C, 3.1, 3.2, 10 | protocolState.ts, clockEdits.ts, clockClient.ts, net.rs, wasm/money.rs, issues.ts, texts, docs |
+| turnends (T-8769) | 1, 2A, 2C, 3.2, 9b, 10 | protocolEdits.ts, protocolState.ts, saveFile.ts, clockClient.ts |
+| boardstop, in the round next185 | 5, 8, 9a, 1 | demand's api, kernel tests, trip.rs, network.rs; clockDemand.ts and the demand workers |
+| walkways | 9a, 3.2 | networkTypes.ts, docs/ui-map.md |
+| hillspacks (landing 4) | none | pipeline, pack gate |
+| gap178, regionsmap, shares | 8, 9a | pack.rs, demand-rules.md, texts; all 97 commits behind |
 
-## 5. Question for Anita
-**Depot figures:** 5% saved, 2 km, $0.2M a bus. Asked with a picture.
-
-Not asked, because she has answered: the speed rule, 70 and 100 km/h, the double decker's figures (130 riders, $0.9M, $7 a km, 40 s) and the coach's "in general" (12-31), hills and their strength (01-01). Laying stops has her yes (01-01). Her yes is needed again for the release.
+## 5. Answered
+Anita, 01-01: the depot figures (5%, 2 km, $0.2M a bus), laying stops, hills and their strength. 12-31: the speed rule, 70 and 100 km/h, the double decker and, "in general", the coach. Her yes is needed again for the release. To tell her before then: bus streets slow in hills too, and BRT's speed holds only in town.

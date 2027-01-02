@@ -99,7 +99,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
-- T-8775 [P2] {L:small-fixes} Show the lost graphics box above open windows
+- T-8775 [P2] {L:small-fixes} Show the lost graphics box above open windows (taking, 2027-01-01, agent lostbox)
   - Context: notes/T-7628-leaderboard.md point 4, certain from the code: with a window open (leaderboard, saves) the box sits behind it, Submit feedback can't be clicked and Esc is blocked. The box becomes a modal like every window, open windows stay under it with their text; the kept loss line names them. No player text. Plan: notes/T-8775-plan.md
   - Goal: When the box comes it is on top and its button and keys work; reports name the open window
 - T-4242 [P2] {L:timetables} {waits:T-8763 and T-8764 on master} Weekend riders follow weekend trains
@@ -396,6 +396,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8776 [P2] {L:buses} One function gives a drive's minutes everywhere (taking, 2027-01-01, agent drivefn)
   - Context: First step of the bus update that can start before the double decker (notes/bus-update-plan.md landing 5, for T-7723's hills): a car's speed at each end of a trip comes from one place, no figure changes. Plan: notes/T-8776-plan.md
   - Goal: Hills can be added to driving in one place; every trip figure stays equal to the bit
+- T-8777 [P2] {L:buses} {after:T-8317} Hills slow buses by the map's ground classes
+  - Context: Landing 7 of notes/bus-update-plan.md, Anita's 1.5 and 2.5 from T-7723: inside the one bus speed function. Goes out in the same update as the speed rule and the cars. Plan: notes/T-8777-plan.md
+  - Goal: A bus in high hills or mountains takes about as long as it really does
+- T-8778 [P2] {L:buses} {after:T-8776} Hills slow cars by the map's ground classes
+  - Context: Landing 8 of notes/bus-update-plan.md, Anita's 1.5 and 2.5 from T-7723: in the demand model, so transit gets more riders there. Goes out in the same update as the speed rule and the buses. Plan: notes/T-8778-plan.md
+  - Goal: A drive in hilly country takes about as long as it really does
 - T-8333 [P2] {L:edit-speed} {waits:package F waits for T-8203 and T-8370 on master} Small changes no longer go through the whole network
   - Context: Package F: the sim's whole-list scans, after T-8203 and T-8370.
   - Goal: Pointer, map moves, clock states and edits on a big save do only the changed or visible part, each checked place fixed or named with a reason

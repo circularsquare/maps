@@ -96,16 +96,16 @@ Why nothing simpler works: a straight line over the houses needs no route, and l
 
 | # | What | Minutes | Builder |
 |---|---|---|---|
-| 1 | The simulation: the mark, `DEP1`, `housed`, the saving, the quote. No button yet | 90 | Opus |
-| 2 | The page: the button, placing, the floor on the map, the panel, the line's row, Delete | 90 | Opus |
-| 3 | The door, the aisles and the bays, with the buses standing in them | 75 | Opus |
-| 4 | Buses drive to the depot and back | 75 | Opus |
-| 5 | Wiki, languages | 30 | Sonnet |
+| 1 | The simulation: the mark, `DEP1`, `housed`, the saving, the quote. No button yet | 90 | Astra, and an Opus review: it changes saves |
+| 2 | The page: the button, placing, the floor on the map, the panel, the line's row, Delete | 90 | Astra |
+| 3 | The door, the aisles and the bays, with the buses standing in them | 75 | Astra |
+| 4 | Buses drive to the depot and back | 75 | Astra |
+| 5 | Wiki, languages | 30 | Neon |
 
 360 minutes, 60 more than before the door and the aisle. All five go out in one update, 1 and 2 in one round, 3 and 4 right after. If either is late, the update waits or depots do.
 
 **1.** `building.rs`: the mark; `refusal` skips "no built station" for a depot only; `members` of a depot is empty; `housed`. `wasm/buildings.rs`: `add_building` and `building_quote` take the mark (a new outline has no id to read it from); the quote also gives lines in reach, their buses, and its rows from `housed`; a reader for all rows. `net/costs.rs` and `wasm/kept.rs`: no upkeep on a depot; `kept.rs` keeps the rows. `upgrades.rs` and its callers: a depot's price. `wasm/money.rs`: `money_params` gives the figures; `line_run_rates`: one more factor, from the kept rows, so it becomes `&mut self` and asks for fresh kept money first, as `upkeep` does.
-That changes `run_hour` in `wasm/tests/util.rs` and its callers (bus, balloon, ferry, `t1071`, fleet, blueprint and ground tests), the `Building` literal at `tests/util.rs:950`, and every test that calls `add_building` (`service/inactive_tests.rs:306`, `wasm/demand.rs:308`, `wasm/kept_tests.rs`, `tests/util.rs:596`, `wasm/buildings.rs`).
+That changes `run_hour` in `wasm/tests/util.rs` and its callers (bus, balloon, ferry, `t1071`, fleet, blueprint and ground tests), the `Building` literal at `tests/util.rs:952`, and every test that calls `add_building` (`service/inactive_tests.rs:306`, `wasm/demand.rs:308`, `wasm/kept_tests.rs`, `tests/util.rs:598`, `wasm/buildings.rs`).
 Tests must not raise the count of track tests no rule names, so their cases go into tests already there:
 - `building.rs` `inside_and_gaps`: `housed`, nearest first, a full depot, a line split over two and never counted twice
 - `wasm/buildings.rs` `station_upgrades_passages_and_buildings_pay_upkeep_shared_by_the_lines_stopping_there`: a depot pays none and joins no station; `each_refusal`: a depot needs no station; `buildings_outlive_their_stations_and_ride_in_the_save`: a depot round trips, and a save without one has no `DEP1`
@@ -137,7 +137,7 @@ Check: typecheck and one game run on a small bus line at the hour its service th
 - Changelog: "added bus depots: buses of lines that end nearby drive there when they finish, and cost a bit less to run"
 
 ## 7. Readers (grep on master; owner: `net.buildings`)
-Work for a depot as they are: `net/append.rs:347,547`, `save/blocks/early.rs:391,400`, `save/frame.rs:94`, `wasm/saves.rs:323`, `building.rs:401` (overlap), `building.rs:432` (built value).
+Work for a depot as they are: `net/append.rs:349,555`, `save/blocks/early.rs:391,400`, `save/frame.rs:94`, `wasm/saves.rs:325`, `building.rs:401` (overlap), `building.rs:432` (built value).
 Read members, so an empty list is enough: `complexes.rs:117`, `wasm/demand.rs:21`, `wasm/kept.rs:1293`. Landing 1 checks each.
 **Charge a building with no station, so they must leave depots out:** `net/costs.rs:620-629` and `wasm/kept.rs:1302-1313`.
 `wasm/kept.rs:1254` (the key of passages and buildings) gains the mark.
