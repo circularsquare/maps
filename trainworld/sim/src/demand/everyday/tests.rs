@@ -83,7 +83,7 @@ fn network_kind(a: &mut EverydayApi, distance: f32, tph: [f32; 3], kind: &[u8]) 
 fn cutoff_removes_all_modes_without_replacement_and_keeps_boundary() {
     let (h, b) = fixture(499.0);
     let mut a = EverydayApi::new(&h, &b).unwrap();
-    assert_eq!(a.totals, [0.0, 0.0]);
+    assert_eq!(a.pack.sums.totals, [0.0, 0.0]);
     network(&mut a, 499.0, [12.0; 3]);
     for q in 0..5 {
         assert!(a.solve(q));
@@ -93,8 +93,8 @@ fn cutoff_removes_all_modes_without_replacement_and_keeps_boundary() {
     assert!(a.selection(1, &[1]).iter().all(|&v| v == 0.0));
     let (h, b) = fixture(500.0);
     let a = EverydayApi::new(&h, &b).unwrap();
-    assert!((a.totals[0] - 30.0).abs() < 1e-4);
-    for k in 0..a.destinations.len() {
+    assert!((a.pack.sums.totals[0] - 30.0).abs() < 1e-4);
+    for k in 0..a.pack.destinations.len() {
         if let Some((_, c, d, _, _)) = a.edge(k) {
             assert!(a.distance(c, d) >= 500.0);
         }
@@ -151,7 +151,7 @@ fn purpose_periods_cells_and_assignment_conserve_trip_legs() {
     for q in 0..5 {
         assert!(a.solve(q));
     }
-    let total = a.totals.iter().sum::<f64>() * 2.0;
+    let total = a.pack.sums.totals.iter().sum::<f64>() * 2.0;
     let summaries: Vec<_> = (0..5).map(|q| a.summary(q)).collect();
     assert!((summaries.iter().map(|v| v[1]).sum::<f64>() - total).abs() < 1e-3);
     let modes = a.cell_modes();
@@ -238,12 +238,12 @@ fn school_enrollment_sets_budget_and_only_child_cells_supply_homes() {
     let mut a = EverydayApi::new(&h, &b).unwrap();
     assert_eq!(a.purpose_count(), 3);
     assert!(
-        (a.totals[2] - 90.0).abs() < 1e-3,
+        (a.pack.sums.totals[2] - 90.0).abs() < 1e-3,
         "attendance budget follows enrollment, not resident totals"
     );
     let mut school_edges = 0;
     let mut w = vec![];
-    for k in a.start[2]..a.destinations.len() {
+    for k in a.pack.start[2]..a.pack.destinations.len() {
         if let Some((kind, home, school, wk, _)) = a.edge(k) {
             assert_eq!((kind, home, school), (2, 0, 1));
             school_edges += 1;
@@ -271,7 +271,7 @@ fn school_enrollment_sets_budget_and_only_child_cells_supply_homes() {
     assert!((home_selected[2 * stride..2 * stride + 30].iter().sum::<f32>() - 180.0).abs() < 1e-3);
     let (h, b) = school_fixture(149.0);
     let a = EverydayApi::new(&h, &b).unwrap();
-    assert_eq!(a.totals[2], 0.0);
+    assert_eq!(a.pack.sums.totals[2], 0.0);
 }
 #[test]
 fn short_everyday_trips_walk_what_rail_leaves() {
@@ -288,14 +288,14 @@ fn short_everyday_trips_walk_what_rail_leaves() {
     let mut a = EverydayApi::new(&h.to_string(), &b).unwrap();
     a.engine.params_mut().asc_rail = 20.0;
     network(&mut a, 700.0, [60.0;3]);
-    assert!(a.pairs.len()<a.destinations.iter().filter(|&&v|v!=NONE).count());
+    assert!(a.pairs.len()<a.pack.destinations.iter().filter(|&&v|v!=NONE).count());
     for q in 0..5 { a.solve(q); }
     let modes = a.cell_modes();
     // T-558: with no rail these walk; a train this attractive takes walkers and drivers in
     // proportion, so each cell walks its share of what rail leaves
     for c in 0..2 {
         let total = modes[c]+modes[3+c]+modes[6+c];
-        let pw = a.no_rail(0, c, 2, 700.0-city.x[c], a.ep.home_park_cell(c));
+        let pw = a.no_rail(0, c, 2, 700.0-city.x[c], a.pack.ep.home_park_cell(c));
         // (most of a 600-700 m trip walks, with no head start too: T-3888)
         assert!(pw>0.8, "{pw}");
         assert!(modes[c]>0.1*total, "rail takes some of them");
@@ -335,10 +335,10 @@ fn university_is_optional_independent_and_conserves_purpose_timing() {
     let mut a = EverydayApi::new(&h, &b).unwrap();
     assert_eq!(a.purpose_count(), 4);
     assert_eq!(&a.info()[..9], &old.info());
-    assert_eq!(&a.destinations[..old.destinations.len()], &old.destinations);
+    assert_eq!(&a.pack.destinations[..old.pack.destinations.len()], &old.pack.destinations);
     let uni_total: f32 = 100.0 * ev(UNIVERSITY).rate;
-    assert!((a.totals[3]-uni_total as f64).abs()<1e-4);
-    for k in a.start[3]..a.destinations.len() {
+    assert!((a.pack.sums.totals[3]-uni_total as f64).abs()<1e-4);
+    for k in a.pack.start[3]..a.pack.destinations.len() {
         if let Some((kind, home, campus, _, _)) = a.edge(k) {
             assert_eq!((kind,home,campus),(3,1,0));
         }
@@ -366,10 +366,10 @@ fn university_is_optional_independent_and_conserves_purpose_timing() {
     no_school["arrays"].as_array_mut().unwrap().retain(|v|v["name"]!="school_children" && v["name"]!="school_enrollment");
     let only=EverydayApi::new(&no_school.to_string(),&b).unwrap();
     assert_eq!(only.purpose_count(),4);
-    assert_eq!(only.totals[2],0.0);
-    assert!((only.totals[3]-uni_total as f64).abs()<1e-4);
+    assert_eq!(only.pack.sums.totals[2],0.0);
+    assert!((only.pack.sums.totals[3]-uni_total as f64).abs()<1e-4);
     let (h,b)=university_fixture(149.0);
-    assert_eq!(EverydayApi::new(&h,&b).unwrap().totals[3],0.0);
+    assert_eq!(EverydayApi::new(&h,&b).unwrap().pack.sums.totals[3],0.0);
 }
 /// The pack with the named per-cell arrays set to zero (a place where OSM or the source has
 /// no sites for that purpose).
@@ -392,7 +392,7 @@ fn a_purpose_with_no_sites_opens_empty() {
     let mut a = EverydayApi::new(&zh, &zb).unwrap();
     assert_eq!(a.purpose_count(), 3, "the school slot stays, the empty university is trimmed");
     assert_eq!(&a.info()[..9], &full.info()[..9]);
-    assert_eq!(&a.destinations[..], &full.destinations[..a.destinations.len()]);
+    assert_eq!(&a.pack.destinations[..], &full.pack.destinations[..a.pack.destinations.len()]);
     network(&mut a, 4000.0, [12.0; 3]);
     for q in 0..5 { assert!(a.solve(q)); }
     assert!(a.selection(1, &[0]).iter().all(|v| v.is_finite()));
@@ -401,9 +401,9 @@ fn a_purpose_with_no_sites_opens_empty() {
     let (fh, fb) = zeroed(&fh, &fb, &["errand_jobs"]);
     let mut a = EverydayApi::new(&fh, &fb).unwrap();
     assert_eq!(a.purpose_count(), 6);
-    assert_eq!(a.totals[0], 0.0, "no errand sites: no errand trips");
+    assert_eq!(a.pack.sums.totals[0], 0.0, "no errand sites: no errand trips");
     let (oh, ob) = facility_fixture(&[0.0, 4000.0], Some(&[0.0, 50.0]), Some(&[0.0, 10.0]));
-    assert_eq!(a.totals[1], EverydayApi::new(&oh, &ob).unwrap().totals[1], "social is untouched");
+    assert_eq!(a.pack.sums.totals[1], EverydayApi::new(&oh, &ob).unwrap().pack.sums.totals[1], "social is untouched");
     network(&mut a, 4000.0, [12.0; 3]);
     for q in 0..5 { assert!(a.solve(q)); }
     assert!(a.selection(1, &[1]).iter().all(|v| v.is_finite()));
@@ -430,8 +430,8 @@ fn university_real_pack_preserves_existing_generation() {
     let new=EverydayApi::new(&h,&b).unwrap();
     assert_eq!(old.purpose_count(),3); assert_eq!(new.purpose_count(),4);
     assert_eq!(&new.info()[..9],&old.info());
-    assert_eq!(&new.destinations[..old.destinations.len()],&old.destinations);
-    assert!(new.totals[3]>0.0 && new.totals[3]<=enrolled*0.6+1.0);
+    assert_eq!(&new.pack.destinations[..old.pack.destinations.len()],&old.pack.destinations);
+    assert!(new.pack.sums.totals[3]>0.0 && new.pack.sums.totals[3]<=enrolled*0.6+1.0);
     println!("University real pack: enrolled {enrolled}, outings {}, legs {}, walk share {}, mean km {}; prior generation identical",new.info()[9],new.info()[9]*2.0,new.info()[10],new.info()[11]);
 }
 
@@ -507,14 +507,14 @@ fn selection_reference(a: &EverydayApi, end: u32, cells: &[u32], day: u32) -> Ve
     let day = day as usize;
     let n = a.engine.city.len();
     let stride = 30 + 4 * n;
-    let mut out = vec![0.0; a.totals.len() * stride];
+    let mut out = vec![0.0; a.pack.sums.totals.len() * stride];
     let mut selected = vec![false; n];
     for &c in cells {
         if (c as usize) < n {
             selected[c as usize] = true;
         }
     }
-    for k in 0..a.destinations.len() {
+    for k in 0..a.pack.destinations.len() {
         let Some((kind, c, d, w, pw)) = a.edge(k) else { continue };
         let (near, far) = if end == 0 { (c, d) } else { (d, c) };
         if !selected[near] {
@@ -572,8 +572,8 @@ fn optional_school_inputs_preserve_existing_layers_and_require_both_arrays() {
     let (h, b) = school_fixture(4000.0);
     let new = EverydayApi::new(&h, &b).unwrap();
     assert_eq!(
-        &new.destinations[..old.destinations.len()],
-        &old.destinations
+        &new.pack.destinations[..old.pack.destinations.len()],
+        &old.pack.destinations
     );
     assert_eq!(&new.info()[..6], &old.info());
     let mut h: serde_json::Value = serde_json::from_str(&h).unwrap();
@@ -645,10 +645,10 @@ fn airport_and_medical_purposes_conserve_and_stay_optional() {
     let (h, b) = facility_fixture(&x, Some(&[0.0, 50.0]), Some(&[0.0, 10.0]));
     let mut a = EverydayApi::new(&h, &b).unwrap();
     assert_eq!(a.purpose_count(), 6);
-    assert_eq!((a.totals[2], a.totals[3]), (0.0, 0.0), "no school or university inputs: empty slots");
-    assert!((a.totals[AIRPORT] - 50.0).abs() < 1e-3, "the airport keeps its own trips: {}", a.totals[AIRPORT]);
-    assert!((a.totals[5] - 100.0 * 0.04).abs() < 1e-4, "medical: a rate per resident");
-    for k in 0..a.destinations.len() {
+    assert_eq!((a.pack.sums.totals[2], a.pack.sums.totals[3]), (0.0, 0.0), "no school or university inputs: empty slots");
+    assert!((a.pack.sums.totals[AIRPORT] - 50.0).abs() < 1e-3, "the airport keeps its own trips: {}", a.pack.sums.totals[AIRPORT]);
+    assert!((a.pack.sums.totals[5] - 100.0 * 0.04).abs() < 1e-4, "medical: a rate per resident");
+    for k in 0..a.pack.destinations.len() {
         if let Some((kind, home, site, _, _)) = a.edge(k) {
             if kind >= AIRPORT {
                 assert_eq!((home, site), (0, 1));
@@ -660,14 +660,14 @@ fn airport_and_medical_purposes_conserve_and_stay_optional() {
     let old = EverydayApi::new(&oh, &ob).unwrap();
     assert_eq!(old.purpose_count(), 2);
     assert_eq!(&a.info()[..6], &old.info()[..]);
-    assert_eq!(&a.destinations[..old.destinations.len()], &old.destinations[..]);
+    assert_eq!(&a.pack.destinations[..old.pack.destinations.len()], &old.pack.destinations[..]);
     // timing and selections: legs to and from the airport, outward and return
     network(&mut a, 4000.0, [12.0; 3]);
     for q in 0..5 {
         assert!(a.solve(q));
     }
     // T-4658: the visitors' share of the trips counts the other way round, the terminal at the home end
-    let visitors = a.airport_visitor[0] as f64;
+    let visitors = a.pack.airport_visitor[0] as f64;
     assert!(visitors > 0.0 && visitors < 1.0, "{visitors}");
     let stride = 30 + 4 * 2;
     let timing = |end: u32, cell: u32| {
@@ -683,29 +683,29 @@ fn airport_and_medical_purposes_conserve_and_stay_optional() {
     assert!((timing(0, 0).0 - 50.0 * (1.0 - visitors)).abs() < 1e-3 && (timing(1, 0).0 - 50.0 * visitors).abs() < 1e-3);
     let modes = a.cell_modes();
     let all = modes[..6].iter().sum::<f32>() as f64;
-    assert!((all - 2.0 * a.totals.iter().sum::<f64>()).abs() < 1e-2);
+    assert!((all - 2.0 * a.pack.sums.totals.iter().sum::<f64>()).abs() < 1e-2);
     // the terminals' orientation is the old one: all at the activity end, and the same total
     let old = a.cell_modes_of_day_terminals(AIRPORT as u32, WEEKDAY as u32);
     let (home, act) = (old[..3 * 2].iter().sum::<f32>() as f64, old[3 * 2..6 * 2].iter().sum::<f32>() as f64);
-    assert!((home - act).abs() < 1e-2 && (act - 2.0 * a.totals[AIRPORT]).abs() < 1e-2);
+    assert!((home - act).abs() < 1e-2 && (act - 2.0 * a.pack.sums.totals[AIRPORT]).abs() < 1e-2);
     assert!(old[3 * 2..6 * 2].chunks(2).all(|b| b[0] == 0.0), "no trips end at the first cell: {old:?}");
     let flipped = a.cell_modes_of(AIRPORT as u32);
     let at_hotel: f64 = flipped[3 * 2..6 * 2].chunks(2).map(|b| b[0] as f64).sum();
-    assert!((at_hotel - 2.0 * a.totals[AIRPORT] * visitors).abs() < 1e-2, "{at_hotel}");
+    assert!((at_hotel - 2.0 * a.pack.sums.totals[AIRPORT] * visitors).abs() < 1e-2, "{at_hotel}");
     // optional: airport without medical, and a pack with no airport (Springfield) keeps the slot
     let (h, b) = facility_fixture(&x, Some(&[0.0, 50.0]), None);
     assert_eq!(EverydayApi::new(&h, &b).unwrap().purpose_count(), 5);
     let (h, b) = facility_fixture(&x, Some(&[0.0, 0.0]), Some(&[0.0, 10.0]));
     let a = EverydayApi::new(&h, &b).unwrap();
     assert_eq!(a.purpose_count(), 6);
-    assert_eq!(a.totals[AIRPORT], 0.0);
-    assert!((a.totals[5] - 4.0).abs() < 1e-4);
+    assert_eq!(a.pack.sums.totals[AIRPORT], 0.0);
+    assert!((a.pack.sums.totals[5] - 4.0).abs() < 1e-4);
     // two airports share one home cell's trips by their own totals (to one sample's share)
     let (h, b) = facility_fixture(&[0.0, 3000.0, 10000.0], Some(&[0.0, 30.0, 20.0]), None);
     let a = EverydayApi::new(&h, &b).unwrap();
-    assert!((a.totals[AIRPORT] - 50.0).abs() < 1e-3);
+    assert!((a.pack.sums.totals[AIRPORT] - 50.0).abs() < 1e-3);
     let mut to = [0.0f64; 3];
-    for k in 0..a.destinations.len() {
+    for k in 0..a.pack.destinations.len() {
         if let Some((AIRPORT, _, site, w, _)) = a.edge(k) {
             to[site] += w as f64;
         }
@@ -755,14 +755,14 @@ fn big_airports_reach_farther_and_small_ones_do_not() {
         let (h, b) = far_airport_fixture(trips);
         let a = EverydayApi::new(&h, &b).unwrap();
         let mut out = [0.0f64; 4];
-        for k in 0..a.destinations.len() {
+        for k in 0..a.pack.destinations.len() {
             if let Some((AIRPORT, home, site, w, _)) = a.edge(k) {
                 assert_eq!(site, 0);
                 let d = a.engine.city.x[home];
                 out[(d >= 40_000.0) as usize + (d >= 80_000.0) as usize + (d >= 150_000.0) as usize] += w as f64;
             }
         }
-        (out, a.airport_reach.is_empty())
+        (out, a.pack.airport_reach.is_empty())
     };
     let small = outings(8.0) as f32;
     let (s, plain) = bands(small);
@@ -801,9 +801,9 @@ fn attractions_keep_their_visits_and_stay_optional() {
     assert_eq!(a.purpose_count() as usize, ATTRACTION + 1, "attractions after empty medical");
     let p = everyday(ATTRACTION);
     let weekday = year as f64 * 7.0 / 365.0 / (5.0 + day_rate(SATURDAY, p) + day_rate(SUNDAY, p)) as f64;
-    assert!((a.totals[ATTRACTION] / weekday - 1.0).abs() < 1e-4, "{} against {weekday}", a.totals[ATTRACTION]);
+    assert!((a.pack.sums.totals[ATTRACTION] / weekday - 1.0).abs() < 1e-4, "{} against {weekday}", a.pack.sums.totals[ATTRACTION]);
     assert_eq!(attraction_visits(&commutes.city), vec![0.0, 0.0, 0.0, weekday as f32]);
-    for k in 0..a.destinations.len() {
+    for k in 0..a.pack.destinations.len() {
         if let Some((ATTRACTION, _, site, _, _)) = a.edge(k) {
             assert_eq!(site, 3);
         }
@@ -812,7 +812,7 @@ fn attractions_keep_their_visits_and_stay_optional() {
     let old = EverydayApi::beside(&plain, &h, &b).unwrap();
     assert_eq!(old.purpose_count() as usize, AIRPORT + 1);
     assert_eq!(&a.info()[..3 * (AIRPORT + 1)], &old.info()[..]);
-    assert_eq!(&a.destinations[..old.destinations.len()], &old.destinations[..]);
+    assert_eq!(&a.pack.destinations[..old.pack.destinations.len()], &old.pack.destinations[..]);
     let none = EverydayApi::beside(&with(lod::FINE, &list[..3]), &h, &b).unwrap();
     assert_eq!(none.purpose_count() as usize, AIRPORT + 1);
 }
@@ -923,10 +923,10 @@ fn kept_share_scales_a_zones_outings() {
     };
     let (h2, b2) = per_zone(nz);
     let k = EverydayApi::new(&h2, &b2).unwrap();
-    assert!(a.totals[0] > 0.0 && (k.totals[0] - 0.25 * a.totals[0]).abs() < 1e-6 * a.totals[0]);
-    assert_eq!(k.totals[1], a.totals[1]);
+    assert!(a.pack.sums.totals[0] > 0.0 && (k.pack.sums.totals[0] - 0.25 * a.pack.sums.totals[0]).abs() < 1e-6 * a.pack.sums.totals[0]);
+    assert_eq!(k.pack.sums.totals[1], a.pack.sums.totals[1]);
     let (h3, b3) = per_zone(nz + 1);
-    assert_eq!(EverydayApi::new(&h3, &b3).unwrap().totals[0], a.totals[0]);
+    assert_eq!(EverydayApi::new(&h3, &b3).unwrap().pack.sums.totals[0], a.pack.sums.totals[0]);
 }
 
 /// T-1257: a zone that keeps none of a purpose's outings (every one crosses a zone line) gives
@@ -939,7 +939,7 @@ fn zero_kept_share_leaves_finite_loads() {
     let mut v: serde_json::Value = serde_json::from_str(&h).unwrap();
     v["arrays"].as_array_mut().unwrap().last_mut().unwrap()["per"] = "zone".into();
     let mut a = EverydayApi::new(&v.to_string(), &b).unwrap();
-    assert_eq!(a.totals[0], 0.0);
+    assert_eq!(a.pack.sums.totals[0], 0.0);
     network(&mut a, 4000.0, [12.0; 3]);
     for q in 0..5 {
         assert!(a.solve(q));
@@ -960,14 +960,14 @@ fn parks_share_the_social_destinations() {
     let (h0, b0) = facility_fixture_of(&x, None, None, 1000.0);
     let old = EverydayApi::new(&h0, &b0).unwrap();
     let (h, b) = with_array(&h0, b0.clone(), "park_draw", &[0.0, 0.0]);
-    assert_eq!(EverydayApi::new(&h, &b).unwrap().destinations, old.destinations);
+    assert_eq!(EverydayApi::new(&h, &b).unwrap().pack.destinations, old.pack.destinations);
     let (h, b) = with_array(&h0, b0, "park_draw", &[0.0, 5.0]);
     let a = EverydayApi::new(&h, &b).unwrap();
     // errands unchanged; social outings that reach the park are the only ones over 500 m
-    assert_eq!(&a.destinations[..a.start[1]], &old.destinations[..old.start[1]]);
-    assert_eq!(old.totals[1], 0.0, "home, jobs and leisure all in the one cell: under 500 m");
-    assert!(a.totals[1] > 0.0 && a.totals[1] < 0.25 * 1000.0 * ev(1).rate as f64, "{}", a.totals[1]);
-    for k in a.start[1]..a.start[2] {
+    assert_eq!(&a.pack.destinations[..a.pack.start[1]], &old.pack.destinations[..old.pack.start[1]]);
+    assert_eq!(old.pack.sums.totals[1], 0.0, "home, jobs and leisure all in the one cell: under 500 m");
+    assert!(a.pack.sums.totals[1] > 0.0 && a.pack.sums.totals[1] < 0.25 * 1000.0 * ev(1).rate as f64, "{}", a.pack.sums.totals[1]);
+    for k in a.pack.start[1]..a.pack.start[2] {
         if let Some((kind, home, site, _, _)) = a.edge(k) {
             assert_eq!((kind, home, site), (1, 0, 1));
         }
@@ -1028,7 +1028,7 @@ fn central_destinations_reach_a_dense_centre() {
     };
     let far = |a: &EverydayApi, kind: usize| {
         let (mut all, mut far) = (0.0, 0.0);
-        for k in a.start[kind]..a.start[kind + 1] {
+        for k in a.pack.start[kind]..a.pack.start[kind + 1] {
             if let Some((_, _, d, w, _)) = a.edge(k) {
                 all += w as f64;
                 far += if d == n - 1 { w as f64 } else { 0.0 };
@@ -1088,12 +1088,12 @@ fn outings_weigh_samples_by_their_cells_distance() {
     // share over its spread
     let samples = |a: &EverydayApi, kind: usize| -> Vec<(usize, usize, f64, f64)> {
         let mut out = vec![];
-        for i in 0..a.live[kind].len() {
-            let at = a.first[kind][i] as usize;
-            let seed = cell_seed(a.engine.city.h3[a.live[kind][i] as usize], kind, a.engine.lod.sampling.salt);
-            for k in at..a.first[kind][i + 1] as usize {
-                if a.destinations[k] != NONE {
-                    out.push((i, a.destinations[k] as usize, a.share[k] as f64, a.share[k] as f64 / spread(seed, k - at) as f64));
+        for i in 0..a.pack.live[kind].len() {
+            let at = a.pack.first[kind][i] as usize;
+            let seed = cell_seed(a.engine.city.h3[a.pack.live[kind][i] as usize], kind, a.engine.lod.sampling.salt);
+            for k in at..a.pack.first[kind][i + 1] as usize {
+                if a.pack.destinations[k] != NONE {
+                    out.push((i, a.pack.destinations[k] as usize, a.pack.share[k] as f64, a.pack.share[k] as f64 / spread(seed, k - at) as f64));
                 }
             }
         }
@@ -1103,8 +1103,8 @@ fn outings_weigh_samples_by_their_cells_distance() {
     for kind in [0, 1, AIRPORT, ATTRACTION] {
         let s = samples(&a, kind);
         assert!(!s.is_empty(), "purpose {kind} has samples");
-        for i in (0..a.live[kind].len()).filter(|_| kind == AIRPORT || kind == ATTRACTION) {
-            let count = (a.first[kind][i + 1] - a.first[kind][i]) as f64;
+        for i in (0..a.pack.live[kind].len()).filter(|_| kind == AIRPORT || kind == ATTRACTION) {
+            let count = (a.pack.first[kind][i + 1] - a.pack.first[kind][i]) as f64;
             let mine: Vec<_> = s.iter().filter(|t| t.0 == i).collect();
             let sum: f64 = mine.iter().map(|t| t.2).sum();
             assert!((sum - mine.len() as f64 / count).abs() < 1e-6, "purpose {kind} cell {i}: {sum} of {} / {count}", mine.len());
@@ -1156,8 +1156,8 @@ fn cut_trips_are_not_spread_onto_kept_ones() {
         let mut out = [0.0f64; 3];
         for salt in 0..draws {
             let a = open(near, salt);
-            for k in (a.start[0]..a.start[1]).filter(|&k| a.destinations[k] != NONE) {
-                out[a.destinations[k] as usize] += a.share[k] as f64 / draws as f64;
+            for k in (a.pack.start[0]..a.pack.start[1]).filter(|&k| a.pack.destinations[k] != NONE) {
+                out[a.pack.destinations[k] as usize] += a.pack.share[k] as f64 / draws as f64;
             }
         }
         out
@@ -1179,9 +1179,9 @@ fn trips_per_destination_hold_at_any_sample_count() {
         for salt in 0..draws {
             let a = two(CENTRAL_SHARE, Lod { sampling: Sampling { salt, ..Lod::of(level).unwrap().sampling }, ..Lod::of(level).unwrap() });
             for kind in 0..2 {
-                assert!(samples.contains(&(a.start[kind + 1] - a.start[kind])), "level {level} purpose {kind}");
-                for k in (a.start[kind]..a.start[kind + 1]).filter(|&k| a.destinations[k] != NONE) {
-                    out[kind][a.destinations[k] as usize] += a.share[k] as f64 / draws as f64;
+                assert!(samples.contains(&(a.pack.start[kind + 1] - a.pack.start[kind])), "level {level} purpose {kind}");
+                for k in (a.pack.start[kind]..a.pack.start[kind + 1]).filter(|&k| a.pack.destinations[k] != NONE) {
+                    out[kind][a.pack.destinations[k] as usize] += a.pack.share[k] as f64 / draws as f64;
                 }
             }
         }
@@ -1232,7 +1232,7 @@ fn every_pack_everyday() {
         );
         // the airports' own trips against what the 500 m exclusion and 40-80 km taper keep
         let input: f64 = pack::cell_weights(&h, &b, "airport_trips", a.engine.city.len()).unwrap().map_or(0.0, |v| v.iter().map(|&x| x as f64).sum());
-        println!("  {city} airport: pack {input:.0} outings a day, kept {:.0}", a.totals.get(AIRPORT).copied().unwrap_or(0.0));
+        println!("  {city} airport: pack {input:.0} outings a day, kept {:.0}", a.pack.sums.totals.get(AIRPORT).copied().unwrap_or(0.0));
         // six since T-142's airports and medical visits (Springfield's airport slot is empty)
         assert_eq!(a.purpose_count(), 6, "{city}");
     }
@@ -1240,6 +1240,81 @@ fn every_pack_everyday() {
 
 fn bits(v: &[f32]) -> Vec<u32> {
     v.iter().map(|x| x.to_bits()).collect()
+}
+
+/// docs/demand-runtime.md "Kinds of day", "What an open pack holds": a second set of a zone's commutes and outings on
+/// other trains has a freshly opened set's figures to the bit, its original's stay, and it holds only what its network
+/// takes.
+#[test]
+fn a_twin_on_other_trains_solves_as_a_fresh_set() {
+    let (h, b) = fixture_of(4000.0, 1000.0);
+    let (h, b) = with_array(&h, b, "airport_trips", &[0.0, 50.0]);
+    let (h, b) = with_array(&h, b, "medical_visits", &[0.0, 10.0]);
+    macro_rules! set {
+        ($a:expr, $tph:expr) => {{
+            let t = [30.0, 0.0, 30.0, 0.0, 30.0, 0.0, 0.0, 30.0, 0.0, 30.0, 0.0, 30.0];
+            $a.set_network(&[0.0, 0.0, 4000.0, 0.0], &[2], &[0, 1], &t, &$tph, &[4.0], NetIn::default()).unwrap();
+            $a.set_fare_inputs(FareIn::linear(1.0, 0.1, &[4.0, 0.0, 0.0, 4.0])).unwrap();
+        }};
+    }
+    macro_rules! solve {
+        ($a:expr) => {
+            for q in 0..PERIODS {
+                assert!($a.solve(q));
+                let full: Vec<f32> = [$a.seg(q), $a.board(q), $a.alight(q)].concat().iter().map(|v| v * 100.0).collect();
+                assert!($a.crowd_with_external(q, &full));
+            }
+        };
+    }
+    macro_rules! figures {
+        ($a:expr) => {{
+            let loads = (0..PERIODS).flat_map(|q| [$a.seg(q), $a.board(q), $a.alight(q), $a.entries(q), $a.transfers_in(q), $a.fare_extra(q)].concat()).map(|v| v.to_bits() as u64);
+            // (4 is the solve's ms)
+            let sums = (0..PERIODS).flat_map(|q| [&$a.summary(q)[..4], &$a.summary(q)[5..]].concat()).map(f64::to_bits);
+            let lengths = $a.trip_lengths_day(SATURDAY as u32, 0b11111).into_iter().map(f64::to_bits);
+            loads.chain(sums).chain(lengths).collect::<Vec<u64>>()
+        }};
+    }
+    let bytes = |c: &DemandApi, e: &EverydayApi| {
+        let mut r = crate::demand::mem::Report::default();
+        c.mem_into(&mut r, "", false);
+        e.mem_into(&mut r, "");
+        r.total()
+    };
+    let open = || {
+        let c = DemandApi::new(&h, &b).unwrap();
+        let e = EverydayApi::beside(&c, &h, &b).unwrap();
+        (c, e)
+    };
+    let ((mut c, mut e), (mut fresh_c, mut fresh_e)) = (open(), open());
+    set!(c, [12.0; 3]);
+    set!(e, [12.0; 3]);
+    let (mut twin_c, mut twin_e) = (c.twin(), e.twin());
+    for c in [&mut twin_c, &mut fresh_c] {
+        set!(c, [12.0, 3.0, 1.0]);
+    }
+    for e in [&mut twin_e, &mut fresh_e] {
+        set!(e, [12.0, 3.0, 1.0]);
+    }
+    let set_up = bytes(&fresh_c, &fresh_e);
+    let own = bytes(&c, &e) + bytes(&twin_c, &twin_e) - set_up;
+    assert!(own < set_up, "the twins hold {own} bytes, a set opened on its own {set_up}");
+
+    solve!(c);
+    solve!(e);
+    let (was_c, was_e) = (figures!(c), figures!(e));
+    for c in [&mut twin_c, &mut fresh_c] {
+        solve!(c);
+    }
+    for e in [&mut twin_e, &mut fresh_e] {
+        solve!(e);
+    }
+    assert!((0..PERIODS).all(|q| twin_c.summary(q)[2] > 0.0 && twin_e.summary(q)[2] > 0.0), "rail trips to compare");
+    assert!(figures!(twin_c) == figures!(fresh_c) && figures!(twin_c) != was_c);
+    assert!(figures!(twin_e) == figures!(fresh_e) && figures!(twin_e) != was_e);
+    assert_eq!(bits(&twin_e.part_loads(0)), bits(&fresh_e.part_loads(0)));
+    assert_eq!(bits(&twin_e.cell_modes()), bits(&fresh_e.cell_modes()));
+    assert!(figures!(c) == was_c && figures!(e) == was_e, "the original's figures moved");
 }
 
 fn fan_fixture(h: &str, b: &[u8]) -> EverydayApi {
@@ -1451,15 +1526,15 @@ fn outing_lengths_match_two_times_totals_and_handle_missing_attractions() {
     use crate::demand::purpose::everyday as ev_purpose;
     let (h, b) = fixture(4000.0);
     let a = EverydayApi::new(&h, &b).unwrap();
-    assert!(a.totals.len() < KIND_COUNT, "fixture has fewer than {KIND_COUNT} purposes");
+    assert!(a.pack.sums.totals.len() < KIND_COUNT, "fixture has fewer than {KIND_COUNT} purposes");
     for day in [WEEKDAY, AVERAGE] {
         let bands = a.outing_lengths(day);
-        for k in 0..a.totals.len() {
+        for k in 0..a.pack.sums.totals.len() {
             let got: f64 = bands[k].iter().sum();
-            let want = 2.0 * a.totals[k] * day_rate(day, ev_purpose(k)) as f64;
+            let want = 2.0 * a.pack.sums.totals[k] * day_rate(day, ev_purpose(k)) as f64;
             assert!((got - want).abs() <= 1e-6 * want.max(1.0), "day {day} kind {k}: {got} vs {want}");
         }
-        for k in a.totals.len()..KIND_COUNT {
+        for k in a.pack.sums.totals.len()..KIND_COUNT {
             assert_eq!(bands[k], [0.0; super::super::lengths::N_SURVEY_BANDS], "absent kind {k} should be zero");
         }
     }

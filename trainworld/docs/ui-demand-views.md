@@ -398,7 +398,7 @@ hover and clicks. They do not enlarge the station's click target.
   share of them at the airport end spread over its terminal cells by the cells' own airport legs
   [T-3500], and at the home end over its homes as the other regional trips [T-3503].
   Under Homes and Destinations the airport trips' visitor ends (the jobs and leisure jobs half of
-  the mix, `airport_visitor` in `everyday.rs`) count the other way round [T-4658]: the terminal is
+  the mix, `airport_visitor` in `everyday/opening.rs`) count the other way round [T-4658]: the terminal is
   the home end and the hotel's cell the destination, so hotels show under Destinations. The trip
   explorer counts them the same way. Trips, rides and totals do not move. Across the zone line
   the visitor share is a flat half of each airport leg (`AIRPORT_RESIDENTS` in `everyday.rs`, read through `airport_visitors()`);

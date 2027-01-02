@@ -1796,8 +1796,8 @@ fn commute_lengths_match_two_times_gravity_total() {
     let jobs: f64 = (0..z.n).map(|i| z.jobs[i] * api.work_k[i] as f64).sum();
     assert!((homes / total - 1.0).abs() < 1e-4 && (jobs / total - 1.0).abs() < 1e-4, "{homes} {jobs} {total}");
     let e = small_everyday(&api);
-    assert!(e.totals.iter().sum::<f64>() > 0.0);
-    assert!((0..e.totals.len()).all(|k| e.lens[k * 6 * N_LEN..][..cut].iter().all(|&v| v == 0.0)));
+    assert!(e.pack.sums.totals.iter().sum::<f64>() > 0.0);
+    assert!((0..e.pack.sums.totals.len()).all(|k| e.pack.sums.lens[k * 6 * N_LEN..][..cut].iter().all(|&v| v == 0.0)));
 }
 
 /// T-5980: a one-cell zone's own commuters, all under the cut between cells, walk between zone

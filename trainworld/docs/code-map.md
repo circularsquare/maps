@@ -125,7 +125,7 @@ Built into the demand WASM module. The native tools also use this code.
 - `alloc.rs` counts native allocations. `wasm.rs` has the WASM heap stats and panic hook.
 - `api.rs` and `api/` expose `DemandApi` for commutes. Start at `api/setup.rs`, `api/solve.rs` and `api/pass.rs` for a solve.
 - `border_slice.rs` handles border commuters for job hubs. `cross.rs` covers offline outings across zones, border factors and commute reaches.
-- `everyday.rs`, `everyday/assign.rs`, `everyday/selection.rs`, `everyday/zone_draw.rs`: `EverydayApi`, home-based outings, their assignment, selections and the zone destination draw
+- `everyday.rs`, `everyday/opening.rs`, `everyday/assign.rs`, `everyday/selection.rs`, `everyday/zone_draw.rs`: `EverydayApi`, home-based outings, their opening from a pack, assignment, selections and the zone destination draw
 - `half.rs`: scaled 16-bit half-float tables
 - `intercity/api.rs` defines `IntercityApi`, `intercity/build.rs` defines `MarketPacks`. For the solve see `intercity/market.rs` and `intercity/pass.rs`.
   For corridor files see `intercity/corridor_file.rs`, for the trip explorer `intercity/market_trip.rs`.

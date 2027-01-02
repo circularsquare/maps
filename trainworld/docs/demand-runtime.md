@@ -563,7 +563,9 @@ deals its commute pairs under 1 trip a period in chunks; the same model at a low
 expected trips to each destination, and so its rail, on average its fine figure's. Which zones are fine is "Levels of
 detail" below. A city's everyday layer is opened beside its commutes (`EverydayApi::beside`) and shares their cells,
 zone grid, gravity and routes; its own are the zones' sums of residents and jobs, and the station access and subzones
-built on those weights (not the commute weights), so each network sets up the two layers' subzones separately. The
+built on those weights (not the commute weights), so each network sets up the two layers' subzones separately. `twin` of
+either makes a second set for a network of its own: it shares everything opening worked out (`EverydayPack`, the largest
+part, holds the samples) and has its own subzones, pairs and solved periods. The
 long loops of the opening and of `set_network` run in functions called once per zone or per 16k samples, because a
 browser optimises a WebAssembly function only between calls (a single long call stays in the baseline compiler
 throughout).

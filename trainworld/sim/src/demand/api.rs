@@ -215,7 +215,7 @@ pub struct DemandApi {
     pub(crate) gr: Arc<Gravity>,
     /// The home and work weights station access and subzones are built on in place of
     /// `city.pop` and `city.jobs` (`with_weights`); None for the commutes.
-    weights: Option<(Vec<f32>, Vec<f32>)>,
+    weights: Option<(Arc<Vec<f32>>, Arc<Vec<f32>>)>,
     pub(crate) base: Params,
     /// What the zone pairs' choice with no rail reads (T-558): the commutes' walking with no
     /// rail, by zone pair, for the totals and the pair loop alike.
@@ -325,6 +325,7 @@ impl DemandApi {
 
 /// T-2365: a pack's commutes a day by length with no network: all, walking, and between two land
 /// parts (`LenSums` each; `DemandApi::len_base`).
+#[derive(Clone)]
 struct LenBase {
     trips: LenSums,
     walk: LenSums,

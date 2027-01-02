@@ -277,13 +277,13 @@ pub fn fold_to_survey_bands(bins: &[f64], factor: f64, out: &mut [f64; N_SURVEY_
 
 impl super::everyday::EverydayApi {
     /// T-5849: everyday outing legs a day kept in the pack per purpose (`purpose::KINDS` order),
-    /// folded into `SURVEY_BAND_EDGES_KM` (`2.0 * day_rate(day, everyday(k))` times `self.lens`).
+    /// folded into `SURVEY_BAND_EDGES_KM` (`2.0 * day_rate(day, everyday(k))` times `self.pack.sums.lens`).
     /// Packs with fewer than `KIND_COUNT` purposes (e.g. no attractions in reach) leave absent kinds at 0.
     pub fn outing_lengths(&self, day: usize) -> [[f64; N_SURVEY_BANDS]; super::everyday::KIND_COUNT] {
         let mut out = [[0.0; N_SURVEY_BANDS]; super::everyday::KIND_COUNT];
-        for k in 0..self.totals.len().min(super::everyday::KIND_COUNT) {
+        for k in 0..self.pack.sums.totals.len().min(super::everyday::KIND_COUNT) {
             let o = k * 6 * N_LEN;
-            if let Some(bins) = self.lens.get(o..o + N_LEN) {
+            if let Some(bins) = self.pack.sums.lens.get(o..o + N_LEN) {
                 fold_to_survey_bands(bins, 2.0 * super::days::day_rate(day, super::purpose::everyday(k)) as f64, &mut out[k]);
             }
         }

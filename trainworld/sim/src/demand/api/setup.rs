@@ -142,6 +142,42 @@ impl DemandApi {
         Ok(DemandApi { city: Arc::new(city), residents, z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, shown: None, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fares: FareInputs::default(), open_ms: now_ms() - t0, same: 0, layout_same: false, reusable: false, lod, len_base: std::cell::OnceCell::new() })
     }
 
+    /// A second set of the same people with no network yet, for one of its own, on the parameters as they stand:
+    /// what opening worked out from the pack is shared, but for the small sums by zone.
+    pub fn twin(&self) -> DemandApi {
+        DemandApi {
+            shown: None,
+            city: self.city.clone(),
+            residents: self.residents,
+            z: self.z.clone(),
+            gr: self.gr.clone(),
+            weights: self.weights.clone(),
+            base: self.base.clone(),
+            nr: self.nr.clone(),
+            walk_all: self.walk_all,
+            walk_home_zone: self.walk_home_zone.clone(),
+            walk_work_zone: self.walk_work_zone.clone(),
+            unr_all: self.unr_all,
+            unr_home: self.unr_home.clone(),
+            unr_work: self.unr_work.clone(),
+            home_k: self.home_k.clone(),
+            work_k: self.work_k.clone(),
+            svc: None,
+            sz: None,
+            want: vec![],
+            od_st: vec![],
+            od_at: vec![],
+            per: (0..PERIODS).map(|_| None).collect(),
+            fares: FareInputs::default(),
+            open_ms: 0.0,
+            same: 0,
+            layout_same: false,
+            reusable: false,
+            lod: self.lod,
+            len_base: self.len_base.clone(),
+        }
+    }
+
     pub fn level(&self) -> u32 {
         self.lod.level
     }

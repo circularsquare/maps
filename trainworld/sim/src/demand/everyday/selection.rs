@@ -95,7 +95,7 @@ impl EverydayApi {
     pub(super) fn selection_day(&self, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
         let n = self.engine.city.len();
         let stride = 30 + 4 * n;
-        let mut out = vec![0.0; self.totals.len() * stride];
+        let mut out = vec![0.0; self.pack.sums.totals.len() * stride];
         for (kind, (timing, far, legs, _)) in self.selection_parts(None, end, cells, day, u32::MAX).into_iter().enumerate() {
             let base = kind * stride;
             out[base..base + 30].copy_from_slice(&timing);
@@ -122,17 +122,17 @@ impl EverydayApi {
         let sorted: Vec<usize> = (0..n).filter(|&c| selected[c]).collect();
         // a far cell's slot in this kind's lists
         let mut slot = vec![NONE; n];
-        let kinds = self.totals.len();
+        let kinds = self.pack.sums.totals.len();
         let mut parts = Vec::with_capacity(kinds);
         for kind in 0..kinds {
-            let (a, b) = (self.start[kind], self.start[kind + 1]);
+            let (a, b) = (self.pack.start[kind], self.pack.start[kind + 1]);
             let mut timing = [0f32; 30];
             let mut far_cells: Vec<u32> = vec![];
             let mut legs: Vec<f32> = vec![];
             // an airport's visitor share (T-4658) is counted with its ends the other way round (`flipped`)
             let mut visit = |k: usize, flipped: bool| {
                 let Some((kind, c, d, w, pw)) = self.edge(k) else { return };
-                let f = if self.flips(kind) { self.airport_visitor[c] } else { 0.0 };
+                let f = if self.flips(kind) { self.pack.airport_visitor[c] } else { 0.0 };
                 let w = w * if flipped { f } else { 1.0 - f };
                 let (near, far) = if (end == 0) != flipped { (c, d) } else { (d, c) };
                 if !selected[near] || (flipped && !(f > 0.0)) {
@@ -175,22 +175,22 @@ impl EverydayApi {
             if self.flips(kind) {
                 // either end of a sample can be the selected one: every sample is looked at, both ways
                 for k in a..b {
-                    if self.destinations[k] != NONE {
+                    if self.pack.destinations[k] != NONE {
                         visit(k, false);
                         visit(k, true);
                     }
                 }
             } else if fixed_is_near {
                 for &c in &sorted {
-                    if let Ok(i) = self.live[kind].binary_search(&(c as u32)) {
-                        for k in self.first[kind][i] as usize..self.first[kind][i + 1] as usize {
+                    if let Ok(i) = self.pack.live[kind].binary_search(&(c as u32)) {
+                        for k in self.pack.first[kind][i] as usize..self.pack.first[kind][i + 1] as usize {
                             visit(k, false);
                         }
                     }
                 }
             } else {
                 for k in a..b {
-                    let d = self.destinations[k];
+                    let d = self.pack.destinations[k];
                     if d != NONE && selected[d as usize] {
                         visit(k, false);
                     }

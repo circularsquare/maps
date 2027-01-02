@@ -264,37 +264,7 @@ impl DemandApi {
             z.pop[zi] += pop[c] as f64;
             z.jobs[zi] += jobs[c] as f64;
         }
-        DemandApi {
-            shown: None,
-            city: self.city.clone(),
-            residents: self.residents,
-            z: Arc::new(z),
-            gr: self.gr.clone(),
-            weights: Some((pop, jobs)),
-            base: self.base.clone(),
-            nr: self.nr.clone(),
-            walk_all: self.walk_all,
-            walk_home_zone: self.walk_home_zone.clone(),
-            walk_work_zone: self.walk_work_zone.clone(),
-            unr_all: self.unr_all,
-            unr_home: self.unr_home.clone(),
-            unr_work: self.unr_work.clone(),
-            home_k: self.home_k.clone(),
-            work_k: self.work_k.clone(),
-            svc: None,
-            sz: None,
-            want: vec![],
-            od_st: vec![],
-            od_at: vec![],
-            per: (0..PERIODS).map(|_| None).collect(),
-            fares: FareInputs::default(),
-            open_ms: 0.0,
-            same: 0,
-            layout_same: false,
-            reusable: false,
-            lod: self.lod,
-            len_base: std::cell::OnceCell::new(),
-        }
+        DemandApi { z: Arc::new(z), weights: Some((Arc::new(pop), Arc::new(jobs))), len_base: std::cell::OnceCell::new(), ..self.twin() }
     }
     /// The home weights access and subzones are built on (`with_weights`).
     pub(crate) fn pop(&self) -> &[f32] {

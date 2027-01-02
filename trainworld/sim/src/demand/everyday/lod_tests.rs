@@ -136,13 +136,13 @@ fn levels_fine_is_today_coarse_keeps_rail() {
     let today = {
         let mut a = DemandApi::new(&h, &b).unwrap();
         let mut e = EverydayApi::beside(&a, &h, &b).unwrap();
-        (e.destinations.clone(), day_of(&mut a, &mut e, &net))
+        (e.pack.destinations.clone(), day_of(&mut a, &mut e, &net))
     };
     let mut a = DemandApi::at_level(&h, &b, lod::FINE, &[]).unwrap();
     assert_eq!(a.level(), lod::FINE);
     let mut e = EverydayApi::beside(&a, &h, &b).unwrap();
     assert_eq!(e.level(), lod::FINE);
-    assert!(e.destinations == today.0, "the fine samples are today's");
+    assert!(e.pack.destinations == today.0, "the fine samples are today's");
     let fine = day_of(&mut a, &mut e, &net);
     let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
     assert!(bits(&fine.0) == bits(&today.1 .0) && bits(&fine.1) == bits(&today.1 .1), "fine figures to the bit");
@@ -163,7 +163,7 @@ fn levels_fine_is_today_coarse_keeps_rail() {
     // both levels over the same draws (draw 0 is the game's): one draw of fine is itself as far
     // from the mean as the bound
     let draws = 4;
-    let fine0 = (rail(&fine.0), e.destinations.len());
+    let fine0 = (rail(&fine.0), e.pack.destinations.len());
     let mean = |level: u32, reuse0: Option<([f64; 3], usize)>| -> ([f64; 3], usize) {
         let (mut sum, mut samples) = ([0.0; 3], 0);
         for salt in 0..draws {
@@ -174,13 +174,13 @@ fn levels_fine_is_today_coarse_keeps_rail() {
                     let mut lod = Lod::of(level).unwrap();
                     lod.sampling.salt = salt;
                     let (mut a, mut e) = open(&h, &b, lod);
-                    (rail(&day_of(&mut a, &mut e, &net).0), e.destinations.len())
+                    (rail(&day_of(&mut a, &mut e, &net).0), e.pack.destinations.len())
                 }
             } else {
                 let mut lod = Lod::of(level).unwrap();
                 lod.sampling.salt = salt;
                 let (mut a, mut e) = open(&h, &b, lod);
-                (rail(&day_of(&mut a, &mut e, &net).0), e.destinations.len())
+                (rail(&day_of(&mut a, &mut e, &net).0), e.pack.destinations.len())
             };
             samples += n;
             for k in 0..3 {
