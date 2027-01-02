@@ -1,1 +1,42 @@
-[]
+[
+  {
+    "id": "a-2027-01-01-77",
+    "title": "Satellite pictures without seams, and a message to Earth Genome",
+    "text": "1. The free satellite pictures for the download no longer show straight lines where two squares meet: left before, right after, in C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\review\\satellite-seams.png. Are the right ones good enough? 2. Would you read the message to Earth Genome in C:\\Users\\anita\\projects\\maps\\trainworld\\notes\\T-8741-message.txt, change what you like, and send it to info@earthgenome.org? Making the whole world reads about 2.4 TB from them once, hence asking first. It would run on a rented machine for about 14 to 32 dollars, which I ask you about separately once it works for one country.",
+    "since": "2027-01-01",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-01-78",
+    "title": "One zone for Scranton and Wilkes-Barre?",
+    "text": "A player asked for Scranton and Wilkes-Barre to be one zone. Today they are two: Scranton's reaches east to Kingston and Monticello in New York, Wilkes-Barre's west to Williamsport and Lock Haven. Joined, without those two New York counties (Ulster and Sullivan), it has about 1.43 million people. The two counties, 260,000 people, would become their own zone; giving them to New York's zone means building New York City again. Commuting fits: 10 percent of Scranton's workers go to Wilkes-Barre's county, and 18 to 22 percent of the two counties' workers go to New York's zone. Map: C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\batchready\\scranton-wilkes-barre.png. Join them, with Kingston and Monticello as their own zone? I'd do it. It would go with Turkey, Africa and the rest of the US.",
+    "since": "2027-01-01",
+    "by": "world data orch 14",
+    "role": "world"
+  },
+  {
+    "id": "a-2027-01-01-80",
+    "title": "Pictures for the three bus types",
+    "text": "A bus line now picks its bus by picture instead of by word: standard, articulated, double decker, in C:\\Users\\anita\\projects\\maps\\artifacts\\trainworld\\scratch\\doubledeck\\bus-row.png (left panel, the Bus row, with the double decker's hover). Are the articulated and double decker pictures clear at that size?",
+    "since": "2027-01-01",
+    "by": "orch14",
+    "role": "main"
+  },
+  {
+    "id": "a-2027-01-02-1",
+    "title": "Two map files for the Amazon?",
+    "text": "Ten districts in the Brazilian Amazon with 436,000 people are in no zone, for example Oriximina, Alenquer and Obidos near Santarem. Altamira, Itaituba and Tefe (355,000 people) would become zones of their own. It needs two OpenStreetMap files from download.geofabrik.de: norte (163 MB) and centro-oeste (213 MB), deleted after use. May I download them? They would go in with the Americas.",
+    "since": "2027-01-02",
+    "by": "world data orch 14",
+    "role": "world"
+  },
+  {
+    "id": "a-2027-01-02-2",
+    "title": "Water rule: planned track is never refused at Construct",
+    "text": "The 100 m you chose stays. What changes follows from your 01-01 answer that nothing should refuse planned track once its place is downloaded: water stops you while you draw or drag, never at Construct, on the website too. Row R120 now: 'Track at ground level, other than street tram track, is refused over more than 100 m of unbroken water.' New: 'Drawing or changing ground level track, other than street tram track, is refused over more than 100 m of unbroken water.' Planned track whose place turns out to be water is then built at the price over water, and that price is shown first. Is the new wording fine? I'd say yes.",
+    "since": "2027-01-02",
+    "by": "orch14",
+    "role": "main"
+  }
+]

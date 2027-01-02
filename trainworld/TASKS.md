@@ -121,7 +121,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8740 [P3] {L:steam} Hills and real railways packed per place for the download
   - Context: notes/T-8736-plan.md: hills at zoom 12 (1 MB Singapore, 28 MB New York), railways per country (up to 49 MB). Try the hill packer on Singapore and Toronto first; read the railway sources' terms that are unread. Anita 01-01 wants them in the first release.
   - Goal: A downloaded place has its hills and real railways without internet, within the licences
-- T-8741 [P3] {L:steam} Free satellite pictures are made for one country
+- T-8741 [P3] {L:steam} Free satellite pictures are made for one country (taking, 2027-01-02, agent satellite)
   - Context: Hong Kong first (at most 442 MB from Earth Genome, polite pace), then Puerto Rico. A worker builds the program and downloads nothing; the orchestrator runs it after landing. The whole world needs a rented machine (her own yes, 14-32 dollars) and Earth Genome's answer. Plan: notes/T-8741-plan.md
   - Goal: One country's tiles to zoom 14 look like the samples, with size and time measured
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
@@ -212,7 +212,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8687 and T-8684 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8234 [P3] {L:passing-tracks} Trains trap each other on single track (taking, 2027-01-01, agent trapped)
+- T-8234 [P3] {L:passing-tracks} Trains trap each other on single track
   - Context: Two players: Qiufen at a switchback, Connor at Braintree with a save (Discord 1586381753667428384). Trains stand facing each other for good. Same landing: a late train turning back partway leaves at once, its turnaround cut to nothing. Anita 01-01: clear fixes first. Plan and check (pass, fixes in): notes/T-8234-plan.md
   - Goal: No two trains wait for each other on single track, and a late train turning back partway stands at least 60 s
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
@@ -290,6 +290,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8737 [P2] {L:schematic} Players can adjust their schematic map by hand
   - Context: Anita 01-01: many players love their schematic maps, export them and fix them in an image editor. She wants nudging lines, stations and maybe water in the game, easier than an image editor but still powerful. Design first, with pictures.
   - Goal: Anita has picked a design from pictures, and a plan says how the changes survive edits to the network
+- T-8789 [P2] {L:translations} Texts added since 0.6 get their translations
+  - Context: checks/i18n.mjs gives 15 faults, all on tripInspector.noRail: T-8687 added its noWayBack reason in English only (b7d36e98b), and smoke stays red until it is in. Do it in one run with the other texts since 0.6: double deckers, tram stops on tram track, bus stop buttons, monorail below ground.
+  - Goal: i18n.mjs has no fault, and every text since 0.6 is in all 15 languages
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} {waits:world data: tiles and realgraph rebuilt, after the 51 cities} Lines under construction and abandoned stations in the real network
@@ -490,7 +493,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8770 [P2] {L:track-rework} Monorail can go underground
+- T-8770 [P2] {L:track-rework} Monorail can go underground (taking, 2027-01-02, agent monodeep)
   - Context: Anita 01-01 ~22:00: 'we should probably let monorail go underground oops. turns out they do that a lot irl', then 'actually maybe same cost as normal trains would be fine'. A player asked too (Discord 21:16). Levels as trains, full train price and hill surcharge below ground. Plan: notes/T-8770-plan.md
   - Goal: Monorail track and stations can be built below ground at the price of normal train track there
 - T-8771 [P2] {L:track-rework} The greyed Tram button names a wrong list
