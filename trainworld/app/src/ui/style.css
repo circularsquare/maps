@@ -924,11 +924,26 @@ input:where([type=checkbox], [type=radio]):disabled { opacity: 0.35; cursor: def
 /* (justify-self: a total wider than its column grows toward the start, so its end stays in line) */
 .ds-num { grid-area: num; align-self: center; justify-self: end; text-align: end; font-variant-numeric: tabular-nums; }
 .ds-narrow { display: none; }
-.ds-between { --arc-mid: #b5a89c; margin-top: 14px; }
-:root[data-shade="dark"] .ds-between { --arc-mid: #a79a92; }
+.ds-between {
+  --arc-mid: #b5a89c; --holiday-0: #f5ebcb; --holiday-1: #efcb52; --holiday-2: #cf8f0e; --holiday-3: #7d4406; --town: #6b5d56;
+  margin-top: 14px;
+}
+:root[data-shade="dark"] .ds-between { --arc-mid: #a79a92; --holiday-0: #4a4231; --holiday-1: #8f752a; --holiday-2: #dcae2b; --holiday-3: #ffeba0; --town: #d9cec7; }
+.ds-between.ds-regions { --arc-mid: #5a4c45; }
+:root[data-shade="dark"] .ds-between.ds-regions { --arc-mid: #f4f0ee; }
 .ds-between-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; font-size: 14px; }
 .ds-map { display: block; margin: 8px 0; overflow: hidden; stroke: none; }
 .ds-coast { fill: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+.ds-region { stroke: var(--bg); stroke-width: 0.8; stroke-linejoin: round; fill-rule: evenodd; }
+.ds-far { fill: var(--bg); stroke: var(--rule); }
+.ds-far ~ .ds-region { stroke-width: 0.4; }
+.ds-lit { fill: none; stroke: var(--text); stroke-width: 1.2; stroke-linejoin: round; }
+.ds-town { fill: var(--town); fill-opacity: 0.5; stroke: var(--bg); stroke-width: 0.8; }
+.ds-note { margin-top: 4px; font-size: 12px; }
+.ds-wait { display: grid; place-items: center; }
+.ds-between-head .group { max-width: 100%; }
+.ds-between-head .btn:has(.ds-country) { flex: 0 1 auto; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.ds-country { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-arc { fill: none; stroke-linecap: round; }
 .ds-dot { fill: color-mix(in srgb, var(--text) 75%, var(--bg)); }
 .ds-key { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-inline-end: 28px; }

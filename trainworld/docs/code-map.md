@@ -213,7 +213,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `purposes.ts`, `transitModes.ts`, `splitTip.ts`: purpose/mode labels and split hover
 - `purposeTable.ts`: generated from `sim/src/demand/purpose.rs` (`write_purpose_table`): purpose keys, crossing kinds, day rates and period shares
 - `demandSheet.ts`: the Demand window's rows: a city's trips by type and length, and each type's hours
-- `countryArcs.ts`: the trips between countries on that window's map (`country-arcs.json`, `pipeline/country_arcs.py`)
+- `countryArcs.ts`: the trips between countries and the hotels by region on that window's map (`country-arcs.json`, `pipeline/country_arcs.py`)
 - `effectiveTime.ts`: the Navigation window's example trips and every mode's cost and share by distance
 - `effectiveTable.ts`: generated from `sim/src/demand/kernel/effective_table.rs` (`write_effective_table`): the demand rules and ride times behind them
 - `trip.ts`: trip explorer state, averaging, period merge
@@ -388,7 +388,7 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
   In `saveRun.tsx` storage writes wait for each other so a slow read can leave other choices open.
 - Account, community and feedback start at `AccountPanel.tsx`, `Community.tsx` and `FeedbackPanel.tsx`.
 - For a loading problem check `app/page-start.js` before `LoadingScreen.tsx`. See `map/pageLogo.ts` for the inline logo, `loading-card.css` for the map card and `style.css`, `style-inspector.css`, `style-main.css` and `style-screens.css` for UI styles.
-- `HelpPanel.tsx` opens the explainers: `ModesSheet.tsx`, `DemandSheet.tsx` (drawings in `demandScenes.tsx`, its map in `CountryArcs.tsx`), `EffectiveTimeSheet.tsx` (titled Navigation) and `TrackSheet.tsx`.
+- `HelpPanel.tsx` opens the explainers: `ModesSheet.tsx`, `DemandSheet.tsx` (drawings in `demandScenes.tsx`, its map in `CountryArcs.tsx`, one country's regions in `CountryRegions.tsx`, what the two share in `countryMap.tsx`), `EffectiveTimeSheet.tsx` (titled Navigation) and `TrackSheet.tsx`.
 - `Modal.tsx`, `widgets.tsx`, `tip.ts` and `scroller.ts` are shared. Keys, SVG bullets and focus holds live under `game/` (`app/src/game/keys.ts`, `app/src/game/bullet.ts`, `app/src/game/blurHold.ts`).
 
 #### inspector/

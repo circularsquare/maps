@@ -651,6 +651,18 @@ in view on the day shown, which its Day buttons change as the Settings row does 
   dot or land clear of arcs, the country's own tag. A mouse press is always for the country under it. A finger has no hover,
   so its tap shows an arc within 16 px, unless it is on a dot or the pinned country.
 - **Pairs never shown** are `NO_ARC` in `pipeline/country_arcs.py`; their trips are left out of the totals too.
+- **One country's regions** (`ui/CountryRegions.tsx`) are the map's fourth button, named after the pinned country, else the country of
+  the city in view; a country of one region has none. A region's color is the share of its visitors on long trips who are on
+  holiday, those from abroad included (`marketRule.ts` `countryVisitors`, by the same rule as every holiday figure; at least 25%, the
+  ordinary trip's part). The share is the same every day; the tag's visitors follow the day shown. Never a multiple of what a region would get without hotels:
+  it reads as that many times the trips. The regions draw first in plain land color and take their colors together.
+- **Its dots** are hotel towns by rooms, which say why: the country's 40 biggest of 1,000 rooms or more within 20 km, those under a
+  bigger dot left out. They take no pointer.
+- **Pointing at a region, or pinning it with a click or tap,** works as for a country on the world map, by the same code
+  (`ui/countryMap.tsx`): arcs as thick and as many, to the other regions of its country, and the same ways to let go. Its figures are the
+  long trips both ways on the day shown, without commutes (`countryArcs.ts` `regionArcs`). The arcs are one color, as no border changes
+  them. An arc to a far region goes into its box. The pin ends when the map changes; the fourth button keeps its country.
+- **Far regions** (main land over 300 km from the rest) get a box clear of other land, in a corner where one is free, when the rest is then drawn 1.2 times bigger or more.
 
 **The Navigation window** (`ui/EffectiveTimeSheet.tsx`, its figures in `game/effectiveTime.ts`) also opens from the trip panel's "?"
 beside Effective time, with the trip left selected behind it: why a rider takes the train, the car or a plane.

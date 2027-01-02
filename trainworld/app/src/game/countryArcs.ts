@@ -4,20 +4,27 @@
 import { signal } from "@preact/signals";
 import { patientFetch } from "../workers/patientFetch";
 import { acrossTrips, commuteX } from "./borderMults";
-import { borderX } from "./marketRule";
+import type { City } from "./cities";
+import { borderX, longDay, placeTrips } from "./marketRule";
 
 interface Table {
   countries: [code: string, lon: number, lat: number, long: number, commuters: number][];
   pairs: [key: string, long: number, commuters: number, multiplier: number][];
   grid: { step: number; north: number; width: number; runs: number[] };
   land: { q: number; rings: number[][] };
+  /** by country and zone; absent from a file made without the hotels */
+  regions?: Record<string, Record<string, RegionHotels>>;
 }
+/** T-8563: a region's hotel rooms, then its hotel towns */
+export type RegionHotels = [rooms: number, ...towns: [lon: number, lat: number, rooms: number][]];
 export interface Country { code: string; lon: number; lat: number; long: number; commuters: number; /** too small for a cell of the grid */ tiny: boolean }
 export interface ArcsMap {
   countries: Map<string, Country>;
   pairs: Table["pairs"];
   /** the code of the country whose land is there */
   landAt: (lon: number, lat: number) => string | undefined;
+  /** the hotels of each country of two regions or more, by zone */
+  regions: Record<string, Record<string, RegionHotels>>;
   /** coastlines, [lon, lat] */
   land: [number, number][][];
 }
@@ -35,7 +42,7 @@ export function loadCountryArcs() {
     .catch((err) => { console.error(err); loading = null; });
 }
 
-function open({ countries, pairs, grid, land }: Table): ArcsMap {
+function open({ countries, pairs, grid, land, regions = {} }: Table): ArcsMap {
   const cells = new Uint16Array(grid.runs.reduce((s, n, i) => (i % 2 ? s + n : s), 0)), seen = new Set<number>();
   for (let i = 0, at = 0; i < grid.runs.length; i += 2) {
     seen.add(grid.runs[i]);
@@ -43,6 +50,7 @@ function open({ countries, pairs, grid, land }: Table): ArcsMap {
   }
   return {
     pairs,
+    regions,
     countries: new Map(countries.map(([code, lon, lat, long, commuters], i) => [code, { code, lon, lat, long, commuters, tiny: !seen.has(i + 1) }])),
     landAt: (lon, lat) => {
       const x = Math.floor((((lon + 180) % 360 + 360) % 360) / grid.step), y = Math.floor((grid.north - lat) / grid.step);
@@ -84,7 +92,17 @@ export function arcsOn(m: ArcsMap, day: number): Arcs {
 }
 
 /** The arcs country `code` shows when it is pointed at. */
-export function arcsFrom(arcs: Arcs, code: string): Arc[] {
-  const all = arcs.of.get(code) ?? [], big = all.filter((p) => p.trips >= FLOOR).slice(0, MOST);
+export const arcsFrom = (arcs: Arcs, code: string) => biggest(arcs.of.get(code) ?? []);
+/** T-8563: the arcs region `of` shows, to others of its country: long trips both ways, as between countries. Worked out when asked
+ * for, as it is one pair a region; none before the market rows are in. */
+export function regionArcs(of: City, regions: City[], day: number): Arc[] {
+  const rate = 2 * longDay(day);
+  return biggest(regions.filter((r) => r !== of)
+    .map((r) => ({ key: `${of.id}|${r.id}`, a: of.id, b: r.id, trips: rate * placeTrips(of.place, r.place), multiplier: 1 }))
+    .sort((p, q) => q.trips - p.trips));
+}
+/** The ones of `all`, most trips first, that are drawn together. */
+function biggest(all: Arc[]): Arc[] {
+  const big = all.filter((p) => p.trips >= FLOOR).slice(0, MOST);
   return big.length >= LEAST ? big : all.slice(0, LEAST).filter((p) => p.trips >= LEAST_FLOOR);
 }

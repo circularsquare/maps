@@ -18,7 +18,8 @@ import { worldView } from "../game/worldTotals";
 import { farTrips, lengthsOf, wantLengths } from "../game/zoneLengths";
 import { t, type MessageKey } from "../i18n";
 import { tPlace } from "../i18n/places";
-import { CountryArcs, unpinCountry } from "./CountryArcs";
+import { CountryArcs } from "./CountryArcs";
+import { unpinShown } from "./countryMap";
 import { DayChoice } from "./DayChoice";
 import { Landscape, SceneTile } from "./demandScenes";
 import { Timing } from "./inspector/PurposeBreakdown";
@@ -141,13 +142,13 @@ function Sheet() {
         </div>
       </div>;
     })}
-    {!marketOff() && <CountryArcs />}
+    {!marketOff() && <CountryArcs home={city?.country ?? null} />}
   </>;
 }
 
 export function DemandSheet() {
   return <Modal open={demandOpen.value} onClose={() => (demandOpen.value = false)} title={t("demandSheet.title")} head={<DayChoice />} cls="demand-panel"
-    onEscape={() => { if (!unpinCountry()) demandOpen.value = false; }}>
+    onEscape={() => { if (!unpinShown()) demandOpen.value = false; }}>
     <Sheet />
   </Modal>;
 }

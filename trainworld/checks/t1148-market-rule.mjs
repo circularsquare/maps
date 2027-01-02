@@ -3,7 +3,7 @@
 // places (near ones, far ones by road, across the Channel, to and from Hokkaido, across seas), the
 // distance, the car's minutes to the far place, the reference minutes, the corridor's plane and car
 // shares, the trips a day and the share of them that are holidays; and the longer trips' period shares on every kind of day; and
-// Norway's pairs in the Demand window's table (pipeline/country_arcs.py), where the tree has one; and Toronto's whole corridor
+// Norway's pairs in the Demand window's table (pipeline/country_arcs.py), where the tree has one; Japan's visitors by region; and Toronto's whole corridor
 // table, which the city's views read from the rows before anything is solved. Run after
 // any change to the market's rule on either side.
 //   node trainworld/checks/t1148-market-rule.mjs
@@ -132,6 +132,18 @@ for (const [cc, total] of totals) {
   const long = sum ? rule.borderLong(['NO', cc].sort().join('|'), sum, 1) : 0;
   if (!near(long, total, 1e-6)) fail('NO-' + cc + ': country ' + long + ' vs places ' + total);
 }
+// T-8563: Japan's visitors by region are the trips between its places, each counted where it goes
+const japan = [...row.values()].filter((r) => r.country === 'JP').map((r) => r.place), visitors = await rule.countryVisitors('JP');
+const held = { home: 0, homeHolidays: 0 }, all = { home: 0, homeHolidays: 0 }, before = fails;
+for (const v of visitors.values()) for (const k in held) held[k] += v[k];
+for (const a of japan) for (const b of japan) if (a < b) {
+  const t = rule.placeTrips(a, b);
+  all.home += t;
+  all.homeHolidays += t * rule.holidayShare(a, b);
+}
+if (visitors.size !== japan.length || !(all.home > 0)) fail(`Japan: visitors of ${visitors.size} places of ${japan.length}`);
+for (const k in held) if (!near(held[k], all[k], 1e-6, 1e-9)) fail(`Japan's visitors, ${k}: ${held[k]} against the pairs' ${all[k]}`);
+console.log(`${fails > before ? 'FAIL' : 'PASS'} t1148 Japan's visitors: ${held.home.toFixed(0)} a day over ${visitors.size} regions, ${held.homeHolidays.toFixed(0)} on holiday`);
 // within what the table's three figures leave out
 const table = new URL('../app/src/game/country-arcs.json', import.meta.url);
 if (existsSync(table)) {

@@ -460,8 +460,9 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
 - **Freeze** (T-928, T-5897): a solve with no market failure and no other run live ends with
   `pipeline/freeze.py`, which hard-links every file a production build copies from data/packs (the routed drives' table
   included, T-2054), and copies every `freeze.GAME` file but `country-arcs.json`, which it makes from the frozen registry, market rows and
-  outlines (`pipeline/country_arcs.py`; none for a world of one country), and the shares in `attractions.json`, which it works out again from the
-  frozen packs (`pipeline/attraction_shares.py`) and puts in the checkout's copy too (with `--force`, without the zones that lack a file), into
+  outlines and from `data/built/hotels/rooms.json.gz` (`pipeline/country_arcs.py`; none for a world of one country, and no regions map
+  without the hotel file), and the shares in `attractions.json`, which it works out again from the frozen packs
+  (`pipeline/attraction_shares.py`) and puts in the checkout's copy too (with `--force`, without the zones that lack a file), into
   `data/frozen/<stamp>/` (hard links), checks that the frozen game json fits its own packs and `market-drives.bin`
   (`pack_integrity.check`, recording `pack_fit` in `manifest.json` and refusing mismatches unless `--force`), then syncs
   master's game json from that freeze (`run_commit.sync`). A publish during a later

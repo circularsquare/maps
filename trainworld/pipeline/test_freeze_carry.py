@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent))
+import country_arcs  # noqa: E402
 import freeze  # noqa: E402
 import run_commit  # noqa: E402
 import zone_successors  # noqa: E402
@@ -138,8 +139,17 @@ class CountryArcs(unittest.TestCase):
             self.assertEqual(got["pairs"], [["FR|GB", 100, 7, 0.5]])
             self.assertEqual([c[0] for c in got["countries"]], ["FR", "GB"])
             self.assertIn(1, got["grid"]["runs"][::2])
+            self.assertNotIn("regions", got, "no hotel file in this root")
             self.assertIn("game/country-arcs.json", json.loads((path / "manifest.json").read_text(encoding="utf-8"))["files"])
             self.assertEqual(freeze.check(path), [])
+
+    def test_hotels_by_region_and_town(self):
+        # two squares side by side, the first with a hole; c is alone in its country
+        outlines = {"q": 10, "zones": {"a": [[0, 0, 10, 0, 0, 10, -10, 0], [4, 4, 2, 0, 0, 2, -2, 0]], "b": [[10, 0, 10, 0, 0, 10, -10, 0]],
+                                       "c": [[50, 0, 10, 0, 0, 10, -10, 0]]}}
+        cells = [[0.95, 0.5, 900], [1.11, 0.5, 300], [0.5, 0.5, 5000], [1.8, 0.5, 900], [5.5, 0.5, 9000]]
+        got = country_arcs.regions({"a": {"country": "FR"}, "b": {"country": "FR"}, "c": {"country": "GB"}}, outlines, cells)
+        self.assertEqual(got, {"FR": {"a": [900, [0.99, 0.5, 1200]], "b": [1200]}})
 
     def test_no_older_table_comes_along(self):
         with tempfile.TemporaryDirectory() as tmp:

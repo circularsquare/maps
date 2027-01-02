@@ -576,22 +576,26 @@ export function placeTrips(a: number, b: number): number {
   return 0.5 * (directed(p, q, pairFactors(p, q, km), gr, tl) + directed(q, p, pairFactors(q, p, km), gr, tl));
 }
 
-/** The share of two places' longer trips, both ways together, that are holidays (sim `holiday_parts`): `HOLIDAY_B` of
- * a trip's ordinary draw and all of its destination's holiday extra; 0 where either has no row. */
+/** A place's row with its holiday extra alone to draw visitors by, for those from its country or from abroad. */
+function holidayDraw(to: MarketRow, abroad: boolean): MarketRow {
+  const v = (abroad ? to.hx : to.hh) ?? 0, part = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0;
+  return { ...to, a: Math.max(0, to.a - to.pop * Math.min(to.inc, 1) ** RULE.eps), ta: to.ta * part };
+}
+/** One direction's trips over `km`, and the holiday share of them (`extra`: `holidayDraw` of `to`): `HOLIDAY_B` of a trip's
+ * ordinary draw and all of its destination's holiday extra. Near places' trips come from the rows (`placeTrips`), so theirs
+ * here count only against the other way's. */
+function way(from: MarketRow, to: MarketRow, extra: MarketRow, km: number): [number, number] {
+  const near = km < RULE.near_km, gr = near ? 1 : ground(km), tl = near ? 0 : tail(km), least = HOLIDAY_B[from.country === to.country ? 0 : 1];
+  const f = pairFactors(from, to, km), whole = directed(from, to, f, gr, tl);
+  return [whole, whole > 0 ? least + ((1 - least) * directed(from, extra, f, gr, tl)) / whole : least];
+}
+/** The share of two places' longer trips, both ways together, that are holidays (sim `holiday_parts`); 0 where either
+ * has no row. */
 export function holidayShare(a: number, b: number): number {
   const p = marketRow(a), q = marketRow(b);
   if (!p || !q) return 0;
-  const abroad = p.country !== q.country, least = HOLIDAY_B[abroad ? 1 : 0];
-  const km = placeKm(p, q), near = km < RULE.near_km;
-  const gr = near ? 1 : ground(km), tl = near ? 0 : tail(km);
-  const part = (v = 0) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
-  // one direction's trips and the holiday share of them
-  const way = (from: MarketRow, to: MarketRow): [number, number] => {
-    const f = pairFactors(from, to, km), whole = directed(from, to, f, gr, tl);
-    const extra = { ...to, a: Math.max(0, to.a - to.pop * Math.min(to.inc, 1) ** RULE.eps), ta: to.ta * part(abroad ? to.hx : to.hh) };
-    return [whole, whole > 0 ? least + ((1 - least) * directed(from, extra, f, gr, tl)) / whole : least];
-  };
-  const [ab, out] = way(p, q), [ba, home] = way(q, p);
+  const abroad = p.country !== q.country, km = placeKm(p, q);
+  const [ab, out] = way(p, q, holidayDraw(q, abroad), km), [ba, home] = way(q, p, holidayDraw(p, abroad), km);
   const res = ab + ba > 0 ? ab / (ab + ba) : 0.5;
   return res * out + (1 - res) * home;
 }
@@ -655,6 +659,21 @@ function acrossOf(r: Map<number, MarketRow>): Across {
   across = { of: r, a };
   return a;
 }
+/** Rows `i` and `j`'s `placeKm` */
+function kmAcross({ u }: Across, i: number, j: number): number {
+  const c = Math.hypot(u[3 * i] - u[3 * j], u[3 * i + 1] - u[3 * j + 1], u[3 * i + 2] - u[3 * j + 2]);
+  return ((2 * EARTH_R) / 1000) * Math.asin(Math.min(c / 2, 1));
+}
+/** Rows `i` and `j`'s stored trips each way where they are near, the border's multiplier left out */
+function nearAcross(x: Across, i: number, j: number): number {
+  const of = (k: number) => (x.near[k] ??= new Map(x.all[k].near.map(([q, t]) => [q, t])));
+  return of(i).get(x.all[j].place) ?? of(j).get(x.all[i].place) ?? 0;
+}
+/** Waits a moment once it has been 12 ms since the last wait, so the page keeps drawing under a long sum. */
+function breather(): () => Promise<void> | void {
+  let t0 = performance.now();
+  return () => (performance.now() - t0 > 12 ? new Promise<void>((r) => setTimeout(r, 0)).then(() => { t0 = performance.now(); }) : undefined);
+}
 
 const sumsOf = new Map<string, Promise<Map<string, BorderSums>>>();
 /** Country `a`'s border sums with every other country with rows (none for a country with none), worked out once, in
@@ -677,8 +696,7 @@ const countRows = (c: string) => { let n = 0; for (const r of rows!.values()) if
 
 async function workSums(a: string): Promise<Map<string, BorderSums>> {
   if (!(await loadMarketRows()) || !rows) throw new Error("market rows");
-  const x = acrossOf(rows), { all, u, byPlace } = x, n = all.length;
-  const nearOf = (i: number) => (x.near[i] ??= new Map(all[i].near.map(([q, t]) => [q, t])));
+  const x = acrossOf(rows), { all, byPlace } = x, n = all.length;
   const codes = [...new Set(all.map((r) => r.country))], ci = new Map(codes.map((c, i) => [c, i]));
   const cOf = Int32Array.from(all, (r) => ci.get(r.country)!), me = ci.get(a) ?? -1;
   const outN = codes.map((b) => borderNumber(a, b)), backN = codes.map((b) => borderNumber(b, a));
@@ -689,17 +707,15 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
     const key = namedKey(from, to);
     if (key) l.named.set(key, (l.named.get(key) ?? 0) + k);
   };
-  let t0 = performance.now();
+  const rest = breather();
   for (let i = 0; i < n; i++) {
     if (cOf[i] !== me) continue;
     for (let j = 0; j < n; j++) {
       const cj = cOf[j];
       if (cj === me) continue;
-      const c = Math.hypot(u[3 * i] - u[3 * j], u[3 * i + 1] - u[3 * j + 1], u[3 * i + 2] - u[3 * j + 2]);
-      const km = ((2 * EARTH_R) / 1000) * Math.asin(Math.min(c / 2, 1));
-      const p = all[i], q = all[j], sum = lists[cj];
+      const km = kmAcross(x, i, j), p = all[i], q = all[j], sum = lists[cj];
       if (km < RULE.near_km) {
-        const t = nearOf(i).get(all[j].place) ?? nearOf(j).get(all[i].place) ?? 0;
+        const t = nearAcross(x, i, j);
         if (!(t > 0)) continue;
         // The ground curve cancels in the split, even for centres below its onset.
         const dpq = free(p, q, km, 1, 0), dqp = free(q, p, km, 1, 0);
@@ -714,7 +730,7 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
       }
     }
     for (const [w, k] of all[i].commute ?? []) { const j = byPlace.get(w); if (j !== undefined && cOf[j] !== me) work(lists[cOf[j]], all[i].place, w, k); }
-    if (performance.now() - t0 > 12) { await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
+    await rest();
   }
   for (let j = 0; j < n; j++) {
     if (cOf[j] === me) continue;
@@ -725,6 +741,44 @@ async function workSums(a: string): Promise<Map<string, BorderSums>> {
     if (a > codes[c]) [l.out, l.back] = [l.back, l.out];
     if (c !== me && (l.out + l.back > 0 || l.commuters > 0)) out.set(codes[c], l);
   });
+  return out;
+}
+
+/** T-8563: a place's visitors, as stored trips each way, and the ones on holiday */
+export interface Visitors { home: number; homeHolidays: number; abroad: number; abroadHolidays: number }
+let visitorsOf: { country: string; borders: typeof borderRatios.value; got: Promise<Map<number, Visitors>> } | null = null;
+/** Country `code`'s visitors by place at the player's border multipliers: `placeTrips` with every other place, the part of them
+ * that come to it. The last country asked about is kept, and the work is sliced as in `countrySums`. */
+export function countryVisitors(code: string): Promise<Map<number, Visitors>> {
+  const borders = borderRatios.value;
+  if (visitorsOf?.country !== code || visitorsOf.borders !== borders) {
+    const own = (visitorsOf = { country: code, borders, got: workVisitors(code) });
+    own.got.catch(() => { if (visitorsOf === own) visitorsOf = null; });
+  }
+  return visitorsOf.got;
+}
+async function workVisitors(code: string): Promise<Map<number, Visitors>> {
+  if (!(await loadMarketRows()) || !rows) throw new Error("market rows");
+  const x = acrossOf(rows), { all } = x, out = new Map<number, Visitors>(), rest = breather();
+  for (let i = 0; i < all.length; i++) {
+    const to = all[i];
+    if (to.country !== code) continue;
+    const v: Visitors = { home: 0, homeHolidays: 0, abroad: 0, abroadHolidays: 0 }, draw = [holidayDraw(to, false), holidayDraw(to, true)];
+    for (let j = 0; j < all.length; j++) {
+      if (j === i) continue;
+      const from = all[j], abroad = from.country !== code, km = kmAcross(x, i, j);
+      let [trips, holidays] = way(from, to, draw[abroad ? 1 : 0], km);
+      if (!(trips > 0)) continue;
+      if (km < RULE.near_km) {
+        const t = nearAcross(x, i, j);
+        trips = t > 0 ? (t * borderX(from.country, code) * trips) / (trips + directed(to, from, pairFactors(to, from, km), 1, 0)) : 0;
+      } else trips *= 0.5;
+      if (abroad) (v.abroad += trips), (v.abroadHolidays += trips * holidays);
+      else (v.home += trips), (v.homeHolidays += trips * holidays);
+    }
+    out.set(to.place, v);
+    await rest();
+  }
   return out;
 }
 

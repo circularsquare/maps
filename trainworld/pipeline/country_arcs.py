@@ -1,4 +1,5 @@
-"""T-8511: the trips between countries for the Demand window's map, `app/src/game/country-arcs.json`.
+"""T-8511: the trips between countries for the Demand window's map, `app/src/game/country-arcs.json`, and T-8563: each
+country's hotels for its map of regions.
 
     python pipeline/country_arcs.py --tree    from the newest freeze, into a worktree's own app/src/game (never landed)
 
@@ -11,7 +12,10 @@ pairs      ["AA|BB", longer trips both ways, commuters both ways, border multipl
 grid       the country at each `step` degrees from 180 W and `north`, as runs [number, length, ...]: 0 none, else 1 + the
            place in `countries`
 land       coastlines, each ring a point and then steps, in 1/`q` degrees
+regions    {country: {zone: [hotel rooms, [lon, lat, rooms] of each hotel town]}}, countries of two zones or more; the key is
+           left out where there is no hotel file
 """
+import gzip
 import json
 import sys
 from pathlib import Path
@@ -21,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "country-arcs.json"
 LAND = ROOT / "data/raw/world_field/ne_10m_land.zip"
+HOTELS = "data/built/hotels/rooms.json.gz"  # from a root (pipeline/hotel_rooms.py)
 # Pairs never drawn nor counted in a country's total: nobody crosses these borders.
 NO_ARC = ("KP|KR", "RU|UA")
 # A country's pairs kept: its biggest MOST of FLOOR trips, and at least its LEAST biggest.
@@ -29,6 +34,8 @@ STEP, NORTH, SOUTH = 0.5, 78, -57
 Q = 5
 SIMPLIFY, SMALLEST = 0.15, 0.3  # degrees, square degrees
 EARTH_KM = 6371.0088
+# A hotel town is the rooms within TOWN_KM of its fullest place; a country keeps its TOWNS biggest of TOWN_ROOMS or more.
+TOWN_KM, TOWNS, TOWN_ROOMS = 20, 40, 1000
 
 
 def sig(v, n=3):
@@ -153,8 +160,71 @@ def land():
     return {"q": Q, "rings": out}
 
 
-def table(reg, rows, outlines):
+def zones_of(outlines, points, ids):
+    """Each point's index in `ids`, the zone whose outline holds it (even-odd over the zone's rings), or -1."""
+    import numpy as np
+    import shapely
+    rings, owner = [], []
+    for k, z in enumerate(ids):
+        for r in outlines["zones"].get(z, ()):
+            if len(r) >= 6:
+                rings.append(shapely.Polygon(np.cumsum(np.array(r).reshape(-1, 2), 0) / outlines["q"]))
+                owner.append(k)
+    out = np.full(len(points), -1)
+    if rings:
+        ring, point = shapely.STRtree(shapely.points(points)).query(np.array(rings), predicate="contains")
+        held, n = np.unique(np.array(owner)[ring] * len(points) + point, return_counts=True)
+        held = held[n % 2 == 1]
+        out[held % len(points)] = held // len(points)
+    return out
+
+
+def hotel_towns(cells):
+    """[lon, lat, rooms] of the biggest towns of `cells` (the same columns), biggest first, gathered from the fullest place on."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+    lon, lat = np.radians(cells[:, 0]), np.radians(cells[:, 1])
+    at = np.stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)], 1)
+    near = cKDTree(at).query_ball_point(at, TOWN_KM / EARTH_KM)
+    left, out = cells[:, 2].copy(), []
+    around = np.array([left[n].sum() for n in near])
+    while len(out) < TOWNS and len(around) and around.max() >= TOWN_ROOMS:
+        mine = np.array(near[int(around.argmax())])
+        mine = mine[left[mine] > 0]
+        rooms = left[mine].sum()
+        x, y, z = left[mine] @ at[mine]
+        out.append((float(np.degrees(np.arctan2(y, x))), float(np.degrees(np.arctan2(z, np.hypot(x, y)))), float(rooms), mine, left[mine]))
+        left[mine] = 0
+        for j in {j for i in mine for j in near[i]}:
+            around[j] = left[near[j]].sum()
+    return out
+
+
+def regions(rows, outlines, cells):
+    """The `regions` key: `rows` {zone: market row}, `cells` [lon, lat, rooms]. A town is its country's alone, and is listed
+    under the zone with most of its rooms."""
+    import numpy as np
+    cells, ids = np.array(cells, float).reshape(-1, 3), list(rows)
+    zone = zones_of(outlines, cells[:, :2], ids)
+    countries = {}
+    for k, z in enumerate(ids):
+        countries.setdefault(rows[z]["country"], []).append(k)
+    out = {}
+    for c, mine in sorted(countries.items()):
+        if len(mine) < 2:
+            continue
+        here = np.flatnonzero(np.isin(zone, mine))
+        rooms = np.bincount(zone[here], cells[here, 2], len(ids))
+        got = out[c] = {ids[k]: [sig(float(rooms[k]))] for k in mine}
+        for lon, lat, n, part, share in hotel_towns(cells[here]):
+            most = int(np.bincount(zone[here][part], share).argmax())
+            got[ids[most]].append([round(lon, 2), round(lat, 2), sig(n)])
+    return out
+
+
+def table(reg, rows, outlines, cells=None):
     """The file's content; None for a world of one country, which has no trips between any."""
+    zones = {c["id"]: rows[c["id"]] for c in reg["cities"] if c["id"] in rows}
     rows = market_rows(reg, rows)
     if len({r["country"] for r in rows}) < 2:
         return None
@@ -178,14 +248,16 @@ def table(reg, rows, outlines):
     at = centres(rows, codes)
     return {"countries": [[c, *at[c], *(sig(v, 4) for v in total[c])] for c in codes],
             "pairs": [pairs[key] for key in sorted(keep)],
-            "grid": country_grid(reg, outlines, codes), "land": land()}
+            "grid": country_grid(reg, outlines, codes), "land": land(),
+            **({} if cells is None else {"regions": regions(zones, outlines, cells)})}
 
 
-def write(game, packs, out):
-    """The table of the game json in the folder `game` and the outlines in `packs` into the folder `out`; False where
-    there is none."""
+def write(game, packs, out, hotels):
+    """The table of the game json in the folder `game`, the outlines in `packs` and the hotel file `hotels` (may be missing) into
+    the folder `out`; False where there is none."""
     read = lambda f: json.loads(f.read_text(encoding="utf-8"))
-    got = table(read(game / "registry.json"), read(game / "market-rows.json"), read(packs / "outlines.json"))
+    got = table(read(game / "registry.json"), read(game / "market-rows.json"), read(packs / "outlines.json"),
+                json.loads(gzip.decompress(hotels.read_bytes()))["cells"] if hotels.exists() else None)
     if got is None:
         return False
     import shared_lock
@@ -198,10 +270,9 @@ def main(argv):
         sys.exit(__doc__)
     if (ROOT.parent / ".git").is_dir():
         sys.exit("--tree writes a worktree's own copy; master's comes from a freeze")
-    import gzip
     import freeze
     frozen, game = freeze.pick(ROOT), ROOT / "app/src/game"
-    if not write(frozen / "game", frozen / "packs", game):
+    if not write(frozen / "game", frozen / "packs", game, ROOT / HOTELS):
         sys.exit(f"{frozen.name}: one country, no pairs")
     out = game / NAME
     got = json.loads(out.read_text(encoding="utf-8"))

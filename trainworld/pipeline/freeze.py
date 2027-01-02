@@ -460,7 +460,7 @@ def _freeze(root, label, force, forced_live, fit_held):
     listed = sights.stat().st_mtime_ns if sights.exists() else None
     # T-8511, T-8614: made from the freeze's own files, so an older copy never comes along
     try:
-        country_arcs.write(tmp / "game", tmp / "packs", tmp / "game")
+        country_arcs.write(tmp / "game", tmp / "packs", tmp / "game", Path(root) / country_arcs.HOTELS)
         if listed:
             attraction_shares.write(sights, tmp / "packs", tmp / "game/registry.json", root / "pipeline", missing)
     except Exception:
