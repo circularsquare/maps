@@ -34,8 +34,37 @@ Derived state: none. Edit time: none. Track rules: none.
 ## Production files
 trainworld/app/src/ui/Blueprint.tsx#typeOptions
 trainworld/app/src/i18n/context.json
-trainworld/app/src/i18n/messages/
-trainworld/app/src/i18n/sources/
+trainworld/app/src/i18n/messages/ar.json
+trainworld/app/src/i18n/messages/ca.json
+trainworld/app/src/i18n/messages/de.json
+trainworld/app/src/i18n/messages/en.json
+trainworld/app/src/i18n/messages/es.json
+trainworld/app/src/i18n/messages/fr.json
+trainworld/app/src/i18n/messages/id.json
+trainworld/app/src/i18n/messages/it.json
+trainworld/app/src/i18n/messages/ja.json
+trainworld/app/src/i18n/messages/ko.json
+trainworld/app/src/i18n/messages/pl.json
+trainworld/app/src/i18n/messages/pt.json
+trainworld/app/src/i18n/messages/ru.json
+trainworld/app/src/i18n/messages/tr.json
+trainworld/app/src/i18n/messages/zh-Hans.json
+trainworld/app/src/i18n/messages/zh-TW.json
+trainworld/app/src/i18n/sources/ar.json
+trainworld/app/src/i18n/sources/ca.json
+trainworld/app/src/i18n/sources/de.json
+trainworld/app/src/i18n/sources/es.json
+trainworld/app/src/i18n/sources/fr.json
+trainworld/app/src/i18n/sources/id.json
+trainworld/app/src/i18n/sources/it.json
+trainworld/app/src/i18n/sources/ja.json
+trainworld/app/src/i18n/sources/ko.json
+trainworld/app/src/i18n/sources/pl.json
+trainworld/app/src/i18n/sources/pt.json
+trainworld/app/src/i18n/sources/ru.json
+trainworld/app/src/i18n/sources/tr.json
+trainworld/app/src/i18n/sources/zh-Hans.json
+trainworld/app/src/i18n/sources/zh-TW.json
 trainworld/docs/ui-building.md
 
 ## Estimate
