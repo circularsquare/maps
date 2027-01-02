@@ -5,10 +5,10 @@
 
 import type { MessageKey } from "../i18n"; // type only: this worker sends keys
 import { deleteClips, leaseSlot, readStored, readSync, slotName, SlotTakenError, type SlotLease, type StoredSave } from "./saveFile";
-import { adoptShared, ownCopy, readShared, shareSlot } from "./sharedSlot";
+import { adoptShared, ownCopy, readShared, shareSlot, unshareSlot } from "./sharedSlot";
 import { confirmShared, fetchShared, GAP_MS, newTurn, saveShared, writeShared, type SharedSave, type TurnNews } from "./cloud";
 import { confirmed, copyOf, decide, owed, unsent, type Facts, type MapCopy, type Side, type TurnShown, type Wanting } from "./turn";
-import { autosave, cloudAfterWrite, gameRecord, heldFrom, hold, publishSlots, saves, setTurn, slotHost, takeClips, tellTabs } from "./slots";
+import { autosave, cloudAfterWrite, cloudKick, gameRecord, heldFrom, hold, publishSlots, saves, setTurn, slotHost, takeClips, tellTabs } from "./slots";
 import { editOf } from "./versions";
 import { panicState } from "./clockPanic";
 import type { ToClock } from "./protocol";
@@ -23,6 +23,8 @@ const IDLE_MS = 10 * 60_000;
 const NAMES_MS = 1000;
 /** the player is told that the server can't be reached after this long, as the server gives a silent page's turn away then */
 const UNSURE_MS = 3 * 60_000;
+/** how long a leaving page waits for its last save */
+const LEAVE_MS = 5000;
 
 /** The facts about the map in hand. The turn id, what was sent and the version stand in the slot's record too. */
 interface Hand {
@@ -52,8 +54,9 @@ interface Hand {
   last?: Facts["last"];
   news?: TurnNews;
   shows?: TurnShown;
-  /** `turnReason` as the page last had it */
+  /** `turnReason` as the page last had it, and whether the turn can go back without a save (`sayAlone`) */
   said: string;
+  alone: boolean;
   /** Date.now() of the first check without an answer since the last one with (0: none), and whether the player was told */
   silentAt: number;
   silenceTold: boolean;
@@ -93,8 +96,9 @@ const theirs = (h: Hand) => locked() && !h.slot ? undefined : h.written.edit;
 const owes = (h: Hand) => owed(memory(h), theirs(h));
 /** whoever waits gets the turn in 40 s whatever this page does */
 const goesNow = (h: Hand) => !!h.news?.wanted?.now;
-/** nothing more can be built here: the track model has stopped, or it is a friend's map and a mod is on, whose save is refused */
-const cantBuild = (h: Hand) => panicState.modelDown || (h.lent && slotHost().modded());
+/** nothing more can be built here: the track model has stopped, another account has signed in, or it is a friend's map and a mod is
+ * on, whose save is refused. (Signed out, the player builds on: it may be them who signs in again.) */
+const cantBuild = (h: Hand) => panicState.modelDown || (!!saves.cloudCtx && saves.cloudCtx.acct !== h.acct) || (h.lent && slotHost().modded());
 /** When a save that didn't go through (`failedAt`) is tried again. One the server refused waits the usual gap, and only someone
  * about to get the turn shortens that. */
 const againAt = (h: Hand) => h.failedAt + (goesNow(h) ? SOON_MS : h.refused ? GAP_MS : CHECK_MS);
@@ -122,11 +126,25 @@ function sayWhy(h: Hand) {
   if (saves.turn) void publishSlots();
   slotHost().send({ kind: "turn", shows: h.shows, why });
 }
+/** Whether the server has all there is here, told to the page's main thread when it changes: it can still send one check once the page
+ * closes, when this worker is gone. */
+function sayAlone(h: Hand) {
+  const alone = locked() && !spent(h) && !owes(h) && !h.slot && !slotOwes(h);
+  if (alone === h.alone) return;
+  h.alone = alone;
+  slotHost().send({ kind: "turn", shows: h.shows, alone });
+}
+/** The player changed the game. */
+export function mapEdited() {
+  const h = mapInHand();
+  if (h?.alone) sayAlone(h);
+}
 
 /** What the page sends next, and what it shows. It repeats the check by itself until told otherwise. */
 function ask(h: Hand, inMs = CHECK_MS) {
   if (mapInHand() !== h || h.closed) return;
   sayWhy(h);
+  sayAlone(h);
   slotHost().send({
     kind: "turn", shows: h.shows,
     ask: {
@@ -142,7 +160,7 @@ function letGo(h: Hand, done: boolean, shown: { shows?: TurnShown; tell?: string
   clearTimeout(h.timer);
   if (hand === h) hand = null;
   slotHost().send({
-    kind: "turn", ask: null, ...shown,
+    kind: "turn", ask: null, alone: false, ...shown,
     last: done && h.turn && !h.closed ? { map: h.map, acct: h.acct, turn: h.turn } : undefined,
   });
 }
@@ -160,7 +178,7 @@ function takeInHand(key: string, { stored, rec }: NonNullable<Awaited<ReturnType
     key, map: rec.shared.map, acct: rec.shared.acct, lent: !!rec.local, closed: false, base: copyOf(stored, rec),
     write: stored.write ?? "", written: { edit: editOf(stored), at: stored.at }, strange: false,
     turn: rec.shared.turn, wanting: locked() ? "free" : "no", want: false, n: 0, job: Promise.resolve(), giving: null,
-    stuck: false, kept: false, copying: false, uncopiedAt: 0, openedAt: 0, said: "", silentAt: 0, silenceTold: false, upAt: rec.upAt ?? 0, failedAt: 0,
+    stuck: false, kept: false, copying: false, uncopiedAt: 0, openedAt: 0, said: "", alone: false, silentAt: 0, silenceTold: false, upAt: rec.upAt ?? 0, failedAt: 0,
   };
 }
 
@@ -184,8 +202,10 @@ export function mapOpened() {
 /** The account's game in slot `key`, which is in hand, is the shared map `map`. Called in the account's queue, so no upload of
  * it as an ordinary game is under way. */
 export async function becomeShared(key: string, map: string) {
-  const ctx = saves.cloudCtx;
-  if (!ctx || key !== saves.activeSlot || !locked() || mapInHand()?.map === map || saves.switching) return;
+  const ctx = saves.cloudCtx, old = mapInHand();
+  if (!ctx || key !== saves.activeSlot || !locked() || old?.map === map || saves.switching) return;
+  // shared anew under another id: the old map's end comes first, and the game is taken as this one after it
+  if (old) return ask(old, 0);
   while (saves.saveInFlight) await saves.saveInFlight;
   saves.switching = true; // no autosave between the record's new write id and `hand`
   try {
@@ -198,6 +218,26 @@ export async function becomeShared(key: string, map: string) {
   saves.cloudRetryAt = 0;
   await publishSlots();
   ask(hand!, 0);
+}
+
+/** The page leaves the map: to the menu, closing, or as its slot is deleted. The turn goes back with the last save. What doesn't get
+ * through in 5 s waits in the slot for the next page (cloud.ts `settleShared`). Called in the game's queue. */
+export async function mapLeaving() {
+  const h = mapInHand();
+  if (!h || !locked() || spent(h) || h.last?.state !== "yours") return;
+  await Promise.race([giveBack({ save: h.busy !== "load", leaving: true }), new Promise((go) => setTimeout(go, LEAVE_MS))]);
+}
+/** Who is signed in may have changed. Nothing of this map goes to another account. */
+export function mapAccount() {
+  step(() => {
+    const h = mapInHand();
+    if (!h || h.copying || h.closed || !saves.initDone || !cantBuild(h)) return;
+    h.wanting = "no";
+    h.want = false;
+    h.n++;
+    shut(h);
+    ask(h);
+  });
 }
 
 /** The slot's lock is this page's again after a leave: another tab may have had it. */
@@ -377,7 +417,8 @@ function shut(h: Hand) {
   });
 }
 
-/** The map is closed to this account: changes the server doesn't have go to an own copy, and nothing is asked any more. */
+/** The map is closed to this account, and nothing is asked any more. The owner has an ordinary game again. Elsewhere, changes the
+ * server doesn't have go to an own copy. */
 function ended(h: Hand) {
   h.closed = true;
   h.wanting = "no";
@@ -385,6 +426,7 @@ function ended(h: Hand) {
   h.shows = "watching";
   clearTimeout(h.timer);
   h.stuck = false;
+  if (!h.lent && locked() && !h.strange) return ownAgain(h);
   const sides: Side[] = [];
   if (owes(h)) sides.push("memory");
   if (h.slot && unsent(h.slot)) sides.push("slot");
@@ -392,6 +434,27 @@ function ended(h: Hand) {
   shut(h);
   sayWhy(h);
   slotHost().send({ kind: "turn", ask: null, tell: closedText(h, false) });
+}
+
+/** `becomeShared` undone: the player goes on in the game, and the account's rules settle what is unsent and who built last. */
+function ownAgain(h: Hand) {
+  saves.cloudQueue = saves.cloudQueue.then(async () => {
+    while (saves.saveInFlight) await saves.saveInFlight;
+    if (mapInHand() !== h || !locked()) return;
+    const was = saves.switching;
+    saves.switching = true; // no autosave between the record and `hand`
+    try {
+      if (!await unshareSlot(h.key, h.write)) { h.strange = true; return ended(h); }
+      if (mapInHand() === h) letGo(h, false);
+    } finally { saves.switching = was; }
+    setTurn(null);
+    saves.cloudClaimed = saves.cloudTaken = "";
+    await publishSlots();
+    void cloudKick();
+  }).catch((err) => {
+    console.error("a map no longer shared is not an ordinary game yet:", err); // i18n-ignore
+    h.timer = setTimeout(() => { if (mapInHand() === h) ended(h); }, SOON_MS);
+  });
 }
 
 // ---------------------------------------------------------------- saves
@@ -408,7 +471,9 @@ const sayRefused = (h: Hand) => { if (h.refused) slotHost().send({ kind: "turn",
 /** The slot was written (or is to be sent for another reason): up now, or once its gap has passed. */
 export function mapWritten(byHand = false) {
   const h = mapInHand();
-  if (h) sendWhenDue(h, byHand);
+  if (!h) return;
+  sayAlone(h);
+  sendWhenDue(h, byHand);
 }
 /** The player saved by hand, and the slot has it: if the server won't take it, they are told why. */
 export function mapSavedByHand() {
@@ -453,6 +518,7 @@ function send(h: Hand, done: boolean): Promise<SharedSave> {
         h.failedAt = Date.now();
         h.refused = "text" in r ? r.text : undefined;
       }
+      if (mapInHand() === h) sayAlone(h);
       if (h.refused !== was) void publishSlots(); // the saves panel reads it in the record
       return r;
     });
@@ -461,13 +527,14 @@ function send(h: Hand, done: boolean): Promise<SharedSave> {
 }
 
 /** The turn given back: nothing more changes the map, and the last save takes the turn with it (`done`), or `done` goes alone
- * when the server has all there is. `save` false: this page isn't on the newest version, so there is nothing of it to send. */
-export function giveBack({ save = true }: { save?: boolean } = {}): Promise<void> {
+ * when the server has all there is. `save` false: this page isn't on the newest version, so there is nothing of it to send.
+ * `leaving`: called in the game's queue, after all that came before, so nothing that waits in it can be waited for. */
+export function giveBack({ save = true, leaving = false }: { save?: boolean; leaving?: boolean } = {}): Promise<void> {
   const h = mapInHand();
   if (!h || h.copying || !locked()) return Promise.resolve();
-  return h.giving ??= give(h, save).catch((err) => { console.error("the turn was not given back:", err); ask(h, SOON_MS); }).finally(() => { h.giving = null; }); // i18n-ignore
+  return h.giving ??= give(h, save, leaving).catch((err) => { console.error("the turn was not given back:", err); ask(h, SOON_MS); }).finally(() => { h.giving = null; }); // i18n-ignore
 }
-async function give(h: Hand, save: boolean) {
+async function give(h: Hand, save: boolean, leaving: boolean) {
   const host = slotHost(), again = h.stuck;
   h.wanting = "no";
   h.want = h.stuck = false;
@@ -477,8 +544,10 @@ async function give(h: Hand, save: boolean) {
   const here = () => mapInHand() === h && !h.copying;
   if (save && here()) {
     if (!panicState.modelDown) {
-      await host.inQueue(() => host.finishEdits(h.line));
-      for (let t = 0; t < NAMES_MS && host.nameOwed(); t += 50) await new Promise((go) => setTimeout(go, 50));
+      if (!leaving) {
+        await host.inQueue(() => host.finishEdits(h.line));
+        for (let t = 0; t < NAMES_MS && host.nameOwed(); t += 50) await new Promise((go) => setTimeout(go, 50));
+      }
       const wrote = await autosave();
       if (!here()) return;
       if (!wrote && h.strange) return ask(h, 0);

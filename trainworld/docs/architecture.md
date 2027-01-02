@@ -1703,10 +1703,24 @@ remembers nothing, so a page that reloads decides the same.
 - **Opening a shared map** shows the slot's game at once and changes nothing in it until the first answer. The checks start before the
   game has loaded, so the turn this page had isn't given away while a big save loads.
 - **Giving the turn back is one way** (`giveBack`): no more edits, what is half done is finished, the slot is written, and the save
-  takes the turn with it. It is used when the player hands over, when the server says someone gets the turn in 40 s, and when
-  someone waits and nothing was changed for 10 minutes.
+  takes the turn with it. It is used when the player hands over, when the server says someone gets the turn in 40 s, when
+  someone waits and nothing was changed for 10 minutes, and when the page leaves the map (`mapLeaving`: to the menu, closing, or a
+  friend's slot deleted), which waits up to 5 s for it. A closing page may not get its save out. With nothing left to save, its main
+  thread gives the turn back in one request that outlives the page (`alone` in the worker's `turn` message).
+- **A shared map nobody plays here is settled by the same rule** (`settleShared` in `cloud.ts`), wanting nothing: on the start menu, and
+  by the clock worker for every slot but its own. What is unsent goes into the newest version or an own copy, the turn goes
+  back, and what can't be sent now waits in the slot. These slots are settled before the account's other games, as own copies and
+  games no longer shared are among those afterwards.
+- **A map that is closed to a player ends one way** (`ended` for the map in hand, `closeShared` for the others). The owner's slot is an
+  ordinary game again in place, on the version it was built on (`unshareSlot`), and the account's own rules settle what is unsent and
+  who built last: with nobody since, it goes up as the same game, which this device claims first. A friend's slot goes, once they have
+  left it, with what is unsent in an own copy, also when they delete it themselves (`removeSlot`). A deleted account ends its maps the
+  same way, and what stays is tied to no account (`accountLeft`).
+- **Signed out, a player builds on**, and the slot keeps what is unsent for when they are back. If another account signs in, the slot is
+  written and the page only watches: nothing of the map goes to that account.
+- **The name is the owner's to change, with the turn**, as it goes up with a save.
 - **The account's own game becomes the shared map in place** (`becomeShared`) when the account's list says it is shared, in the
-  account's upload queue, so no upload of it as an ordinary game is under way.
+  account's upload queue, so no upload of it as an ordinary game is under way. Shared again under another id, the old map ends first.
 - **The page moves into its own copy** (`copyOut`) inside the game's edit queue, so no change falls between the copy's bytes and the
   move. If storage refuses the copy, the slot stays as it is and it is tried again after 5 s. The notice says why, in the bar under the
   top bar, until the player closes it: the page may be hidden when it happens.

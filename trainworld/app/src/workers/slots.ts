@@ -10,7 +10,7 @@ import type { FromClock, ToClock, WriteBlock } from "./protocol";
 import { claim, editedHere, editedThere, fetchGame, GAP_MS, lastListFailure, listGames, newGameId, onTokenGone, removeSlot, sendDeletes, settle as settleCloud, splitOff, tieNew, tiedTo, upload, writeFetched, type AccountList, type CloudContext } from "./cloud";
 import { editOf, slotOrigins, syncedEditOf } from "./versions";
 import { panicState } from "./clockPanic";
-import { becomeShared, mapFlush, mapHeldAgain, mapInHand, mapLeft, mapLockLost, mapSavedByHand, mapWritten, turnReason } from "./turnInHand";
+import { becomeShared, mapEdited, mapFlush, mapHeldAgain, mapInHand, mapLeaving, mapLeft, mapLockLost, mapSavedByHand, mapWritten, turnReason } from "./turnInHand";
 import { saveDb } from "../game/trackBuild";
 
 /** What this module needs of the clock worker: the game in hand, its model and its message queue. */
@@ -214,6 +214,7 @@ export function markEdited() {
   if (saves.turn === "watching") return;
   saves.dirty = saves.edited = true;
   saves.editAt = editTime();
+  mapEdited();
 }
 
 /** Why the game in hand may not be written to its slot now, first match in the order the saves panel names it; null if
@@ -430,10 +431,10 @@ async function giveWay(key: string) {
   if (rec) await writeSync(key, { ...rec, gaveWay: true });
 }
 
-/** The page hides: anything waiting for the gap goes now (best effort, a closing page can cut it). */
-export function cloudFlush() {
+/** The page hides or closes: anything waiting for the gap goes now (best effort, a closing page can cut it). */
+export function cloudFlush(closing = false) {
   for (const [key, t] of cloudTimers) { clearTimeout(t); cloudTimers.delete(key); void cloudUp(key); }
-  if (mapInHand()) return mapFlush();
+  if (mapInHand()) return closing ? void mapLeaving() : mapFlush();
   if (saves.activeSlot && saves.cloudTaken !== saves.activeSlot) void cloudUp(saves.activeSlot);
 }
 
@@ -570,6 +571,7 @@ async function leaveNow(msg: Extract<ToClock, { kind: "leave" }>, opening: boole
       try { await writePending(msg.pending); }
       catch { throw new Error("Browser storage is unavailable. Download this game as a file to keep it."); }
     }
+    if (!opening) await mapLeaving();
     saves.activeLease?.release();
     saves.activeLease = null;
     send({ kind: "left" });
@@ -595,7 +597,8 @@ export async function stay() {
   await lastLeave;
   saves.switching = false;
   dropNextInactive();
-  if (!saves.activeLease && saves.activeSlot && !saves.leaseTaken && saves.viewing === null && !saves.testPage) {
+  if (saves.activeLease) mapHeldAgain(); // the turn may have been given back all the same
+  else if (saves.activeSlot && !saves.leaseTaken && saves.viewing === null && !saves.testPage) {
     const lease = await leaseSlot(saves.activeSlot);
     if (lease) { hold(lease); mapHeldAgain(); }
     else { saves.leaseTaken = true; mapLockLost(); }
@@ -609,6 +612,10 @@ async function deletePlaying() {
   const key = saves.activeSlot;
   try {
     if (!saves.activeLease) throw new Error("That slot is open in another tab. Close it before changing this save.");
+    if (mapInHand()?.lent) { // the map goes on without this player, with what they built
+      await mapLeaving();
+      await flushBeforeSwitch(); // what the server didn't get is kept from the slot (`removeSlot`)
+    }
     saves.switching = true; // autosave stands off from here
     if (saves.saveInFlight) await saves.saveInFlight;
     saves.dirty = saves.edited = false;
@@ -858,8 +865,13 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
     const temporary = key === saves.activeSlot ? null : await leaseSlot(key);
     if (key === saves.activeSlot ? !saves.activeLease : !temporary) throw new Error("That slot is open in another tab. Close it before changing this save.");
     try {
-      if (msg.action === "rename") await renameSlot(key, msg.name ?? "");
-      else await removeSlot(key); // T-988: from the account too
+      if (msg.action === "rename") {
+        // a shared map's name goes with a save, which takes the turn, and it is the owner's to give
+        const map = mapInHand();
+        if ((await readSync(key))?.shared && (map?.key !== key || map.lent || gateShut())) throw new Error(turnReason());
+        await renameSlot(key, msg.name ?? "");
+        if (map?.key === key) { markEdited(); saves.byHandNext = true; void autosave(); }
+      } else await removeSlot(key); // T-988: from the account too
     } finally { temporary?.release(); }
     // T-988: a rename goes up at once; a deletion now, or at the next chance
     const ctx = saves.cloudCtx;

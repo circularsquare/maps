@@ -1059,9 +1059,10 @@ export type FromClock =
   /** T-988: the server refused the session's token (the main thread signs out) */
   | { kind: "accountGone"; token: string }
   /** the turn on the shared map in hand: what the page shows, `why` the map can't be changed, and the check it sends until
-   * the next of these (`ask` null: none; absent: as before). `last`: a turn to give back in one check of its own. `tell`: notices, as
-   * `whyText` reads them; `why`, and what an own copy tells, as `workerText` does */
-  | { kind: "turn"; shows?: TurnShown; why?: string; tell?: string[]; ask?: TurnAsk | null; last?: { map: string; acct: string; turn: string } }
+   * the next of these (`ask` null: none; absent: as before). `last`: a turn to give back in one check of its own. `alone`: the turn in
+   * `ask` can go back without a save, should the page close. `tell`: notices, as `whyText` reads them; `why`, and what an own copy
+   * tells, as `workerText` does */
+  | { kind: "turn"; shows?: TurnShown; why?: string; tell?: string[]; ask?: TurnAsk | null; alone?: boolean; last?: { map: string; acct: string; turn: string } }
   /** T-1007: the track model panicked and was rebuilt from the game's last edit (or, `down`, could
    * not be: the player is asked to reload). `detail` is for the console, `notice` for the player. */
   | { kind: "recovered"; detail: string; notice: string; down?: boolean }

@@ -51,7 +51,7 @@ import { afterLoadPanic, EDIT_UNDONE, failOpen, kept, keepIfDue, noteApplied, no
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, namePatch, patchMiss, sendOutside } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
-import { mapOpened, openMap, turnMessage } from "./turnInHand";
+import { mapAccount, mapOpened, openMap, turnMessage } from "./turnInHand";
 import { nameArrived, nameOwed, nameOwedStations, namesOwed, placedNameless, savedMark, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole } from "./clockPost";
 import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
@@ -183,6 +183,7 @@ onmessage = (e: MessageEvent<ToClock>) => {
   if (msg.kind === "account") {
     const before = saves.cloudCtx;
     saves.cloudCtx = msg.ctx;
+    mapAccount();
     if (msg.ctx?.on && (msg.settle || !before?.on || before.acct !== msg.ctx.acct)) void cloudKick();
     return;
   }
@@ -1127,7 +1128,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   flush: (msg) => {
     finalizeBeforeSave(msg.finalizeLine);
-    void autosave().then(cloudFlush);
+    void autosave().then(() => cloudFlush(msg.closing));
   },
   debugPanic: (msg) => {
     if (!import.meta.env.DEV) return;

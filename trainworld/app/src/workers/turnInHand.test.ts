@@ -26,11 +26,11 @@ Object.defineProperty(globalThis, "navigator", { configurable: true, value: { la
   },
 } } });
 
-const { bindSlots, autosave, heldFrom, hold, manageSlot, markEdited, saves, gameRecord } = await import("./slots");
+const { bindSlots, autosave, heldFrom, hold, leave, manageSlot, markEdited, saves, gameRecord, stay } = await import("./slots");
 const { encodeSave, decodeSave, leaseSlot, readStored, readSync, SAVE_FORMAT, writeSlot } = await import("./saveFile");
-const { mapOpened, mapLeft, openMap, turnMessage } = await import("./turnInHand");
-const { writeShared } = await import("./cloud");
-const { readShared } = await import("./sharedSlot");
+const { mapAccount, mapOpened, mapLeft, openMap, turnMessage } = await import("./turnInHand");
+const { settle, writeShared } = await import("./cloud");
+const { accountLeft, readShared } = await import("./sharedSlot");
 
 const pack = (names: string[]) => encodeSave({ game: "anitabuilder", format: SAVE_FORMAT, city: "nyc", clock: 0, cash: 0, fares: { base: 1, perKm: 0 }, ledger: [] }, new TextEncoder().encode("TWT7 " + names.join()));
 const namesIn = async (bytes: Uint8Array) => new TextDecoder().decode((await decodeSave(bytes)).track).slice(5).split(",").filter(Boolean);
@@ -48,15 +48,17 @@ bindSlots({
   finishEdits: async () => {}, nameOwed: () => false, modded: () => false,
 });
 
-const calm = async () => { for (let i = 0; i < 150; i++) await new Promise((r) => setTimeout(r)); };
+// (a timer is 15 ms on Windows, and only packing a save needs real time)
+const soon = (globalThis as unknown as { setImmediate(f: (v: unknown) => void): void }).setImmediate;
+const calm = async () => { for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r)); for (let k = 0; k < 20; k++) await new Promise(soon); } };
 const ctx: CloudContext = { base: "https://server/", token: "t", acct: "bob", device: "device-bob", on: true };
 let slots = 0, key = "", map = "", edit0 = 0;
 /** a shared map's slot on version 5, `names` in it, and this page's or another tab's */
-async function opened(mine: boolean) {
+async function opened(mine: boolean, tie: { id: string; acct?: string; local?: boolean } = { id: "g", acct: "ann", local: true }) {
   key = "slot-" + ++slots;
   map = "map" + slots;
   edit0 = now - 3_600_000;
-  const write = await writeShared(key, { stored: { bytes: await pack(["old"]), at: edit0, edit: edit0, day: 1, name: "Map" }, rev: 5, savedAt: edit0 / 1000 }, null, { id: "g", acct: "ann", local: true }, { map, acct: "bob" });
+  const write = await writeShared(key, { stored: { bytes: await pack(["old"]), at: edit0, edit: edit0, day: 1, name: "Map" }, rev: 5, savedAt: edit0 / 1000 }, null, tie, { map, acct: "bob" });
   return { write, open: () => openPage(mine) };
 }
 async function openPage(mine: boolean) {
@@ -74,7 +76,7 @@ async function openPage(mine: boolean) {
   mapOpened();
 }
 const build = (name: string) => { built.push(name); markEdited(); };
-const lastAsk = () => said.filter((m) => m.kind === "turn" && m.ask).at(-1) as { ask: { n: number; inMs: number; want: boolean } };
+const lastAsk = () => said.filter((m) => m.kind === "turn" && m.ask).at(-1) as { ask: { n: number; inMs: number; want: boolean; done: boolean } };
 async function answer(state: TurnState, rev: number, more: object = {}, upload = "") {
   turnMessage({ kind: "turnAnswer", map, n: lastAsk().ask.n, got: { answer: { state, rev, upload }, news: { savedAt: 1, by: { id: "", name: "Ann" }, ...more } } });
   await calm();
@@ -88,8 +90,8 @@ const told = () => said.flatMap((m) => m.kind === "turn" ? m.tell ?? [] : []);
 const puts = () => sent.filter((s) => s.method === "PUT");
 const sends = (n: number, why: string) => assert(puts().length === n, `${why}: ${puts().length} sent, not ${n}`);
 /** the page opens the map, gets the turn, and its next save is due at once */
-async function building() {
-  await (await opened(true)).open();
+async function building(tie?: Parameters<typeof opened>[1]) {
+  await (await opened(true, tie)).open();
   await answer("free", 5);
   await answer("yours", 5);
   assert(saves.turn === null, "the turn is this page's");
@@ -111,6 +113,7 @@ async function scene(name: string, run: () => Promise<void>) {
   saves.activeLease?.release();
   saves.activeLease = null;
   saves.activeSlot = "";
+  saves.switching = false; // (a page whose game was deleted reloads)
   mapLeft();
   locks.clear();
   now += 3_600_000;
@@ -289,6 +292,251 @@ await scene("no own copy can be made in a tab that lost the slot's lock", async 
   now += 6000;
   await answer("free", 5);
   assert((await own()).includes("first"), "and the copy is made once there is room");
+});
+
+// ---------------------------------------------------------------- the map is left, or taken away
+
+/** the map on the server: who has the turn, the names in the newest version, whether it is still shared, and the account's own games */
+const there = { rev: 5, turn: "", names: [] as string[], shared: true, games: [] as object[] };
+function serves(turn = "") {
+  Object.assign(there, { rev: 5, turn, names: ["old"], shared: true, games: [] });
+  server.answer = async (body) => {
+    const { url, method } = sent.at(-1)!;
+    if (url.endsWith("/trainworld/games")) return json(200, { games: there.games, tombstones: [], used: 0, limit: 1, maxGames: 1 });
+    if (url.includes("/trainworld/games/")) return json(200, { rev: 9, savedAt: 1 });
+    if (!there.shared) return json(404, { code: "gone" });
+    if (method === "PUT") {
+      if (body.turn !== there.turn || body.baseRev !== there.rev) return json(409, { code: "elsewhere" });
+      there.names = await namesIn((await readStored(key))!.bytes);
+      if (body.done) there.turn = "";
+      return json(200, { rev: ++there.rev, upload: body.upload, savedAt: 1, state: "yours" });
+    }
+    if (body.done && body.turn === there.turn) there.turn = "";
+    else if (body.want && !there.turn) there.turn = body.turn as string;
+    return json(200, { rev: there.rev, upload: "", savedAt: 1, by: { id: "", name: "Ann" }, state: !there.turn ? "free" : there.turn === body.turn ? "yours" : "taken" });
+  };
+}
+const turnOf = async () => (await readSync(key))?.shared?.turn ?? "";
+/** the tab is gone, and the start menu or the next game's page settles what it left */
+async function nextPage() {
+  saves.activeLease?.release();
+  saves.activeLease = null;
+  saves.activeSlot = "";
+  mapLeft();
+  await calm();
+  await settle(ctx);
+  await calm();
+}
+const end = async () => { there.shared = false; turnMessage({ kind: "turnAnswer", map, n: 0, got: { end: "gone" } }); await calm(); };
+const mine = { id: "mygame222222", acct: "bob" };
+
+await scene("the map is left for the menu", async () => {
+  await building();
+  serves(await turnOf());
+  build("first");
+  await leave({ kind: "leave" });
+  const left = said.at(-1)!;
+  assert(left.kind === "left" && !left.error && !saves.activeLease, "the page may go");
+  assert(there.names.includes("first") && lastAsk().ask.done, "the change is in the newest version, and the turn goes back");
+  await stay();
+  assert(saves.activeLease && saves.turn !== null, "the page stayed after all: the slot is its own again, and nothing changes yet");
+  await answer("free", 6);
+  await answer("yours", 6);
+  assert(saves.turn === null && !(await own()).length, "it gets the turn again and builds on");
+});
+
+await scene("the server doesn't answer as the map is left", async () => {
+  await building();
+  const turn = await turnOf();
+  server.answer = () => new Promise(() => {});
+  build("first");
+  await leave({ kind: "leave" });
+  assert(said.at(-1)!.kind === "left", "the page goes all the same");
+  serves(turn);
+  await nextPage();
+  assert(there.names.includes("first") && !there.turn && !(await own()).length, `the next page sends it and gives the turn back: ${there.names}, ${there.turn}`);
+});
+
+await scene("the tab was killed with a change unsent, and the turn is nobody's", async () => {
+  await building();
+  build("first");
+  server.answer = () => json(503, {});
+  await autosave();
+  serves();
+  await nextPage();
+  assert(there.names.includes("first") && !there.turn && !(await own()).length, "the next page takes the turn for it, and gives it back");
+  const before = sent.length;
+  await nextPage();
+  assert(sent.length === before + 2, `after that, one check beside the list of games: ${sent.length - before}`);
+});
+
+await scene("the tab was killed with a change unsent, and someone built since", async () => {
+  await building();
+  build("first");
+  server.answer = () => json(503, {});
+  await autosave();
+  serves();
+  there.rev = 7;
+  await nextPage();
+  assert((await own()).includes("first") && !there.names.includes("first"), "the change is in an own copy");
+  assert(sent.some((s) => s.method === "PUT" && s.url.includes("/trainworld/games/")), "which goes up as a game of the account");
+  const copies = (await own()).length;
+  await nextPage();
+  assert((await own()).length === copies && await readSync(key), "once, and the map stays in the list");
+});
+
+await scene("a friend is taken off while the game is closed", async () => {
+  await building();
+  build("first");
+  server.answer = () => json(503, {});
+  await autosave();
+  serves();
+  there.shared = false;
+  await nextPage();
+  assert((await own()).includes("first") && !await readStored(key) && !await readSync(key), "the change is in an own copy, and the map's slot goes");
+});
+
+await scene("sharing is stopped while the owner builds", async () => {
+  await building(mine);
+  serves(await turnOf());
+  there.games = [{ id: mine.id, name: "Map", rev: 5, writer: "shared", savedAt: 1, facts: {} }];
+  build("first");
+  await end();
+  const rec = (await readSync(key))!;
+  assert(!rec.shared && rec.acct === "bob" && rec.id === mine.id && saves.turn === null && saves.activeSlot === key, `it is the owner's game again, in the same slot: ${JSON.stringify(rec)}`);
+  assert(!(await own()).length && !told().length, "without a copy or a word");
+  build("second");
+  now += 120_000;
+  await autosave();
+  await calm();
+  assert((await namesIn((await readStored(key))!.bytes)).join() === "old,first,second", "both changes are in it");
+  assert((await readSync(key))!.rev === 9 && sent.some((s) => s.method === "PUT" && s.url.endsWith(mine.id)), "and go up as the account's game");
+});
+
+await scene("sharing was stopped while the owner's game was closed", async () => {
+  await opened(true, mine);
+  serves();
+  there.shared = false;
+  there.games = [{ id: mine.id, name: "Map", rev: 5, writer: "shared", savedAt: 1, facts: {} }];
+  await nextPage();
+  const rec = (await readSync(key))!;
+  assert(!rec.shared && rec.rev === 5 && await readStored(key), "the slot is an ordinary game");
+});
+
+for (const [why, there2, refused, same] of [
+  ["nobody built since", { rev: 5, writer: "shared" }, false, true],
+  ["a friend built since", { rev: 6, writer: "shared" }, false, false],
+  ["another device of the owner has it", { rev: 5, writer: "device-two" }, false, false],
+  ["it is shared again", { rev: 5, writer: "shared" }, true, false],
+] as const) await scene(`sharing was stopped while the owner's game was closed with a change unsent, and ${why}`, async () => {
+  await building(mine);
+  build("first");
+  server.answer = () => json(503, {});
+  await autosave();
+  serves();
+  there.shared = false;
+  there.games = [{ id: mine.id, name: "Map", savedAt: 1, facts: {}, ...there2 }];
+  const serve = server.answer;
+  if (refused) server.answer = (body) => sent.at(-1)!.method === "PUT" && sent.at(-1)!.url.endsWith(mine.id) ? json(409, { code: "elsewhere" }) : serve(body);
+  sent.length = 0;
+  await nextPage();
+  const rec = (await readSync(key))!;
+  assert((rec.id === mine.id) === same && rec.rev === 9 && !rec.shared, `${same ? "it goes up as the same game" : "it splits off"}: ${JSON.stringify(rec)}`);
+  assert(puts().filter((s) => s.url.endsWith(rec.id)).length === 1 && (await namesIn((await readStored(key))!.bytes)).includes("first") && !(await own()).length, "with the change, in the same slot");
+});
+
+await scene("another account signs in", async () => {
+  await building();
+  build("first");
+  serves(await turnOf());
+  saves.cloudCtx = { ...ctx, acct: "cat" };
+  mapAccount();
+  await calm();
+  assert(saves.turn === "watching" && (await namesIn((await readStored(key))!.bytes)).includes("first"), "the change is in the slot, and nothing more is built");
+  sends(0, "nothing goes to the other account");
+  await nextPage();
+  assert(there.names.includes("first"), "it goes up once the first account is back");
+});
+
+await scene("the account is deleted", async () => {
+  await building();
+  build("first");
+  saves.cloudCtx = null;
+  mapAccount();
+  assert(await accountLeft(key, "bob"), "the page that plays the map ends it itself");
+  await end();
+  const copy = [...disk.keys()].find((k) => /^slot-.{30}/.test(k))!;
+  assert((await own()).includes("first") && !(await readSync(copy))!.acct, "a friend's change is in an own copy of no account");
+  assert(!await accountLeft(key, "bob") && saves.turn === null, "and is played on");
+  await opened(true, mine);
+  assert(!await accountLeft(key, "bob") && await readStored(key) && !await readSync(key), "the owner's game stays, tied to no account");
+});
+
+await scene("a shared map's name is the owner's to change, with the turn", async () => {
+  await building(mine);
+  serves(await turnOf());
+  await manageSlot({ kind: "saveSlot", action: "rename", key, name: "New" });
+  await calm();
+  assert((await readStored(key))!.name === "New" && there.rev === 6, "it goes up at once");
+  await act("give");
+  await manageSlot({ kind: "saveSlot", action: "rename", key, name: "Newer" });
+  assert((await readStored(key))!.name === "New", "not without the turn");
+});
+
+await scene("a friend deletes the map they are building on", async () => {
+  await building();
+  serves(await turnOf());
+  build("first");
+  await manageSlot({ kind: "saveSlot", action: "rename", key, name: "Mine" });
+  assert((await readStored(key))!.name === "Map", "(its name isn't theirs)");
+  await manageSlot({ kind: "saveSlot", action: "delete", key });
+  assert(there.names.includes("first") && !there.turn && !await readStored(key), "what they built is in it, and the turn is free");
+  assert(!(await own()).length, "without a copy");
+});
+
+await scene("a friend deletes the map they are building on, and the server can't be reached", async () => {
+  await building();
+  build("first");
+  server.answer = () => json(503, {});
+  await manageSlot({ kind: "saveSlot", action: "delete", key });
+  assert(said.at(-1)!.kind === "left" && !await readStored(key) && (await own()).includes("first"), "the slot goes, and the change is in an own copy");
+});
+
+await scene("the same with the map opened without the server", async () => {
+  await (await opened(true)).open();
+  server.answer = () => json(503, {});
+  turnMessage({ kind: "turnAnswer", map, n: lastAsk().ask.n, got: null });
+  await calm();
+  assert(saves.turn === null, `the player builds: ${saves.turn}`);
+  build("first");
+  await manageSlot({ kind: "saveSlot", action: "delete", key });
+  assert(!await readStored(key) && (await own()).includes("first"), "the change was only in the page, and is in an own copy");
+});
+
+for (const goesIn of [false, true]) await scene(`a friend deletes the map from the list, and its last change was ${goesIn ? "" : "not "}sent`, async () => {
+  await building();
+  build("first");
+  if (!goesIn) server.answer = () => json(503, {});
+  await autosave();
+  await calm();
+  saves.activeLease?.release();
+  saves.activeLease = null;
+  saves.activeSlot = "";
+  mapLeft();
+  await calm();
+  await manageSlot({ kind: "saveSlot", action: "delete", key });
+  assert(!await readStored(key) && !await readSync(key) && (await own()).includes("first") === !goesIn, `the slot goes, ${goesIn ? "without a" : "with an own"} copy: ${await own()}`);
+});
+
+await scene("the page's main thread knows when the turn can go back without a save", async () => {
+  await building();
+  const alone = () => (said.filter((m) => m.kind === "turn" && m.alone !== undefined).at(-1) as { alone: boolean }).alone;
+  assert(alone(), "nothing was changed");
+  build("first");
+  assert(!alone(), "not from the moment something was");
+  await autosave();
+  await calm();
+  assert(alone(), "and again once the server has it");
 });
 
 assert(!failed.length, `\n${failed.join("\n")}`);

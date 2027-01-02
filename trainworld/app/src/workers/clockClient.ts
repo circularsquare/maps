@@ -673,8 +673,10 @@ export class ClockClient {
     // Hidden or closing: write the autosave now (T-029).
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && this.post({ kind: "flush" }));
     addEventListener("pagehide", () => {
-      this.post({ kind: "flush", finalizeLine: openLine() });
+      this.post({ kind: "flush", finalizeLine: openLine(), closing: true });
     });
+    // (the browser kept the page and shows it again)
+    addEventListener("pageshow", (e) => { if (e.persisted) this.post({ kind: "stay" }); });
   }
 
   /** T-2657: write the autosave and wait for its mark (or 1.5 s) before the page reloads */

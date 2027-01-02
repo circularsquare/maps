@@ -544,8 +544,8 @@ export type ToClock =
    * with line, run, stop and station node at each end, then daily riders; `game` as for `riders` */
   | { kind: "transfers"; game: number; packed: Float32Array }
   | TrafficWidths
-  /** write the autosave now if anything changed (the page is being hidden or closed) */
-  | { kind: "flush"; finalizeLine?: number }
+  /** write the autosave now if anything changed (the page is being hidden or, `closing`, closed) */
+  | { kind: "flush"; finalizeLine?: number; closing?: boolean }
   /** T-988: the account the slots sync with (null: signed out, or no server); `settle` asks the
    * worker to settle every slot again (after the sign-in question's Add) */
   | { kind: "account"; ctx: CloudContext | null; settle?: boolean }

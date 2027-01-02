@@ -14,6 +14,8 @@ let ask: TurnAsk | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** a check is out; `again`: one more at once when it is back, as what it asked is no longer what the worker wants to know */
 let out = false, again = false;
+/** the server has all there is, so the turn can go back without a save */
+let alone = false;
 
 const contextOf = (acct: string) => {
   const ctx = cloudContext();
@@ -51,11 +53,17 @@ export function startTurnChecks() {
       const { map, acct, turn } = now.last, ctx = contextOf(acct);
       if (ctx) void checkTurn(ctx, map, { turn, done: true }).catch(() => null);
     }
+    if (now.alone !== undefined) alone = now.alone;
     if (now.ask === undefined) return;
     ask = now.ask;
     clearTimeout(timer);
     if (ask && ask.inMs > 0) timer = setTimeout(check, ask.inMs);
     else void check();
+  });
+  // with something left to save, the worker sends the save and the turn with it, if the browser gives it the time
+  addEventListener("pagehide", () => {
+    const ctx = ask && (alone || ask.done) && contextOf(ask.acct);
+    if (ctx) void checkTurn(ctx, ask!.map, { turn: ask!.turn, done: true });
   });
   addEventListener("online", () => void check());
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void check(); });

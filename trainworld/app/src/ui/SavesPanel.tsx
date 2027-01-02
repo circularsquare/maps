@@ -551,7 +551,7 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
           return <li key={g.origin} data-origin={g.origin} {...(top.kind === "slot" ? { "data-slot": slot.key } : { "data-account": top.game.id })} class={playing ? "on" : ""}>
             {top.kind === "slot"
               ? <SlotCard slot={slot} playing={playing} now={shownNow} writable={saves.writable} renaming={rename === slot.key}
-                onRename={() => setRename(slot.key)} onRenamed={() => setRename(null)} />
+                onRename={slot.cloud?.shared && (slot.cloud.local || !playing || !saves.writable) ? undefined : () => setRename(slot.key)} onRenamed={() => setRename(null)} />
               : <AccountCard slot={slot} now={shownNow} />}
             {playing && <ActiveMods />}
             <VersionsLine group={g} now={shownNow} act={actions(g)}>

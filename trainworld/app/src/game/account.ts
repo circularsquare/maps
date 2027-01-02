@@ -26,9 +26,10 @@ import { quiet, startPlaytime } from "./playtime";
 import { startCrashCount } from "./crashCount";
 import { startGameTime } from "./gameTime";
 import { startAchievementCounts } from "./achievementCounts";
-import { onAccountGone, postAccount, saveSlotsState } from "../workers/clockClient";
+import { onAccountGone, postAccount, postTurn, saveSlotsState } from "../workers/clockClient";
 import { listGames, newGameId, onTokenGone, type CloudContext } from "../workers/cloud";
 import { listSlots, writeSync } from "../workers/saveFile";
+import { accountLeft } from "../workers/sharedSlot";
 import { t } from "../i18n";
 import { BETA_BUILD } from "./trackBuild";
 import { BUILD } from "./buildInfo";
@@ -317,7 +318,12 @@ export async function deleteAccount(proof: { password: string } | { credential: 
   if (accountId.peek() === acct) tokenGone();
   lsSet(GAMES_KEY, null);
   // T-988: the games stay in this browser, tied to no account
-  for (const s of await listSlots().catch(() => [])) if (acct && s.cloud?.acct === acct) await writeSync(s.key, null);
+  if (!acct) return;
+  for (const s of await listSlots().catch(() => [])) {
+    const map = s.cloud?.shared;
+    if (map?.acct === acct) { if (await accountLeft(s.key, acct)) postTurn({ kind: "turnAnswer", map: map.map, n: 0, got: { end: "gone" } }); }
+    else if (s.cloud?.acct === acct) await writeSync(s.key, null);
+  }
 }
 
 // ---------------------------------------------------------------- games on the account (T-988)

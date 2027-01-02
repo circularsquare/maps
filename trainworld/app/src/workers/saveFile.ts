@@ -832,7 +832,7 @@ export interface SyncRecord {
  * alone; the owner's keeps its account and game id. */
 export interface SharedTie {
   map: string;
-  /** whose page it is: nobody else's sign-in sends it */
+  /** whose page it is: nobody else's sign-in sends it. "": that account was deleted */
   acct: string;
   /** `StoredSave.write` of the bytes this record is about */
   write: string;

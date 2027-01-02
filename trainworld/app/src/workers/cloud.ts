@@ -8,9 +8,9 @@
 
 import { t, tNumber, type MessageKey } from "../i18n";
 import { workerText } from "../game/loadText";
-import { confirmed, copyOf, type Sent, type TurnAnswer, type TurnState } from "./turn";
+import { confirmed, copyOf, decide, type Sent, type TurnAnswer, type TurnState } from "./turn";
 import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type SharedTie, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
-import { changeShared, readShared } from "./sharedSlot";
+import { adoptShared, changeShared, closeShared, copyToOwn, readShared } from "./sharedSlot";
 export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, tieOf, withoutForkTime } from "./versions";
 import { patientFetch, CLOUD_STALL_MS, SAVE_UPLOAD_STALL_MS } from "./patientFetch";
@@ -127,14 +127,14 @@ export const editedThere = (g: AccountGame, rec: SyncRecord) => g.rev !== rec.re
 
 interface Answer { status: number; json?: any; bytes?: Uint8Array; headers?: Headers }
 
-async function call(ctx: CloudContext, method: string, path: string, body?: BodyInit | object, want: "json" | "bytes" = "json", stallMs = CLOUD_STALL_MS): Promise<Answer> {
+async function call(ctx: CloudContext, method: string, path: string, body?: BodyInit | object, want: "json" | "bytes" = "json", stallMs = CLOUD_STALL_MS, keepalive = false): Promise<Answer> {
   const headers: Record<string, string> = { Authorization: "Bearer " + ctx.token }; // i18n-ignore
   let payload: BodyInit | undefined;
   if (body instanceof FormData) payload = body;
   else if (body !== undefined) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
   let r: Response;
   try {
-    r = await patientFetch(ctx.base + path, { method, headers, body: payload, cache: "no-store" }, stallMs);
+    r = await patientFetch(ctx.base + path, { method, headers, body: payload, cache: "no-store", keepalive }, stallMs);
   } catch {
     return { status: 0 };
   }
@@ -272,8 +272,12 @@ export async function forgetSlot(key: string) {
   if (tie) await owe(tie.acct, [tie.id]);
 }
 /** A slot deleted from this browser (T-1612: the clock worker's and the start menu's delete), its
- * account game with it. The caller holds the slot's lock. */
+ * account game with it. A friend's map goes on without this player, so what it lacks of theirs is kept as a game of their own.
+ * The caller holds the slot's lock. */
 export async function removeSlot(key: string) {
+  // (bytes the browser can't read can't be kept, and the slot can still be deleted)
+  const map = await readShared(key).catch((err) => { if (err instanceof StorageReadError) return null; throw err; });
+  if (map?.rec.local) return closeShared(key);
   await forgetSlot(key);
   await deleteSlot(key);
 }
@@ -439,7 +443,8 @@ const CHECK_MS = 20_000;
 /** One check of map `map`. `turn`: the id kept in the slot's record, or "" from a tab without the slot's lock, as the server
  * takes a browser's tabs for one. `want` asks for the turn, `done` gives it or the request back. Null: no answer. */
 export async function checkTurn(ctx: CloudContext, map: string, ask: { turn: string; want?: boolean; done?: boolean }): Promise<TurnCheck | null> {
-  const a = await call(ctx, "POST", `trainworld/shared/${map}/check`, { device: ctx.device, ...ask }, "json", CHECK_MS);
+  // (a turn given back as the page closes must outlive it)
+  const a = await call(ctx, "POST", `trainworld/shared/${map}/check`, { device: ctx.device, ...ask }, "json", CHECK_MS, !!ask.done);
   const end = sharedEnd(a), j = a.json;
   if (end) return { end };
   if (a.status === 409 && j?.code === "turn-used") return { answer: { state: "used" } };
@@ -610,8 +615,52 @@ export async function settleSlot(ctx: CloudContext, key: string, list: AccountLi
   if (!g) return edited || rec.rev > 0 ? await upload(ctx, key) === "ok" : false;
   if (!edited) return g.rev === rec.rev ? false : !!await takeInto(ctx, key, g);
   if (g.rev === rec.rev && g.writer === ctx.device) return await upload(ctx, key) === "ok";
+  // sharing was stopped with nobody having built since, and no device has opened the game yet: this one does
+  if (g.rev === rec.rev && g.writer === "shared") {
+    const c = await claim(ctx, rec);
+    if (c === "failed" || c === "gone") return false;
+    const up = c === "ok" ? await upload(ctx, key) : "elsewhere";
+    if (up !== "elsewhere") return up === "ok"; // (elsewhere: changed meanwhile, or shared again)
+  }
   if (g.rev !== rec.rev && !editedThere(g, rec)) return await upload(ctx, key, true) === "ok";
   return await splitOff(ctx, key) === "ok";
+}
+
+/** Settle the shared map in slot `key`, which nobody plays and whose lock the caller holds, by the rule for the map in hand
+ * (`decide`), wanting nothing: what is unsent goes into the newest version or an own copy, and the turn it still has is given back.
+ * What can't be sent now waits in the slot. True if another slot or the account may have changed. */
+export async function settleShared(ctx: CloudContext, key: string, stop = () => false): Promise<boolean> {
+  let want = false;
+  // each round is one answer: two or three settle it, and a server that keeps changing its mind is left for next time
+  for (let round = 0; round < 8 && !stop(); round++) {
+    const at = await adoptShared(key);
+    if (!at) return false;
+    const { map, acct, turn } = at.rec.shared;
+    const close = async () => { await closeShared(key); return true; };
+    if (!acct) return close();
+    const over = async () => {
+      if (turn && await checkTurn(ctx, map, { turn, done: true })) await changeShared(key, (rec, tie) => tie.turn === turn ? { ...rec, shared: { ...tie, turn: undefined } } : null);
+    };
+    const copy = async () => { await copyToOwn(key); await over(); return true; };
+    const got = await checkTurn(ctx, map, { turn: turn ?? "", ...(want ? { want } : {}) });
+    if (!got) return false;
+    if ("end" in got) return close();
+    const answer = { ...got.answer, n: 0 };
+    if (answer.state !== "used") await confirmShared(key, answer);
+    const s = decide({ n: 0, wanting: "no", spent: !turn, memory: copyOf(at.stored, at.rec) }, answer).step;
+    if (s.do === "copy") return copy();
+    if (s.do === "give" && s.save) {
+      const r = await saveShared(ctx, key, () => {}, true);
+      if ("end" in r) return close();
+      if (r.is === "marked") return copy();
+      if (r.is === "check") continue;
+      if (r.is !== "ok") return false;
+    }
+    if (s.do !== "want" && s.do !== "again") { await over(); return s.do === "give" && s.save; }
+    want ||= s.do === "want";
+    if (s.fresh && !await newTurn(key)) return false;
+  }
+  return false;
 }
 
 /** On load: every slot this page can lock (but `skip`, the one it plays) settled against the
@@ -619,11 +668,26 @@ export async function settleSlot(ctx: CloudContext, key: string, list: AccountLi
 export async function settle(ctx: CloudContext, skip = "", stop = () => false): Promise<AccountList | null> {
   if (!ctx.on) return null;
   await sendDeletes(ctx);
-  const list = await listGames(ctx);
+  let list = await listGames(ctx);
   if (!list) return null;
   await stampAll(list);
-  let wrote = false;
-  for (const s of await listSlots().catch(() => [] as SaveSlot[])) {
+  const listed = () => listSlots().catch(() => [] as SaveSlot[]);
+  let slots = await listed(), wrote = false;
+  // the shared maps first: what comes of them is games of the account's, settled with the others
+  for (const s of slots) {
+    if (stop()) break;
+    const tie = s.cloud?.shared;
+    if (s.key === skip || s.unreadable || !tie || (tie.acct && tie.acct !== ctx.acct)) continue;
+    const lease = await leaseSlot(s.key);
+    if (!lease) continue;
+    try { wrote = await settleShared(ctx, s.key, stop) || wrote; } catch { /* left for next time */ } finally { lease.release(); }
+  }
+  if (wrote) {
+    list = await listGames(ctx) ?? list;
+    slots = await listed();
+    wrote = false;
+  }
+  for (const s of slots) {
     if (stop()) break;
     if (s.key === skip || !tiedTo(s.cloud, ctx)) continue;
     // T-6420: nothing to give up, and trying to read it takes two seconds the start menu's clicks wait for
