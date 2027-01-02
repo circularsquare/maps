@@ -10,6 +10,7 @@ import { joins, specOf } from "../game/trackKinds";
 import { pointerLocal } from "./pick";
 import { edgePad, edgesNear, nodesNear } from "./snapIndex";
 import { edgeOf } from "../game/worldDiff";
+import { clickWorld, type ToolMap } from "./clickMap";
 import { edgeOff, nodeOff, slotHidden } from "./visibility";
 import { world } from "../game/world";
 import { type RouteTrackPick } from "../workers/protocol";
@@ -20,7 +21,7 @@ import { LANE_PART_PX } from "./rendererParts";
 import { LEVEL_M, type TrackEdge, type TrackNode } from "../game/types";
 import { isFullS, nearestPoint, oneStroke, railHit, slotLines } from "./trackStrokes";
 import { trackDir } from "../game/oneTrack";
-import { fractionAlong, orderOverlapping } from "./stationSnap";
+import { fractionAlong, nearestOn, orderOverlapping } from "./stationSnap";
 import { BESIDE_PX, OVERLAP_PX, SNAP_EDGE_PX, STATION_END_SIDE_M, STATION_END_SNAP_M, TRACK_EDGE_PX, TRACK_NODE_PX, type Snap, type Spot } from "./toolParts";
 import { layout } from "./stationTool";
 import { endNode, straightOn } from "./trackDraw";
@@ -36,11 +37,60 @@ export function railReach(rnd: NetworkRenderer, minPx = TRACK_EDGE_PX, e?: Track
   return rnd.laneOffPx + railHitPx(minPx, railHalf(rnd, e));
 }
 
-export function railAt(rnd: NetworkRenderer, pts: Float32Array, e: TrackEdge, x: number, y: number, perPx: number) {
+export function railAt(rnd: NetworkRenderer, pts: Float32Array, e: TrackEdge, x: number, y: number, perPx: number, reachPx = TRACK_EDGE_PX) {
   if (edgeOff(e)) return null;
   const r = railHit(pts, e, x, y, perPx, rnd.laneOffPx);
   if (r && !r.same && slotHidden(e, r.slot)) return null;
-  return r && r.px <= railHitPx(TRACK_EDGE_PX, railHalf(rnd, e, r.same ? undefined : r.slot)) ? r : null;
+  return r && r.px <= railHitPx(reachPx, railHalf(rnd, e, r.same ? undefined : r.slot)) ? r : null;
+}
+
+function levelAt(pts: Float32Array, lx: number, ly: number): number {
+  const [x, y, , i] = nearestPoint(pts, lx, ly);
+  const length = Math.hypot(pts[i + 3] - pts[i], pts[i + 4] - pts[i + 1]);
+  const t = length ? Math.hypot(x - pts[i], y - pts[i + 1]) / length : 0;
+  return (pts[i + 2] + t * (pts[i + 5] - pts[i + 2])) / LEVEL_M;
+}
+
+export function trackPoint(
+  tk: Tools,
+  px: number,
+  py: number,
+  can?: (e: TrackEdge, level: number) => boolean,
+  reachPx = TRACK_EDGE_PX,
+  nearOnly = false,
+  map?: ToolMap,
+) {
+  const w = map ? map.w : clickWorld(), n = map ? map.n : tk.pickNet, at = pointerLocal(tk.overlay, px, py);
+  if (!w || !n || !at) return null;
+  // each track as drawn, within the pointer's usual reach of it (`snap` measures from a piece's centre line, which an
+  // outer track of 3 or 4 is further than that from)
+  const unit = at[2] / 1.25, rnd = tk.overlay.renderer;
+  const reach = railReach(rnd, reachPx) * at[2] + edgePad(n);
+  const near = edgesNear(n, at[0], at[1], reach);
+  if (nearOnly && !near) return null;
+  let best = Infinity, hit: { edge: number; slot: number; at: number } | null = null;
+  for (const { edge } of near ?? [...n.edgePts.keys()].map((edge) => ({ edge }))) {
+    const e = edgeOf(w, edge), pts = n.edgePts.get(edge);
+    if (!e || !pts || pts.length < 6) continue;
+    const r = railAt(rnd, pts, e, at[0], at[1], unit, reachPx);
+    if (!r || r.px >= best) continue;
+    if (can && !can(e, levelAt(pts, at[0], at[1]))) continue;
+    best = r.px;
+    const lines = e.tracks >= 2 ? slotLines(pts, e) : [pts];
+    let slot = Math.min(r.slot, lines.length - 1);
+    let frac = nearestOn(lines[slot], at[0], at[1])[0];
+    if (r.same && lines.length > 1) {
+      let bestRail = Infinity;
+      lines.forEach((l, s) => {
+        if (slotHidden(e, s)) return;
+        const [f, d] = nearestOn(l, at[0], at[1]);
+        if (d < bestRail) [bestRail, slot, frac] = [d, s, f];
+      });
+      if (bestRail === Infinity) continue;
+    }
+    hit = { edge, slot, at: frac };
+  }
+  return hit;
 }
 
 /** What is under the pointer for building: a node, a point on track, or open ground. */

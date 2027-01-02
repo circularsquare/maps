@@ -53,6 +53,7 @@ import { type Layout } from "./stationSnap";
 import { RealSnap, type RealClick } from "./realSnap";
 import { StreetSnap, type StreetClick } from "./streetSnap";
 import { SAME_TAP_PX, touchActions, touchInput } from "./touch";
+import { REST_MS } from "./hoverRest";
 import { BusDraw } from "./busDraw";
 import { FerryDraw } from "./ferryDraw";
 import { BuildingDraw } from "./buildingDraw";
@@ -99,6 +100,8 @@ export class Tools {
   hover: Snap | null = null;
   /** the track the pointer is beside, while drawing from beside track (T-1685) */
   hoverBeside: { edge: number; lx: number; ly: number } | null = null;
+  restedAt: [number, number] | null = null;
+  private restTimer = 0;
   pointSpot: ReturnType<typeof pointHover> = null;
   /** the delete tool: what a click would remove, and the pointer (map px) */
   delHover: (Removable & { lx: number; ly: number }) | null = null;
@@ -197,6 +200,8 @@ export class Tools {
       const t = tool.peek();
       const keep = t === "track" && this.start && !reachOn.peek();
       if (!keep && !this.drawTool(t)) this.hoverMouse = null;
+      if (!keep) this.clearRest();
+      else { clearTimeout(this.restTimer); this.restTimer = 0; }
       if (reachOn.peek()) {
         this.pointer = null;
         return reachPointer(this, null, false);
@@ -319,6 +324,7 @@ export class Tools {
       touchInput.value;
       // untracked: what drawing the marks reads (the realms shown change with a station placed) must not run this again
       untracked(() => {
+        this.clearRest();
         this.touchAt = null;
         if (tool.value !== "delete") clearDelHover(this);
         if (tool.value !== "point" || touchInput.peek()) this.pointSpot = null;
@@ -536,7 +542,19 @@ export class Tools {
     return !!this.hover || !!this.hoverBeside || reachOn.peek();
   }
 
+  clearRest() {
+    clearTimeout(this.restTimer);
+    this.restTimer = 0;
+    this.restedAt = null;
+  }
+
+  rested(): boolean {
+    if (!this.restedAt || !this.pointer) return false;
+    return touchInput.peek() || (this.restedAt[0] === this.pointer.px && this.restedAt[1] === this.pointer.py);
+  }
+
   move(e: MapMouseEvent) {
+    this.clearRest();
     const t = tool.peek();
     if (t === "select" || t === "cities") return;
     if (t === "delete") return deleteHover(this, e.point.x, e.point.y, !!(e.originalEvent?.ctrlKey || e.originalEvent?.metaKey));
@@ -582,6 +600,15 @@ export class Tools {
         if (tool.peek() === "station" && k && STATION_TRACKS[k].track && !freeStarted()) checkGhost(this);
       }, 0);
       nameAhead(this, e.point.x, e.point.y);
+    }
+    if (t === "track" || t === "station") {
+      const px = e.point.x, py = e.point.y;
+      this.restTimer = setTimeout(() => {
+        this.restTimer = 0;
+        if ((tool.peek() !== "track" && tool.peek() !== "station") || reachOn.peek()) return;
+        this.restedAt = [px, py];
+        this.place();
+      }, REST_MS) as unknown as number;
     }
     schedulePaint(this, ghost);
   }
@@ -720,6 +747,7 @@ export class Tools {
 
   /** Drop the route being drawn (and what the delete tool points at). */
   reset() {
+    this.clearRest();
     // T-1039: a ghost asked for this run and not yet worked out is not worked out
     if (this.start) this.client.dropPreview();
     freeCancel(this);

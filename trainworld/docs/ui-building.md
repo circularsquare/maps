@@ -321,6 +321,7 @@ Track is drawn through points, double and quad alike. The geometry is in [track-
 - **Joining track**. The track tool snaps to pieces and ends in its join group. Train and tram
   track can join each other. Drawing either over a busway crosses it, and a busway snaps only to another
   busway. The station tool matches the station's track family. Drawing beside track can follow any kind.
+  Resting the track tool on track it cannot join (without snapping beside it or to a route) shows why in the tag.
   The bar gets its choices from `TRACK_TYPES` in `game/trackKinds.ts`. The simulation supplies the kinds,
   prices and join groups in `game/trackSpecs.ts`. Previews and edits send the
   same `track` number.
@@ -905,7 +906,8 @@ ends within E14's reach. This lets a click on the far half of the old station re
   both and the help, or the
   refusal in red. The second click places both as one edit; the pointer within 8 px of the first end keeps the last
   heading. Esc, another tool or another kind drops the first end. By touch the first tap places the end and the next
-  places the station toward it; the bar's cancel drops the end.
+  places the station toward it; the bar's cancel drops the end. Resting on incompatible track at the same level shows
+  why in place of the start hint (and as a second row if the first end is refused there).
 - **Bus station**: never on track. The ghost is a tram stop's box beside the bus route, busway or road the
   station would take (track-and-service.md 6.7 "Bus stations"). With none of these
   near, the tag says so in red. The ghost is also red, with the sim's reason, where the click's own edit would be refused.

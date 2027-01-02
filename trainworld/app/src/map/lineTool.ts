@@ -8,21 +8,15 @@ import { exactRows, lastRowAt, placeNow, type PlaceRef } from "../game/exactRows
 import { lineDrawnReversed } from "../game/northUp";
 import { stopClick } from "../game/routeFaults";
 import { type RailAddPosition, stopRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
-import { pointerLocal } from "./pick";
-import { edgePad, edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
 import { edit, queueStopEdit, refusalText, say, sendStopEdit } from "../game/world";
-import { edgeOf } from "../game/worldDiff";
-import type { LineVia, TrackEdge } from "../game/types";
+import type { LineVia } from "../game/types";
 import { gameStamp, queryClock } from "../workers/clockClient";
 import type { EditOp, PlaceOut, PlaceStop, PlaceVia } from "../workers/protocol";
-import { slotLines } from "./trackStrokes";
 import { spotOf, type StopHit, type StopTier } from "./stopMarkers";
-import { nearestOn } from "./stationSnap";
 import { touchInput } from "./touch";
 import { guessRow, settleRow } from "../game/stopRowGuess";
-import { railAt, railReach } from "./trackSnap";
-import { slotHidden } from "./visibility";
+import { trackPoint } from "./trackSnap";
 import { hoverPath } from "./lineToolAhead";
 import { clearXoHover, type DroppableXo, xoAt } from "./xoDrop";
 import type { Tools } from "./tools";
@@ -150,37 +144,6 @@ export function viaTrack(tk: Tools, px: number, py: number, hit?: StopHit | null
 function waypointHint(tk: Tools, px: number, py: number, tap = false) {
   if (tk.stops?.hasLine() && trackPoint(tk, px, py)) return tk.stops.otherTrackText();
   return tap ? tr("toolNotes.viaTap") : tr("toolNotes.exactWaypointHint", { touch: touchInput.peek() });
-}
-
-export function trackPoint(tk: Tools, px: number, py: number, can?: (e: TrackEdge) => boolean) {
-  const w = clickWorld(), n = tk.pickNet, at = pointerLocal(tk.overlay, px, py);
-  if (!w || !n || !at) return null;
-  // each track as drawn, within the pointer's usual reach of it (`snap` measures from a piece's centre line, which an
-  // outer track of 3 or 4 is further than that from)
-  const unit = at[2] / 1.25, rnd = tk.overlay.renderer;
-  const reach = railReach(rnd) * at[2] + edgePad(n);
-  let best = Infinity, hit: { edge: number; slot: number; at: number } | null = null;
-  for (const { edge } of edgesNear(n, at[0], at[1], reach) ?? [...n.edgePts.keys()].map((edge) => ({ edge }))) {
-    const e = edgeOf(w, edge), pts = n.edgePts.get(edge);
-    if (!e || (can && !can(e)) || !pts || pts.length < 6) continue;
-    const r = railAt(rnd, pts, e, at[0], at[1], unit);
-    if (!r || r.px >= best) continue;
-    best = r.px;
-    const lines = e.tracks >= 2 ? slotLines(pts, e) : [pts];
-    let slot = Math.min(r.slot, lines.length - 1);
-    let frac = nearestOn(lines[slot], at[0], at[1])[0];
-    if (r.same && lines.length > 1) {
-      let bestRail = Infinity;
-      lines.forEach((l, s) => {
-        if (slotHidden(e, s)) return;
-        const [f, d] = nearestOn(l, at[0], at[1]);
-        if (d < bestRail) [bestRail, slot, frac] = [d, s, f];
-      });
-      if (bestRail === Infinity) continue;
-    }
-    hit = { edge, slot, at: frac };
-  }
-  return hit;
 }
 
 const viaBy = (line: number, { before }: RailAddPosition, by: number, spot: TrackSpot): PlaceVia => ({ op: "linePlace", line, by, before, ...spot });

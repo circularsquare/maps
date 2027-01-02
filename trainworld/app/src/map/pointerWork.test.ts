@@ -1,7 +1,7 @@
 // How much work a pointer move does: the same with thousands more things far away.
 // Run with: npm run test:ts --prefix trainworld/app src/map/pointerWork.test.ts
 import "./testLocation";
-import type { LineInput, TrackEdge, TrackNode, WorldView } from "../game/types";
+import { LEVEL_M, type LineInput, type TrackEdge, type TrackNode, type WorldView } from "../game/types";
 import type { DrawnEdge, NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
 import type { DemandView } from "../game/demand";
@@ -14,7 +14,8 @@ g.addEventListener ??= () => {};
 const { startClock } = await import("../game/clock");
 startClock(500);
 const { bpPicked, dragNodes } = await import("../game/blueprintPick");
-const { selection, setSingleTrack, tool } = await import("../game/ui");
+const { buildLevel, buildModes, selection, setSingleTrack, setTrackType, stationChoice, tool } = await import("../game/ui");
+const { TRACK_SPECS } = await import("../game/trackKinds");
 const { world } = await import("../game/world");
 const { anchor, toLocal } = await import("./geo");
 const { NodeDrag } = await import("./nodeDrag");
@@ -23,6 +24,7 @@ const { markAt } = await import("./gradeMarks");
 const { pointLevels } = await import("./pointGrid");
 const { stretchOnEdge, runRowsOf } = await import("./runRows");
 const { joinPoint, slotTargetsAt, snap, trackEndPts } = await import("./trackSnap");
+const { wrongTrack } = await import("./wrongTrack");
 const { hidden } = await import("./visibility");
 
 function assert(ok: unknown, why: string): asserts ok {
@@ -251,6 +253,7 @@ function game(far: number) {
 }
 type Game = ReturnType<typeof game>;
 const snapAt = (o: Game, x: number, y: number) => snap(o.tools, ...([AT + x * PX, AT + y * PX] as const), lngLat(x, y));
+const wrongAt = (o: Game, x: number, y: number) => wrongTrack(o.tools, AT + x * PX, AT + y * PX);
 
 const none = { edges: [], stations: [] };
 /** a move, the state it is made in, and what it must answer */
@@ -279,6 +282,68 @@ const moves: { name: string; set?: (o: Game) => void; move: (o: Game) => unknown
   { name: "station tool, on track", set: () => { tool.value = "station"; }, move: (o) => snapAt(o, 100, 0), want: (r: { kind: string; edge: number }) => r.kind === "edge" && r.edge === 3 },
   { name: "station tool, past a loose end", set: () => { tool.value = "station"; }, move: (o) => snapAt(o, -15, 0), want: (r: { kind: string; node: number }) => r.kind === "node" && r.node === 6 },
   { name: "station tool, blueprints hidden", set: () => { tool.value = "station"; hidden.blueprints = true; }, move: (o) => snapAt(o, 100, 0), want: (r: { kind: string }) => r.kind === "free" },
+  // T-8760 (docs/ui-building.md "Drawing track" and "Placing stations"): resting on incompatible track says why.
+  { name: "wrongTrack, train on monorail", set: (o) => { o.w.edges[3].kind = TRACK_SPECS.monorail.id; },
+    move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === "Monorail track can only join other monorail track." },
+  { name: "wrongTrack, monorail on train", set: () => { setTrackType("monorail"); },
+    move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === "Monorail track can only join other monorail track." },
+  { name: "wrongTrack, rubber-tired on train", set: () => { setTrackType("rubberTyred"); },
+    move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === "Rubber-tired metro track can only join other rubber-tired metro track." },
+  { name: "wrongTrack, tram on train", set: () => { setTrackType("tram"); },
+    move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === null },
+  { name: "wrongTrack, own type", move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === null },
+  { name: "wrongTrack, open ground", set: () => { setTrackType("monorail"); },
+    move: (o) => wrongAt(o, 0, 20_000), want: (r: string | null) => r === null },
+  { name: "wrongTrack, hidden track", set: () => { setTrackType("monorail"); hidden.blueprints = true; },
+    move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === null },
+  { name: "wrongTrack, monorail station on train", set: () => { tool.value = "station"; stationChoice.value = "monorail"; },
+    move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === "Monorails can't run here." },
+  { name: "wrongTrack, train station on tram", set: (o) => { tool.value = "station"; stationChoice.value = "rail"; o.w.edges[3].kind = TRACK_SPECS.tram.id; },
+    move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === "Trains can't run here." },
+  { name: "wrongTrack, tram stop on train", set: () => { tool.value = "station"; stationChoice.value = "tram"; },
+    move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === "Tram stops can only go on tram track." },
+  { name: "wrongTrack, station on own family", set: (o) => { tool.value = "station"; stationChoice.value = "rail"; o.w.edges[3].hsr = true; },
+    move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === null },
+  { name: "wrongTrack, station on another level", set: () => { tool.value = "station"; stationChoice.value = "monorail"; buildLevel.value = 1; },
+    move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === null },
+  { name: "wrongTrack, station on ramp at far-level end", set: (o) => {
+      tool.value = "station"; stationChoice.value = "monorail"; buildLevel.value = 1;
+      o.w.edges[3].levelMin = 0; o.w.edges[3].levelMax = 2;
+      const ramp = (dy: number) => Float32Array.from([0, dy, 0, 100, dy, LEVEL_M, 200, dy, 2 * LEVEL_M]);
+      o.net.edgePts.set(3, ramp(0));
+      (o.net.edgeDraw as Map<number, DrawnEdge>).set(3, { rails: [ramp(-2), ramp(2)], order: [0, 1], lane: 0 });
+    }, move: (o) => wrongAt(o, 0, 0), want: (r: string | null) => r === null },
+  { name: "wrongTrack, station on ramp at matching level", set: (o) => {
+      tool.value = "station"; stationChoice.value = "monorail"; buildLevel.value = 1;
+      o.w.edges[3].levelMin = 0; o.w.edges[3].levelMax = 2;
+      const ramp = (dy: number) => Float32Array.from([0, dy, 0, 100, dy, LEVEL_M, 200, dy, 2 * LEVEL_M]);
+      o.net.edgePts.set(3, ramp(0));
+      (o.net.edgeDraw as Map<number, DrawnEdge>).set(3, { rails: [ramp(-2), ramp(2)], order: [0, 1], lane: 0 });
+    }, move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === "Monorails can't run here." },
+  { name: "wrongTrack, moved blueprint track at planned spot", set: (o) => {
+      setTrackType("monorail");
+      const movedPts = new Map(o.net.edgePts);
+      const movedDraw = new Map(o.net.edgeDraw);
+      const at = (dy: number) => Float32Array.from([0, -100 + dy, 0, 100, -100 + dy, 0, 200, -100 + dy, 0]);
+      movedPts.set(3, at(0));
+      movedDraw.set(3, { rails: [at(-2), at(2)], order: [0, 1], lane: 0 });
+      const planned = { edgePts: counted(movedPts, movedPts.size), edgeDraw: counted(movedDraw, movedDraw.size), stationCount: 0, stationIds: [] } as unknown as NetworkBuffers;
+      (o.tools as unknown as { snapMap: { w: WorldView; n: NetworkBuffers } }).snapMap = { w: o.w, n: planned };
+    }, move: (o) => wrongAt(o, 100, -100), want: (r: string | null) => r === "Monorail track can only join other monorail track." },
+  { name: "wrongTrack, moved blueprint track silent at old spot", set: (o) => {
+      setTrackType("monorail");
+      const movedPts = new Map(o.net.edgePts);
+      const movedDraw = new Map(o.net.edgeDraw);
+      const at = (dy: number) => Float32Array.from([0, -100 + dy, 0, 100, -100 + dy, 0, 200, -100 + dy, 0]);
+      movedPts.set(3, at(0));
+      movedDraw.set(3, { rails: [at(-2), at(2)], order: [0, 1], lane: 0 });
+      const planned = { edgePts: counted(movedPts, movedPts.size), edgeDraw: counted(movedDraw, movedDraw.size), stationCount: 0, stationIds: [] } as unknown as NetworkBuffers;
+      (o.tools as unknown as { snapMap: { w: WorldView; n: NetworkBuffers } }).snapMap = { w: o.w, n: planned };
+    }, move: (o) => wrongAt(o, 100, 0), want: (r: string | null) => r === null },
+  { name: "wrongTrack, 12 px beside track, station tool", set: () => { tool.value = "station"; stationChoice.value = "monorail"; },
+    move: (o) => wrongAt(o, 100, -14), want: (r: string | null) => r === "Monorails can't run here." },
+  { name: "wrongTrack, 12 px beside track, track tool", set: () => { setTrackType("monorail"); },
+    move: (o) => wrongAt(o, 100, -14), want: (r: string | null) => r === null },
 ];
 
 const failed: string[] = [];
@@ -286,7 +351,11 @@ for (const m of moves) {
   const count = [0, 2000].map((far) => {
     const o = game(far);
     world.value = o.w;
+    buildModes.value = { monorail: true, rubberTyred: true };
     tool.value = "track";
+    setTrackType(2);
+    stationChoice.value = "rail";
+    buildLevel.value = 0;
     setSingleTrack(false);
     selection.value = null;
     bpPicked.value = none;

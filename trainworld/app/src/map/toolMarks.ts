@@ -33,7 +33,8 @@ import { logShare } from "./modeBar";
 import { NEAR_BAR_LO, NEAR_BAR_HI, BESIDE_PX, type Snap, tooFarText, withName } from "./toolParts";
 import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, checkGhost, brtRoads, brtSpot, boxGhost, BRT_STATION_PLATFORM, pickWords, roadCheck, boxSpot } from "./stationTool";
 import { hidePortGhost, portMarks } from "./stationPort";
-import { freeGhost, freeHint, freeStarted } from "./stationFree";
+import { freeFirst, freeGhost, freeHint, freeStarted } from "./stationFree";
+import { wrongTrack } from "./wrongTrack";
 import { ST_TRAM } from "./stationGeometry";
 import type { Tools } from "./tools";
 
@@ -299,7 +300,11 @@ export function placeMarks(tk: Tools) {
     const p = tk.pointer;
     if (!g || !p) return void (tk.tag.style.display = "none");
     stationRings(tk, g.mid);
-    if (g.ok === false) return void showTag(tk, g.why, true, p.px, p.py);
+    if (g.ok === false) {
+      const first = freeFirst(), q = first && tk.map.project([first.lng, first.lat]);
+      const why = q ? wrongTrack(tk, q.x, q.y) : null;
+      return void showTag(tk, why ? [row(g.why), row(why)] : g.why, true, p.px, p.py);
+    }
     const lines = helpLines(tk, g.mid, freeHint());
     if (g.text) lines.splice(1, 0, row(g.text));
     showTag(tk, lines, false, p.px, p.py);
@@ -315,7 +320,8 @@ export function placeMarks(tk: Tools) {
     tk.ring.style.display = "";
     put(tk.ring, h.lx, h.ly);
     const lines = helpLines(tk, h, real);
-    lines.splice(real ? 1 : 0, 0, row(freeHint()));
+    const why = tk.rested() ? wrongTrack(tk, tk.pointer!.px, tk.pointer!.py) : null;
+    lines.splice(real ? 1 : 0, 0, row(why ?? freeHint()));
     showTag(tk, lines, false, ...tk.screen(h.lx, h.ly));
     return;
   }
@@ -350,6 +356,8 @@ export function placeMarks(tk: Tools) {
   const pv = tk.shownPreview, rt = t === "track" && tk.start && h ? tk.real.tag() ?? tk.street.tag() : null;
   const at = h ? tk.screen(h.lx, h.ly) : null;
   const refusal = !rt && t === "track" && tk.ghostStart && h && !tk.snapped && tk.tooFar(h, tk.ghostStart);
+  const trackWhy = t === "track" && h?.kind === "free" && h.level === undefined && !hb && !tk.real.ringAt && !tk.street.ringAt && !tk.snapped && tk.rested()
+    ? wrongTrack(tk, tk.pointer!.px, tk.pointer!.py) : null;
   if (rt) {
     // T-727d: a real route still being found (the spinner once it takes a while), or none
     const kids: (string | Node)[] = [];
@@ -367,6 +375,7 @@ export function placeMarks(tk: Tools) {
       warn.textContent = tr("tools.oppositeWay");
       rows.push(warn);
     }
+    if (trackWhy) rows.push(row(trackWhy));
     // T-1039: still working on the newest ghost or the click
     if (tk.waiting()) rows[0].prepend(Object.assign(document.createElement("i"), { className: "spin row-dot" }));
     showTag(tk, rows, false, ...at!, tangent);
@@ -381,6 +390,8 @@ export function placeMarks(tk: Tools) {
     if (key) tk.stationKept = { key, lx: h.lx, ly: h.ly, x: at![0], y: at![1] };
   } else if (t === "track" && !tk.start && h?.kind === "node" && h.connect) {
     showTag(tk, tr("tools.connectTrack"), false, ...at!, tangent);
+  } else if (trackWhy) {
+    showTag(tk, trackWhy, false, ...at!, tangent);
   } else tk.tag.style.display = "none";
 }
 

@@ -86,7 +86,7 @@ export function touchStop(tk: Tools) {
   const t = tool.peek();
   if (tk.drawTool(t)) return tk.exit();
   // (a run ends after the taps still waiting, whose segments belong to it, T-4311)
-  if (t === "track") return inClickOrder(() => tk.reset());
+  if (t === "track") return inClickOrder(() => { tk.hover = null; tk.reset(); });
   tk.touchAt = null;
   tk.hover = null;
   if (t === "station") {

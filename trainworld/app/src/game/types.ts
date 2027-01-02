@@ -208,7 +208,7 @@ export interface TrackNode {
   port?: true;
   /** T-3378: a BRT station: a station beside a road on no track, so no place to snap track to */
   brtStation?: true;
-  /** `TrackApi.node_kind` where it is a tram's (2 or 3, T-2926); absent for rail */
+  /** `TrackApi.node_kind` where it is not regular rail (0); absent for rail */
   kind?: number;
   /** T-4037, T-4671: a station inside a piece of track (no track end at it): the piece it stands in */
   anchor?: number;

@@ -3112,6 +3112,7 @@
   "tools.removeWhat": "Remove {what}",
   "tools.connectTrack": "Draw from here to connect this track",
   "tools.oppositeWay": "Track runs the other way",
+  "tools.tramStopTrack": "Tram stops can only go on tram track.",
   "topBar.autosaveOff": "Autosave is off for this game.",
   "topBar.cashTip": "Today: fares {fares}, running trains {running}, upkeep {upkeep}",
   "topBar.cities": "{count, plural, one {# city} other {# cities}}",

@@ -5,7 +5,7 @@ import { rightHand, world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import { POLL_LOST_MS, queryClock } from "../workers/clockClient";
 import { OneRead } from "../workers/oneRead";
-import { trackPoint } from "./lineTool";
+import { trackPoint } from "./trackSnap";
 import { live } from "./live";
 import type { Tools } from "./tools";
 import { touchInput } from "./touch";
