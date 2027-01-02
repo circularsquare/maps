@@ -767,7 +767,9 @@ mod tests {
         let (ring, mut round) = ring_fixture();
         round.push(round[0]);
         let (balloon, [a, m, _, k]) = balloon_fixture();
-        for (w, stops, kind, given) in [(ring, round, LoopKind::Circle, 0), (balloon, vec![a, m, k, m, a], LoopKind::Balloon, 1)] {
+        let loops = [(ring, round, LoopKind::Circle, 0), (balloon, vec![a, m, k, m, a], LoopKind::Balloon, 1)];
+        for ((w, stops, kind, given), one_way) in loops.iter().flat_map(|l| [(l, false), (l, true)]) {
+            let (kind, given) = (*kind, *given);
             let from = &w.net;
             let mut net = Network::new(0.0, 0.0, true);
             for n in 0..from.node_count() as u32 {
@@ -781,21 +783,31 @@ mod tests {
                 net.set_edge(e, from.edge_data(e).map(|d| EdgeData { tracks: Tracks::new(2), ..d })).unwrap();
             }
             let l = net.alloc_line();
-            let mut d = line_data(&w, &stops, l, None);
-            (d.loop_kind, d.one_way) = (LoopKind::None, false);
+            let mut d = line_data(w, stops, l, None);
+            (d.loop_kind, d.one_way) = (LoopKind::None, one_way);
             net.set_line(l, Some(d)).unwrap();
-            assert_eq!(net.lap_kind(&stops, net.line_path(l)), LoopKind::Balloon, "no side is known yet");
+            assert_eq!(net.lap_kind(stops, net.line_path(l)), LoopKind::Balloon, "no side is known yet");
             loop_kinds(&mut net);
             assert_eq!(net.line_loop(l), kind);
             assert_eq!(give_terminals(&mut net), given, "{kind:?}");
             let mut w = TrackWorld::new(net);
             w.store_initial_joins().unwrap();
+            hold_ways(&mut w);
+            assert!(!one_way || w.net.circuit(l).all_vias().all(|(r, ..)| r == 0), "{kind:?}");
             let d = w.net.line_data(l).unwrap();
             let (op, left) = crate::track::wasm::cycle_new_line(&mut w, l, d);
             assert!(left.is_none(), "{kind:?}: {left:?}");
             w.apply(op).unwrap();
+            let runs_back = |w: &TrackWorld| w.net.back_path(l).is_some_and(|back| !back.is_empty());
             let svc = &w.svc.lines[l as usize];
-            assert_eq!((svc.kind, svc.running), (kind, true), "broken: {}", w.net.line_broken[l as usize]);
+            assert_eq!((svc.kind, svc.running, svc.one_way), (kind, true, one_way), "broken: {}", w.net.line_broken[l as usize]);
+            if one_way {
+                assert!(!runs_back(&w) && w.net.circuit(l).runs()[1].is_empty(), "{kind:?}");
+                let mut api = TrackApi::of_world(w);
+                assert_eq!(api.set_line_one_way(l, false), 0, "{kind:?}");
+                let w = api.into_world();
+                assert!(runs_back(&w) && w.svc.lines[l as usize].running, "{kind:?}");
+            }
         }
     }
 

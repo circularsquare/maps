@@ -333,6 +333,30 @@ class Rates(unittest.TestCase):
         rows = [[realextract.relations_re([11, 12, 13, 14]), {"tph": [6, 3, 1]}]]
         self.assertEqual(eight_o_clock("10", rows), {("0", 5): 6, ("1", 5): 6})
 
+    def test_a_ring_with_one_relation_runs_one_way(self):
+        src = {"name": "osm", "pack": "x", "file": "x.json", "split_tph": True}
+        # the ring's order is against its stops' keys, and the second passes its middle stop twice
+        for seq, mapped, marked in (([1, 4, 3, 2, 1], 1, True), ([1, 5, 4, 5, 3, 1], 1, True),
+                                    ([1, 4, 3, 2, 1], 2, False), ([4, 3, 2, 1], 1, False)):
+            els = [{"type": "node", "id": i, "lon": i / 100, "lat": 0.0, "tags": {"name": f"S{i}"}} for i in FULL]
+            for rid, stops in enumerate((seq, seq[::-1])[:mapped], 11):
+                els.append({"type": "relation", "id": rid, "tags": {"type": "route", "route": "train", "ref": "R", "interval": "10"},
+                            "members": [{"type": "node", "ref": s, "role": "stop"} for s in stops]})
+            els.append({"type": "relation", "id": 20, "tags": {"type": "route_master", "ref": "R"},
+                        "members": [{"type": "relation", "ref": 11 + i, "role": ""} for i in range(mapped)]})
+            with self.subTest(seq=seq, mapped=mapped), mock.patch("builtins.open", mock.mock_open(read_data=json.dumps({"elements": els}))), \
+                    mock.patch.object(realnet, "origin", return_value=(0.0, 0.0)), mock.patch("builtins.print") as said:
+                run = {**src}
+                stations, trips, _ = realnet.load_osm(run, lambda lon, lat: True)
+                line, = realnet.build_lines(run, trips, {k: (v[1] * 1e5, 0.0) for k, v in stations.items()})
+                self.assertEqual(line.get("one_way", False), marked)
+                log = [c.args[0] for c in said.call_args_list if "runs one way" in c.args[0]]
+                self.assertEqual(log, [f"  runs one way, its route has one relation: R: S{seq[0]} > S{seq[1]}"] if marked else [])
+                if marked:
+                    self.assertEqual([stations[k][0] for k in line["stops"]], [f"S{i}" for i in seq])
+                    rate = round(6 * realnet.OSM_TPH["commuter"][0] / realnet.OSM_TPH["commuter"][1])
+                    self.assertEqual(line["tph"][0], rate)
+
     def test_tags_run_on_every_pattern(self):
         peak = round(6 * realnet.OSM_TPH["commuter"][0] / realnet.OSM_TPH["commuter"][1])
         self.assertEqual(eight_o_clock("10"), {(d, n): peak for d in "01" for n in (3, 5)})

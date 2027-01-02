@@ -1273,6 +1273,8 @@ each running line must still have the train type in the table. Existing games ke
   A line whose own track runs on from its last stop to its first, past no other stop of its route, is stored with its
   first stop again at its end, and all rings of one route start at one stop (`realnet.closes`: a line of three stops
   or more, none outside the area, a closed drawing, and a gap no longer than the route's longest hop).
+  A ring whose route has one relation runs one way, in that relation's order; the build log lists each. With two or
+  more relations it runs both ways.
   A train or metro runs to the station where its track ends (an express only to one its relation names), and calls only at rail stops. An unnamed stop takes a neighbour's name
   or goes (`name_unnamed`), so no station is blank [T-8193].
   A line read from OSM takes its route master's ref, else its name, else its member relations', else its

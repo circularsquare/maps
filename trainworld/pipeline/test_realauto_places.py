@@ -104,6 +104,9 @@ class Places(unittest.TestCase):
             Path(root, "x_real_corridors.json").write_text(json.dumps({"model": model}))
             self.assertEqual(realauto.detours("x", track), [
                 {"line": "72", "direction": "back", "from": "B", "to": "A", "save_m": 1100, "model_m": 250}])
+            # a one-way loop has only its way out, and its uneven hops are not compared end for end
+            track["lines"][0]["hop_m"] = [[250, 1750]]
+            self.assertEqual(realauto.detours("x", track), [])
 
     def test_report_refuses_a_detour_over_two_km(self):
         stations = [{"name": n, "key": n} for n in "AB"]

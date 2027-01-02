@@ -632,6 +632,10 @@ def load_osm(src, inside):
         runs = [(ks, np.concatenate([[0.0], np.cumsum(hop)]))]
         if n_rel[route] == 1:  # only one direction mapped: the trains run back the same way
             runs.append((ks[::-1], np.concatenate([[0.0], np.cumsum(hop[::-1])])))
+            # A ring mapped one way runs one way. The run back is still made: the asked rate counts both.
+            if ks[0] == ks[-1]:
+                src.setdefault("one_way", set()).add(route)
+                print(f"  runs one way, its route has one relation: {names[route]}: {stations[ks[0]][0]} > {stations[ks[1]][0]}")
         # T-3225 (`split_tph`): a rate that isn't tagged is the route's, shared by its patterns each way, so a
         # route master of six relations (three patterns) does not run three times the trains. A stated one is the
         # route's timetable: its tags are not read, and it runs whole on the longest pattern each way only, as a
@@ -641,10 +645,13 @@ def load_osm(src, inside):
         if src.get("split_tph") and not stated and not osm_minutes(t.get("interval", "")):
             share = 1.0 / max(1.0, n_rel[route] / 2)
             tph = [n * share for n in tph]
-        for ks, at in runs:
+        for made_back, (ks, at) in enumerate(runs):
             # a ring's ends, being one stop, can't tell its two directions apart
             order = [way[k] for k in ks[1:-1] if k in way] if way else ks
             dr = "0" if order[:1] <= order[-1:] else "1"
+            # its stops may not either (a stop passed twice), and `build_lines` must keep the relation's order
+            if route in src.get("one_way", ()):
+                dr = str(made_back)
             run = (route, dr, ks, at, tph)
             if not stated:
                 made.append(run)
@@ -850,7 +857,8 @@ def build_lines(src, trips, xy, cxy=(0.0, 0.0)):
             lines.append({"feed": name, "route": route, "stops": list(k), "tph": tph, "t0": t0, "t1": t1, "cars": cars,
                           "trips_day": sum(1 for c in canon if assign.get(c) == k),
                           "operator": src.get("route_operator", {}).get(route, src.get("operator", name)),
-                          "kind": src.get("route_kind", {}).get(route, src.get("kind", "metro"))})
+                          "kind": src.get("route_kind", {}).get(route, src.get("kind", "metro")),
+                          **({"one_way": True} if route in src.get("one_way", ()) else {})})
     return lines
 
 

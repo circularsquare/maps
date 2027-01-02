@@ -44,6 +44,7 @@ use trainworld_sim::track::net::{EdgeData, Issue, LineData, LoopKind, Network, N
 use trainworld_sim::track::params::*;
 use trainworld_sim::track::frame::{merc_k, Frame};
 use trainworld_sim::track::save;
+use trainworld_sim::track::service::LineSvc;
 use trainworld_sim::track::trace;
 use trainworld_sim::track::wasm::{TrackApi, LINE_INFO_STRIDE};
 use trainworld_sim::track::world::TrackWorld;
@@ -260,7 +261,8 @@ fn main() {
         let id = net.alloc_line();
         let name = format!("{} {}", l["feed"].as_str().unwrap(), l["name"].as_str().unwrap());
         let name = names::tidy_line(&name, "").unwrap_or(name);
-        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops, path, tph, cars, pick: train, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way: false, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], xo_taken: vec![], back: None }));
+        let one_way = l["one_way"].as_bool().unwrap_or(false);
+        let r = net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour: 0, stops, path, tph, cars, pick: train, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, one_way, loop_kind: LoopKind::None, limit: 0, weekend: Default::default(), only: vec![], fare_dist: false, exact: false, circuit: trainworld_sim::track::net::Circuit::new([vec![], vec![]]), xo_drops: vec![], xo_taken: vec![], back: None }));
         if r.is_ok() {
             n_lines_ok += 1;
             side_votes.push((id, l["kind"].as_str().unwrap(), l["route"].as_str().unwrap_or(""), tph[0].max(tph[1]) as f64));
@@ -853,6 +855,8 @@ fn main() {
         line_n.push(n as u32);
         stops.extend(ls.iter().map(|&s| node_st[s as usize]));
         let mut t = vec![0f32; 6 * n];
+        // The block has no one-way mark: a one-way loop copies its times into run 1, which its readers (calibration,
+        // memory tools) take for a way back.
         for lev in 0..3 {
             for run in 0..2 {
                 let p = &svc.runs[run].prof[ROW_SLOT[lev]];
@@ -881,8 +885,7 @@ fn main() {
         } else {
             fleet += need;
         }
-        let hop_m = svc.runs.each_ref().map(|run| run.stop_s.windows(2).map(|s| s[1] - s[0]).collect::<Vec<_>>());
-        lines_out.push(json!({"index": li, "feed": l["feed"], "name": l["name"], "route": l["route"], "gtfs_min": g0 / 60.0, "track_min": t0s / 60.0, "hop_m": hop_m}));
+        lines_out.push(json!({"index": li, "feed": l["feed"], "name": l["name"], "route": l["route"], "gtfs_min": g0 / 60.0, "track_min": t0s / 60.0, "hop_m": hop_m(svc)}));
     }
     eprintln!("{} lines running ({} not); one-way run times, sum over lines: GTFS {:.0} min, track model {:.0} min ({:+.0}%)", lines_out.len(), not_running, gtfs_s / 60.0, track_s / 60.0, 100.0 * (track_s / gtfs_s - 1.0));
     let capacity_rows = report_capacity(&check);
@@ -899,6 +902,11 @@ fn main() {
     });
     std::fs::write(format!("{out_dir}/{city}_real_track.json"), serde_json::to_string(&out).unwrap()).unwrap();
     eprintln!("-> {out_dir}/{city}_real.twt2, {out_dir}/{city}_real_track.json");
+}
+
+/// Each hop's metres on the runs trains take. A one-way loop's second run is a copy of its first, not a way back.
+fn hop_m(svc: &LineSvc) -> Vec<Vec<f64>> {
+    svc.runs[..svc.live_runs()].iter().map(|run| run.stop_s.windows(2).map(|s| s[1] - s[0]).collect()).collect()
 }
 
 /// Network bytes loaded as a game loads them, at the save level they were written at.
@@ -922,7 +930,7 @@ fn rates(from: &str, level: u32) {
         json!({
             "name": a.line_name(id), "stops": stops.iter().map(|&s| n.station_name(s)).collect::<Vec<_>>(),
             "running": row[3] == 1.0, "tph": row[5], "trip_min": row[10] / 60.0, "trains": row[13],
-            "hop_m": w.svc.lines[id as usize].runs.each_ref().map(|run| run.stop_s.windows(2).map(|s| s[1] - s[0]).collect::<Vec<_>>()),
+            "hop_m": hop_m(&w.svc.lines[id as usize]),
             "straight_m": stops.windows(2).map(|s| dist_m(at(s[0]), at(s[1]))).collect::<Vec<_>>(),
         })
     }).collect();
