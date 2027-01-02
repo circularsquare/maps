@@ -110,5 +110,13 @@
     "since": "2027-01-02",
     "by": "world data orch 14",
     "role": "world"
+  },
+  {
+    "id": "a-2027-01-02-12",
+    "title": "Map tiles of Singapore for the offline map?",
+    "text": "To try the offline street map we need Singapore's map once: 1,224 map tiles, about 15 to 20 MB [guess], from tiles.openfreemap.org, one at a time. It is the map the game already shows, and inside their limit of 3,000 tiles and 50 MB. My pick: yes.",
+    "since": "2027-01-02",
+    "by": "orch14",
+    "role": "main"
   }
 ]

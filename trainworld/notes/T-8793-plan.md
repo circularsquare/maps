@@ -104,3 +104,8 @@ Ask Anita: to try the offline street map on Singapore, may we download 1,224 map
 80 minutes, Neon, plus the Opus review.
 
 VERDICT: simplest
+
+## After the plan check (orchestrator, 01-02 06:02; these win over the text above)
+Check: notes/T-8793-check.md, passed with fixes, all agreed: after T-8794; zooms 12 to 14 are found by T-8794's descent from zoom 11, never by every box of a big
+northern zone; the drift test reads `basemap.ts#langTextFields` too (three more Chinese names); the world file's index sits under the key `tilejson` with the fields the
+check lists. `motorway` and `pier` go from `transportation_name`. The build and its tests need no tiles of Singapore; fetching them is mine after Anita's yes.

@@ -123,7 +123,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8792 [P3] {L:steam} {after:T-8753} Downloaded game reads packed hills and railways from disk
   - Context: notes/T-8740-plan.md, section 4: one lookup in desktop/files.cjs for the tile files of hills, later the satellite's too. Try Electron's built-in SQLite and the exact heights first. After the hills task and T-8753. Claude builder. Satellite: notes/T-8794-plan.md, end (address order, web first for zoom 0 to 10, credit).
   - Goal: With Toronto on disk and every web host refused, its hills, real track, stations and snapping work
-- T-8793 [P3] {L:steam} Street map packed per zone for the download
+- T-8793 [P3] {L:steam} {after:T-8794} Street map packed per zone for the download
   - Context: notes/T-8772-plan.md. OpenFreeMap's tiles, only the layers the game reads, zoom 0 to 14, in the tile file of T-8740, 40 km around a zone where no other zone lies, a world file to about zoom 6. Singapore first, about 14 MB in 660 tiles: needs Anita's yes. Neon, one Opus review of the layers.
   - Goal: Singapore's streets, water and names are in one checked file, and the game draws and routes as online
 - T-8794 [P3] {L:steam} Satellite pictures cut per zone for the download (taking, 2027-01-02, agent satzones)
