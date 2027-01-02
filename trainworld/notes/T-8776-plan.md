@@ -46,7 +46,7 @@ No new scan. `everyday.rs`'s pair loop works each end's figures out per pair tod
 - `trainworld/sim/src/demand/intercity.rs#Streets`, `trainworld/sim/src/demand/intercity/build.rs#zone_streets`, `trainworld/sim/src/demand/intercity/costs.rs#local_drive`, `trainworld/checks/ceiling/t1056_ceiling.rs#*`
 - Tests: `trainworld/sim/src/demand/kernel/tests.rs`, `trainworld/sim/src/demand/intercity/tests.rs`
 
-**Open tree:** `next185`, tonight's landing round, splits `everyday.rs`. There `wplace` and the line that fills it are in the new `everyday/opening.rs` (`EverydayPack`), and two lines move in `everyday.rs`. Whichever lands second edits those four lines again. T-8607 and T-8769 share no file with this.
+**Open tree:** `next185`, tonight's landing round, splits `everyday.rs`. There `wplace` and the line that fills it are in the new `trainworld/sim/src/demand/everyday/opening.rs` (`EverydayPack`), and two lines move in `everyday.rs`. Whichever lands second edits those four lines again. T-8607 and T-8769 share no file with this.
 
 ## Tests and done
 No new test and **no changed expected result**. The tests that show it: `long_drive_slow_only_near_its_ends`, `access_and_drive_costs`, the effective time table (`effectiveTable.ts` must come out the same, unwritten), and every demand test. Stop and report if one fails that passes on master in the same run.
