@@ -4,16 +4,17 @@
 // Any other check is run directly with node.
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { HERE, MAPS, startVite, pickFreePort } from './lib.mjs';
 import { liveHolder, mainWasmFresh } from './agent-tree.mjs';
-import { MACHINE_EXIT, ownerAlive, pythonExe } from './cores.mjs';
+import { MACHINE_EXIT, pythonExe } from './cores.mjs';
 import { maps } from './twpaths.mjs';
 import { startHidden } from './lib/hidden.mjs';
+import { takeRun } from './lib/run-lock.mjs';
 import { masterTests } from './lib/master-tests.mjs';
 import { playerSave } from './lib/player-saves.mjs';
 import { progress, runChild } from './lib/progress.mjs';
@@ -109,27 +110,6 @@ export function outcome(code) {
 export function confirm(first, retry) {
   if (retry === 'failed') return first === 'failed' ? 'FAIL' : 'failed';
   return first === 'failed' && retry === 'ok' ? 'flaky' : retry;
-}
-
-/** Takes the run's lock file for this process unless its owner is alive. The file's time tells the owner from a later
- * process with the same id. Same order as agent-tree.mjs takeLock, which waits and holds landings' own fields. */
-export function takeRun(lock) {
-  const take = () => {
-    try { writeFileSync(lock, String(process.pid), { flag: 'wx' }); return true; }
-    catch (e) { if (e.code === 'EEXIST') return false; throw e; }
-  };
-  const look = () => {
-    try { return { pid: read(lock), mtime: statSync(lock).mtimeMs }; }
-    catch (e) { if (e.code === 'ENOENT') return null; throw e; }
-  };
-  if (take()) return true;
-  const old = look();
-  if (!old || ownerAlive(old.pid, old.mtime / 1000) !== false) return false;
-  // Another process may have taken it while Python looked the owner up.
-  const now = look();
-  if (now?.pid !== old.pid || now.mtime !== old.mtime) return false;
-  rmSync(lock, { force: true });
-  return take();
 }
 
 function due() {

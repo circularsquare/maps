@@ -14,12 +14,12 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GAME_NAVIGATION, launchChrome, ANGLE, ARTIFACTS, MAPS, NOISE } from './lib.mjs';
+import { ACCOUNT_SERVER as SERVER, takeAccountServer } from './lib/account-server.mjs';
 
 const args = process.argv.slice(2);
 const OWN_SERVER = !args.includes('--server');
 // the account server answers pages on localhost 6100-6199 only (shonei-server's cors.go)
 const APP = args.find((a) => !a.startsWith('--')) ?? 'http://localhost:6153/';
-const SERVER = 'http://127.0.0.1:8083/';
 const Q = 'debug=1&acct=local&keepMs=1000&paused=1&demandWorkers=1';
 const SUB = 't2614-check-' + Date.now().toString(36);
 const OUT = join(ARTIFACTS, 'terrainnet');
@@ -36,8 +36,8 @@ async function until(f, ms = 30000, step = 400) {
 }
 
 let server = null;
+await takeAccountServer({ own: OWN_SERVER });
 if (OWN_SERVER) {
-  if (await fetch(SERVER + 'noritetsu/config').then(() => true, () => false)) throw new Error('a server already answers on 127.0.0.1:8083: stop it, or pass --server');
   const dir = mkdtempSync(join(tmpdir(), 'tw-t2614-srv-'));
   let src = MAPS;
   for (let up = 0; up < 4 && !existsSync(join(src, '..', 'shonei-server', 'trainworld_games.go')); up++) src = join(src, '..');

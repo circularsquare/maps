@@ -31,6 +31,7 @@ import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { GAME_NAVIGATION, launchChrome, ANGLE, SHOTS, MAPS, NOISE } from './lib.mjs';
 import { playerSave } from './lib/player-saves.mjs';
+import { ACCOUNT_SERVER as SERVER, takeAccountServer } from './lib/account-server.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
@@ -40,7 +41,6 @@ const EXE = opt('--exe');
 let OLD_EXE = opt('--old-exe');
 const OLD_REV = opt('--old-rev');
 const APP = args.find((a, i) => !a.startsWith('--') && !['--exe', '--old-exe', '--old-rev'].includes(args[i - 1])) ?? 'http://localhost:6156/';
-const SERVER = 'http://127.0.0.1:8083/';
 const Q = 'debug=1&acct=local&demandWorkers=1';
 const SUB = 't3395-' + Date.now().toString(36);
 
@@ -75,7 +75,7 @@ const NEWER = remade({ format: 2 });
 // ---- the server
 let server = null;
 const dataDir = mkdtempSync(join(tmpdir(), 'tw-t3395-srv-'));
-if (await fetch(SERVER + 'noritetsu/config').then(() => true, () => false)) throw new Error('a server already answers on 127.0.0.1:8083: stop it first');
+await takeAccountServer();
 let src = MAPS;
 for (let up = 0; up < 4 && !existsSync(join(src, '..', 'shonei-server', 'trainworld_games.go')); up++) src = join(src, '..');
 src = join(src, '..', 'shonei-server');

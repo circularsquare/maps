@@ -18,6 +18,7 @@
 // takes the game back: claiming and uploading, which the landing runs (landing-checks.mjs).
 // Without --server it builds ../shonei-server and runs it on 127.0.0.1:8083 in a temp folder (the
 // page's `?acct=local`); with --server one is already running there in dev mode (SHONEI_SECRET set, SHONEI_DEV=1).
+// A second account check waits for this one (lib/account-server.mjs).
 // Prints PASS or FAIL lines and exits 1 on a failure. The whole run takes 6 to 12 minutes.
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -25,6 +26,8 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { GAME_NAVIGATION, launchChrome, ANGLE, SHOTS, MAPS, NOISE, pickFreePort, startVite } from './lib.mjs';
 import { playerSave } from './lib/player-saves.mjs';
+import { ACCOUNT_SERVER as SERVER, takeAccountServer } from './lib/account-server.mjs';
+import { corePlan } from './cores.mjs';
 
 const save = playerSave('typical');
 const saveName = basename(save, '.save');
@@ -32,7 +35,6 @@ const args = process.argv.slice(2);
 const OWN_SERVER = !args.includes('--server');
 const SHORT = args.includes('--short');
 let app = args.find((a) => !a.startsWith('--')), vite = null;
-const SERVER = 'http://127.0.0.1:8083/';
 const Q = 'debug=1&acct=local&demandWorkers=1';
 const SUB = 't988-check-' + Date.now().toString(36);
 
@@ -53,8 +55,10 @@ async function startServer() {
   if (!await until(() => fetch(SERVER + 'noritetsu/config').then((r) => r.ok), 30000)) throw new Error('the local server did not start');
 }
 function stopServer() { server?.kill(); server = null; }
+const started = Date.now();
+const turnWait = await takeAccountServer({ own: OWN_SERVER });
+let coreWait = 0;
 if (OWN_SERVER) {
-  if (await fetch(SERVER + 'noritetsu/config').then(() => true, () => false)) throw new Error('a server already answers on 127.0.0.1:8083: stop it, or pass --server to use it');
   serverDir = mkdtempSync(join(tmpdir(), 'tw-t988-srv-'));
   // shonei-server beside the maps repo (an agent worktree is two folders further in)
   let src = MAPS;
@@ -141,6 +145,9 @@ const tipOf = (p, sel) => p.locator(sel).first().getAttribute('data-tip').catch(
 
 try {
   if (!app) ({ child: vite, url: app } = await startVite(await pickFreePort()));
+  const claim = Date.now();
+  corePlan();
+  coreWait = Date.now() - claim;
   const A = await device('a'), B = await device('b');
   run: {
   // 1. A, signed out: the typical save into a slot of its own; nothing asks for the account's games
@@ -400,4 +407,6 @@ try {
   vite?.kill();
   if (OWN_SERVER) { stopServer(); await pause(500); rmSync(serverDir, { recursive: true, force: true }); }
 }
+const secs = (ms) => Math.round(ms / 1000);
+console.log(`      took ${secs(Date.now() - started - turnWait - coreWait)} s, after ${secs(turnWait)} s waiting for another account check and ${secs(coreWait)} s for cores`);
 process.exit(failed ? 1 : 0);

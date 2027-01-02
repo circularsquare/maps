@@ -4,7 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NIGHTLY, takeRun, outcome, confirm, fileFailures } from './standing.mjs';
+import { NIGHTLY, outcome, confirm, fileFailures } from './standing.mjs';
+import { takeRun, waitRun } from './lib/run-lock.mjs';
 
 test('every listed file exists', () => {
   assert.deepEqual(Object.keys(NIGHTLY).filter(file => !existsSync(new URL(file, import.meta.url))), []);
@@ -20,6 +21,15 @@ test('a live owner keeps the run, a dead one or a reused id does not', t => {
   assert.equal(takeRun(lock), true);
   writeFileSync(lock, String(spawnSync(process.execPath, ['-e', ''], { windowsHide: true }).pid));
   assert.equal(takeRun(lock), true);
+});
+
+test('a wait that runs out names the holder', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'standing-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const lock = join(dir, 'run.lock'), said = [];
+  assert.equal(takeRun(lock, 'the first run'), true);
+  assert.equal(await waitRun(lock, 'the second', { minutes: 0, say: line => said.push(line) }), false);
+  assert.match(said.join(), new RegExp(`the first run \\(pid ${process.pid},`));
 });
 
 test('only two failures file,including timeouts', () => {
