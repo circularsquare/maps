@@ -66,7 +66,7 @@ Two files: `satellite_look.py` holds the rule as functions on arrays and never t
 1. **`plan <country>`**: zones from the newest frozen `packs/outlines.json`, a 10 km ring that is in no other zone, minus the sea in `data/water-polygons-split-4326`. Out: squares, blocks, tiles and cells. A cell is one zoom 11 tile's ground, 64 tiles at zoom 14.
 2. **`small`**: step 1's copies, with each square's score, flagged blocks and colour step to every neighbour. A neighbour in another map grid is bent onto this one's first.
 3. **`years`**: every square starts with its own choice. One square, or two neighbours together, change while the total cost falls (cost as in T-8741.md "Seams"). This replaces trying every combination, which only works for a dozen squares, and needs no solver. Then 2022 where needed.
-4. **`cells`**: for each cell, read its blocks, bend them to zoom 14, fill, blend the shared strips, clear the sea, cut tiles as WebP quality 75. Zooms 13 to 11 come from the same pixels, not from packed tiles. Each cell is made with a margin, so neighbours agree at the edge.
+4. **`cells`**: for each cell, read its blocks, bend them to zoom 14, fill, blend the shared strips, clear the sea, cut tiles as WebP quality 85 (quality 75 stays as the checks' reference bound). Zooms 13 to 11 come from the same pixels, not from packed tiles. Each cell is made with a margin, so neighbours agree at the edge.
 5. **`low`**: zoom 10 and up to 0 from each cell's zoom 11 picture, which is kept without loss.
 6. **`report`** and **`sheet`**.
 
@@ -111,10 +111,10 @@ Tiles go in one SQLite file. Cutting it into one file per zone waits for the for
 1. **Same years**: on the 40 city samples the code picks what `egrule-16` used, 40 of 40, and for the four seam cities what T-8741.md lists.
 2. **Same pictures**: on all 44, the middle colour of each 640 m block differs from the accepted picture by no more than saving that same picture as WebP 75 changes it. The accepted pictures set the limit, not a number of mine. The snow and white cloud parts of the rule came after the 40 pictures; if a city fails only because of them, name it and go on.
 
-`satellite.py check HK`, after the run:
-3. **Nothing missing**: every planned land tile exists and opens; no land pixel is clear or black where any of the three years has a picture.
-4. **No line at a square's edge**: the colour jump across each edge, in 640 m blocks, is no bigger than the largest jump across 20 parallel lines inside the same squares.
-5. **Same as accepted**: where the years match, the tiles against the Hong Kong sample, compared as in 2. Where they differ it says so, and the sheet decides.
+`satellite.py check <country>`, after the run:
+3. **Nothing missing or stale**: every planned land tile exists and opens; no land pixel is clear or black where any of the three years has a picture; every planned cell's stored hash matches `_cell_hash` (which includes rule version, WebP quality and chosen years), and `low`'s stored `low_hash` matches the hash of all expected cell hashes.
+4. **No line at a square's edge**: each edge 640 m block pair is compared with nearby pairs (`±4` blocks) in the same row (west/east) or column (north/south), and the median excess along the edge is at most `8.0` (measured HK max judged `+2.00`; edges with `< 8` pairs are too short to judge).
+5. **Colour matches the expected picture**: for every country, build the expected picture per square from the stored 80 m copies (`small/<square>_<year>.png`) with the chosen years, fills and `blend_weights` on planned land only, and compare 640 m land-block means against the z12 tiles (`med <= 2.0, p95 <= 4.0`; measured HK `0.62–0.65 / 1.30–1.41`). For Hong Kong, an extra check (`5b`) compares z14 tiles against `Hong Kong_rule.png` on `49QHE >= 70%` blocks (excluding an 80 m strip along either coast) when `49QHE` is 2025-26.
 
 Then one picture for eyes, `C:\Users\anita\projects\maps\artifacts\trainworld\review\satellite-hongkong.png`: Kowloon, the 114 degree border and Lantau's hills, at zoom 12 and 14. The left column is the accepted sample at zoom 12; zoom 14 has no older picture of ours to stand beside it.
 

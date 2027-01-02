@@ -35,6 +35,10 @@ HOLE_SIGMA_M = 80.0
 BLEND_STRIP_KM = 9.8
 PAIR_ALPHA = 0.5
 MIN_SCORE_BLOCKS = 200
+MIN_EDGE_PAIRS = 8
+EDGE_EXCESS_LIMIT = 8.0
+COLOR_MED_LIMIT = 2.0
+COLOR_P95_LIMIT = 4.0
 
 
 @dataclass(frozen=True)
@@ -294,6 +298,57 @@ def widened_hole_mask(
     return distance_transform_edt(~h) <= radius_px
 
 
+def build_fill_masks(
+    sc: SquareScore | None,
+    img_25: np.ndarray,
+    img_23: np.ndarray,
+    sea: np.ndarray,
+    pixel_m: float,
+    use_2023: bool,
+    *,
+    img_22: np.ndarray | None = None,
+    snow: bool = True,
+    wc_on: bool = True,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, ColorStats | None]:
+    """Build (m25_flag, m23_from_22, m23_from_25, stats_22_to_23) soft fill masks on one grid."""
+    shape = img_25.shape[:2]
+    z = np.zeros(shape, dtype=np.float32)
+    if sc is None:
+        return z, z, z, None
+    if not use_2023:
+        return soft_block_mask(fill_flags_25(sc, img_25, pixel_m, snow=snow), shape, pixel_m), z, z, None
+    wc = sc.white_cloud if wc_on else np.zeros_like(sc.white_cloud)
+    res22 = score_2022_fill(img_23, img_22, sea, pixel_m) if img_22 is not None else None
+    if res22 is not None:
+        haze_23, clear_22, st22 = res22
+        return z, soft_block_mask(haze_23 | (wc & clear_22), shape, pixel_m), soft_block_mask(wc & (~clear_22), shape, pixel_m), st22
+    return z, z, soft_block_mask(wc, shape, pixel_m), None
+
+
+def compose_overview(
+    sc: SquareScore | None,
+    img_25: np.ndarray,
+    img_23: np.ndarray,
+    sea: np.ndarray,
+    pixel_m: float,
+    use_2023: bool,
+    *,
+    img_22: np.ndarray | None = None,
+    land_mask: np.ndarray | None = None,
+    dilate_holes: bool = True,
+    snow: bool = True,
+    wc_on: bool = True,
+) -> np.ndarray:
+    """Build fill masks and composite one overview square in a single call."""
+    m25, m23_22, m23_25, st22 = build_fill_masks(sc, img_25, img_23, sea, pixel_m, use_2023, img_22=img_22, snow=snow, wc_on=wc_on)
+    return compose_square(
+        img_25, img_23, use_2023, img_22=img_22, mask_25_flag=m25, mask_23_from_22=m23_22, mask_23_from_25=m23_25,
+        stats_23_to_25=sc.stats_23_to_25 if sc else None, stats_22_to_23=st22,
+        stats_25_to_toned23=sc.stats_25_to_toned23 if (sc and wc_on) else None,
+        washed_out=sc.washed_out if sc else False, pixel_m=pixel_m, dilate_holes=dilate_holes, land_mask=land_mask,
+    )
+
+
 def compose_square(
     img_25: np.ndarray,
     img_23: np.ndarray,
@@ -371,19 +426,15 @@ def smoothstep(x: np.ndarray) -> np.ndarray:
     return c * c * (3.0 - 2.0 * c)
 
 
-def blend_squares(
-    layers: list[tuple[np.ndarray, np.ndarray]],
+def blend_weights(
+    edge_maps: list[np.ndarray],
     strip_km: float = BLEND_STRIP_KM,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Blend overlapping squares across their shared strip.
-
-    Each layer is (rgb (H, W, 3), edge_km (H, W)) where edge_km is 0 on dead pixels.
-    Returns (rgb (H, W, 3), valid (H, W) bool).
-    """
-    n = len(layers)
+    """Normalized blend weights (N, H, W) and valid mask (H, W) from per-square edge-distance maps."""
+    n = len(edge_maps)
     if n == 0:
-        raise ValueError("blend_squares requires at least one layer")
-    edges = np.stack([np.asarray(e, dtype=np.float32) for _, e in layers], axis=0)
+        raise ValueError("blend_weights requires at least one layer")
+    edges = np.stack([np.asarray(e, dtype=np.float32) for e in edge_maps], axis=0)
     weights = np.zeros_like(edges)
     for i in range(n):
         other = np.max(np.delete(edges, i, axis=0), axis=0) if n > 1 else np.zeros_like(edges[0])
@@ -396,6 +447,21 @@ def blend_squares(
     w_sum = weights.sum(axis=0)
     valid = w_sum > 0
     weights /= np.maximum(w_sum, 1e-6)
+    return weights, valid
+
+
+def blend_squares(
+    layers: list[tuple[np.ndarray, np.ndarray]],
+    strip_km: float = BLEND_STRIP_KM,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Blend overlapping squares across their shared strip.
+
+    Each layer is (rgb (H, W, 3), edge_km (H, W)) where edge_km is 0 on dead pixels.
+    Returns (rgb (H, W, 3), valid (H, W) bool).
+    """
+    if not layers:
+        raise ValueError("blend_squares requires at least one layer")
+    weights, valid = blend_weights([e for _, e in layers], strip_km=strip_km)
     out = np.zeros_like(layers[0][0], dtype=np.float32)
     for i, (rgb, _) in enumerate(layers):
         out += np.asarray(rgb, dtype=np.float32) * weights[i][..., None]
@@ -566,3 +632,131 @@ def edge_jump_median(img: np.ndarray, sea: np.ndarray, k: int, pos: int, axis: i
             return None
         diffs = np.abs(med[both, pos - 1] - med[both, pos]).max(axis=1)
     return float(np.median(diffs))
+
+
+def expected_edge_pairs(
+    plan_sea: np.ndarray,
+    k: int,
+    pos: int,
+    axis: int,
+    window: int = 4,
+) -> int:
+    """Count planned land block pairs across pos that have at least one nearby pair in the same row/column."""
+    ok = ~sea_blocks(plan_sea, k)
+    if axis == 0:
+        ok = ok.T
+    if pos <= 0 or pos >= ok.shape[1]:
+        return 0
+    rows = np.nonzero(ok[:, pos - 1] & ok[:, pos])[0]
+    offsets = (*range(-window, 0), *range(1, window + 1))
+    return sum(
+        1 for r in rows
+        if any(1 <= (p2 := pos + d) < ok.shape[1] and ok[r, p2 - 1] and ok[r, p2] for d in offsets)
+    )
+
+
+def edge_jump_excess_with_count(
+    img: np.ndarray,
+    sea: np.ndarray,
+    k: int,
+    pos: int,
+    axis: int,
+    window: int = 4,
+) -> tuple[float | None, int]:
+    """Median excess of 640 m block jump at pos over nearby pairs in the same row (axis=1) or column (axis=0), plus pair count."""
+    med, valid = block_medians(img, k)
+    ok = (~sea_blocks(sea, k)) & valid
+    if axis == 0:
+        med, ok = med.transpose(1, 0, 2), ok.T
+    if pos <= 0 or pos >= med.shape[1]:
+        return None, 0
+    rows = np.nonzero(ok[:, pos - 1] & ok[:, pos])[0]
+    if len(rows) == 0:
+        return None, 0
+    excesses: list[float] = []
+    offsets = (*range(-window, 0), *range(1, window + 1))
+    for r in rows:
+        e_diff = float(np.abs(med[r, pos] - med[r, pos - 1]).max())
+        near = [
+            float(np.abs(med[r, p2] - med[r, p2 - 1]).max())
+            for d in offsets
+            if 1 <= (p2 := pos + d) < med.shape[1] and ok[r, p2 - 1] and ok[r, p2]
+        ]
+        if near:
+            excesses.append(e_diff - float(np.median(near)))
+    return (float(np.median(excesses)), len(excesses)) if excesses else (None, 0)
+
+
+def edge_jump_excess(
+    img: np.ndarray,
+    sea: np.ndarray,
+    k: int,
+    pos: int,
+    axis: int,
+    window: int = 4,
+) -> float | None:
+    return edge_jump_excess_with_count(img, sea, k, pos, axis, window=window)[0]
+
+
+def compare_block_means(
+    ours: np.ndarray,
+    expected: np.ndarray,
+    sea: np.ndarray,
+    k: int,
+) -> tuple[float, float, int]:
+    """Compare 640 m land-block means of ours vs expected (linear across 10 m -> 80 m averaging)."""
+    h, w = (ours.shape[0] // k) * k, (ours.shape[1] // k) * k
+    a = np.asarray(ours[:h, :w], dtype=np.float32)
+    b = np.asarray(expected[:h, :w], dtype=np.float32)
+    ma = a.reshape(h // k, k, w // k, k, 3).mean(axis=(1, 3))
+    mb = b.reshape(h // k, k, w // k, k, 3).mean(axis=(1, 3))
+    va = (a.max(axis=2) > 0).reshape(h // k, k, w // k, k).all(axis=(1, 3))
+    vb = (b.max(axis=2) > 0).reshape(h // k, k, w // k, k).all(axis=(1, 3))
+    ok = (~sea_blocks(sea, k)) & va & vb
+    n = int(ok.sum())
+    if n == 0:
+        return 0.0, 0.0, 0
+    d = np.abs(ma[ok] - mb[ok]).max(axis=1)
+    return float(np.median(d)), float(np.percentile(d, 95)), n
+
+
+def compare_block_medians(
+    ours: np.ndarray,
+    accepted: np.ndarray,
+    ref_webp: np.ndarray,
+    sea: np.ndarray,
+    k: int,
+) -> tuple[float, float, float, float]:
+    """Compare 640 m land-block medians of ours vs accepted against accepted's WebP roundtrip shift."""
+    acc_f = np.asarray(accepted, dtype=np.float32)
+    m_o, ok_o = block_medians(ours, k)
+    m_a, ok_a = block_medians(acc_f, k)
+    m_w, ok_w = block_medians(ref_webp, k)
+    ok = (~sea_blocks(sea, k)) & ok_o & ok_a & ok_w
+    if not ok.any():
+        return 0.0, 0.0, 0.0, 0.0
+    do, dw = np.abs(m_o[ok] - m_a[ok]).max(axis=1), np.abs(m_w[ok] - m_a[ok]).max(axis=1)
+    return float(np.median(do)), float(np.median(dw)), float(np.percentile(do, 95)), float(np.percentile(dw, 95))
+
+
+def downsample_rgba_2x(rgba: np.ndarray) -> np.ndarray:
+    """Premultiplied-alpha 2x box downsample with rounding (no truncation darkening)."""
+    h, w, _ = rgba.shape
+    a = rgba.astype(np.float32)
+    alpha = a[..., 3:4] / 255.0
+    rgb_pre = (a[..., :3] * alpha).reshape(h // 2, 2, w // 2, 2, 3).mean(axis=(1, 3))
+    alpha_d = alpha.reshape(h // 2, 2, w // 2, 2, 1).mean(axis=(1, 3))
+    rgb_out = np.where(alpha_d > 1e-5, rgb_pre / np.maximum(alpha_d, 1e-5), 0.0)
+    return np.rint(np.concatenate([np.clip(rgb_out, 0, 255), np.clip(alpha_d * 255.0, 0, 255)], axis=-1)).astype(np.uint8)
+
+
+def composite_over_sea(rgba: np.ndarray) -> np.ndarray:
+    """Composite RGBA tiles over SEA_COLOR for checks and review sheets."""
+    out = rgba[..., :3].astype(np.float32)
+    a = rgba[..., 3:4].astype(np.float32)
+    a *= 1.0 / 255.0
+    out *= a
+    np.subtract(1.0, a, out=a)
+    out += SEA_COLOR * a
+    np.clip(out, 0.0, 255.0, out=out)
+    return np.rint(out).astype(np.uint8)

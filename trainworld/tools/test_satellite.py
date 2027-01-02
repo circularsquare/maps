@@ -349,6 +349,7 @@ class TestSatelliteHTTPAndPipeline(unittest.TestCase):
         all_blks = [[bx, by] for bx in range(4) for by in range(4)]
         plan = {
             "country": "XX", "zones": ["XX1"], "land_km2": 50.0, "bounds_4326": [113.9, 22.25, 114.1, 22.40],
+            "land_geojson": {"type": "Polygon", "coordinates": [[[113.9, 22.25], [114.1, 22.25], [114.1, 22.40], [113.9, 22.40], [113.9, 22.25]]]},
             "squares": {
                 sq: {"crs": crs, "origin": [ox, oy], "blocks": all_blks, "bounds_4326": [113.8, 22.2, 114.2, 22.45]}
                 for sq, crs, ox, oy, _, _ in configs
@@ -788,11 +789,16 @@ class TestSecondReviewRegressions(unittest.TestCase):
         lo_mid, _ = tr_ll(815000.0, 2470000.0)
         cx, cy = sat._lonlat_to_tile(0.5 * (lo0 + lo_mid), 0.5 * (la0 + la1), 14)
         tb = sat._tile_bounds_4326(14, cx, cy)
-        # Country land covers only the left half of tile (14, cx, cy); right half is outside-country land (left clear).
+        # Country land covers the left half of tile (14, cx, cy) (right half clear) AND a strip across SQ_A's east edge (815,000) for Check 4.
         land_mid_lon = 0.5 * (tb[0] + tb[2])
+        e_lo0, e_la0 = tr_ll(808000.0, 2461000.0)
+        e_lo1, e_la1 = tr_ll(822000.0, 2470000.0)
         sat._write_json_atomic(d / "plan.json", {
             "country": "C56", "zones": ["Z1"], "land_km2": 100.0, "bounds_4326": [lo0, la0, lo1, la1],
-            "land_geojson": {"type": "Polygon", "coordinates": [[[lo0, la0], [land_mid_lon, la0], [land_mid_lon, la1], [lo0, la1], [lo0, la0]]]},
+            "land_geojson": {"type": "MultiPolygon", "coordinates": [
+                [[[lo0, tb[1]], [land_mid_lon, tb[1]], [land_mid_lon, tb[3]], [lo0, tb[3]], [lo0, tb[1]]]],
+                [[[e_lo0, e_la0], [e_lo1, e_la0], [e_lo1, e_la1], [e_lo0, e_la1], [e_lo0, e_la0]]],
+            ]},
             "squares": {"SQ_A": {"crs": crs, "origin": [795000.0, 2480000.0], "blocks": [[0, 0]], "bounds_4326": [lo0, la0, lo_mid, la1]}},
             "cells": [{"x": cx // 8, "y": cy // 8, "max_zoom": 14, "squares": ["SQ_A"], "tiles": [[cx, cy, 0]]}],
             "tile_counts": {"z14_inland": 1, "z14_coast": 0, "z13_inland": 0, "z13_coast": 0}, "total_blocks": 1,
@@ -802,6 +808,10 @@ class TestSecondReviewRegressions(unittest.TestCase):
             "squares": {"SQ_A": {"T": [40.0, 0.0, 795000.0, 0.0, -40.0, 2480000.0], "crs": crs, "shape": [500, 500], "pixel_m": 40.0, "score": None}},
         })
         sat._write_json_atomic(d / "years.json", {"country": "C56", "rule_version": look.RULE_VERSION, "chosen": {"SQ_A": "2025-26"}, "fill_22": {}})
+        (d / "small").mkdir(parents=True, exist_ok=True)
+        Image.fromarray(np.full((500, 500, 3), [100, 120, 100], dtype=np.uint8)).save(d / "small" / "SQ_A_25.png")
+        Image.fromarray(np.full((500, 500, 3), [100, 120, 100], dtype=np.uint8)).save(d / "small" / "SQ_A_23.png")
+        Image.fromarray(np.zeros((500, 500), dtype=np.uint8)).save(d / "small" / "SQ_A_sea.png")
 
         # Build z14 tile: left half (planned land) opaque green, right half (outside-country land) clear alpha=0!
         t14 = np.zeros((256, 256, 4), dtype=np.uint8)
@@ -809,9 +819,13 @@ class TestSecondReviewRegressions(unittest.TestCase):
         # Build smooth z12 tiles covering [lo0..lo1, la0..la1] with uniform colour (no seam).
         tx0, ty0 = sat._lonlat_to_tile(lo0, la1, 12)
         tx1, ty1 = sat._lonlat_to_tile(lo1, la0, 12)
+        yrs = sat._read_json(d / "years.json")
+        chash = sat._cell_hash(["SQ_A"], yrs)
         conn = sat._open_tiles_db(d / "tiles.sqlite")
         try:
             with conn:
+                conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)", (sat.CELL_ZOOM, cx // 8, cy // 8, chash, b""))
+                conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('low_hash', ?)", (sat._low_hash([(cx // 8, cy // 8, chash)]),))
                 conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (14, ?, ?, 0, ?)", (cx, cy, sqlite3.Binary(sat._encode_img(t14, "WEBP"))))
                 for tx in range(tx0, tx1 + 1):
                     for ty in range(ty0, ty1 + 1):
@@ -873,6 +887,7 @@ class TestThirdReviewRegressions(unittest.TestCase):
         _write_water_geojson(water, [])
         sat._write_json_atomic(lk_dir / "plan.json", {
             "country": "LK", "zones": ["Z1"], "land_km2": 10.0, "bounds_4326": [113.85, 22.30, 113.95, 22.40],
+            "land_geojson": {"type": "Polygon", "coordinates": [[[113.85, 22.30], [113.95, 22.30], [113.95, 22.40], [113.85, 22.40], [113.85, 22.30]]]},
             "squares": {sq: {"crs": crs, "origin": [ox, oy], "blocks": [[0, 0]], "bounds_4326": [113.8, 22.2, 114.1, 22.45]}},
             "cells": [], "tile_counts": {"z14_inland": 0, "z14_coast": 0, "z13_inland": 0, "z13_coast": 0}, "total_blocks": 1,
         })
@@ -1061,6 +1076,12 @@ class TestThirdReviewRegressions(unittest.TestCase):
             "squares": {"SQ_A": {"T": [40.0, 0.0, 795000.0, 0.0, -40.0, 2480000.0], "crs": crs, "shape": [490, 490], "pixel_m": 40.0, "score": None}},
         })
         sat._write_json_atomic(d / "years.json", {"country": "C196", "rule_version": look.RULE_VERSION, "chosen": {"SQ_A": "2025-26"}, "fill_22": {}})
+        (d / "small").mkdir(parents=True, exist_ok=True)
+        Image.fromarray(np.full((490, 490, 3), [100, 120, 100], dtype=np.uint8)).save(d / "small" / "SQ_A_25.png")
+        Image.fromarray(np.full((490, 490, 3), [100, 120, 100], dtype=np.uint8)).save(d / "small" / "SQ_A_23.png")
+        Image.fromarray(np.zeros((490, 490), dtype=np.uint8)).save(d / "small" / "SQ_A_sea.png")
+        yrs = sat._read_json(d / "years.json")
+        chash = sat._cell_hash(["SQ_A"], yrs)
         tx0, ty0 = sat._lonlat_to_tile(lo0, la1, 12)
         tx1, ty1 = sat._lonlat_to_tile(lo1, la0, 12)
 
@@ -1068,6 +1089,8 @@ class TestThirdReviewRegressions(unittest.TestCase):
             conn = sat._open_tiles_db(d / "tiles.sqlite")
             try:
                 with conn:
+                    conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)", (sat.CELL_ZOOM, cx // 8, cy // 8, chash, b""))
+                    conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('low_hash', ?)", (sat._low_hash([(cx // 8, cy // 8, chash)]),))
                     conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (14, ?, ?, 0, ?)",
                                  (cx, cy, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
                     for tx in range(tx0, tx1 + 1):
@@ -1093,6 +1116,484 @@ class TestThirdReviewRegressions(unittest.TestCase):
         # South edge at y = 2,460,400 (block 34.6 on old grid):
         _write_z12(lambda ux, uy: uy <= 2460400.0)
         self.assertFalse(sat._check_country("C196", d, self.root, water))
+
+
+class TestOpusCheckRegressions(unittest.TestCase):
+    """Tests for satfix Opus review findings 1-4 (check 4 excess, check 5 80 m expected, 49QHE year, stale hashes)."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_opus_f1_check4_30_step_calm_vs_rough_fails(self) -> None:
+        # Calm ground (std~1) on the west, rough ground (oscillating +-35 per block) on the east, plus a +30 step at the edge.
+        k = 8
+        bh, bw = 20, 16
+        rng = np.random.default_rng(7)
+        img = np.zeros((bh * k, bw * k, 3), dtype=np.float32)
+        for r in range(bh):
+            for c in range(bw):
+                if c < 8:
+                    val = 90.0 + rng.uniform(-1.0, 1.0, 3)
+                else:
+                    # Rough checkerboard-like terrain (amplitude 35) shifted +30 above the calm side:
+                    val = 90.0 + 30.0 + (35.0 if (r + c) % 2 == 0 else -10.0) + rng.uniform(-2.0, 2.0, 3)
+                img[r * k : (r + 1) * k, c * k : (c + 1) * k] = np.clip(val, 1, 255)
+        sea = np.zeros((bh * k, bw * k), dtype=np.uint8)
+        exc = look.edge_jump_excess(img, sea, k, pos=8, axis=1, window=4)
+        self.assertIsNotNone(exc)
+        self.assertGreater(exc, look.EDGE_EXCESS_LIMIT)
+
+    def test_opus_f2_f3_f4_shifted_non_49qhe_square_49qhe_year_and_stale_hashes(self) -> None:
+        d = self.root / "two_sq"
+        d.mkdir(parents=True)
+        water = self.root / "empty_water.geojson"
+        _write_water_geojson(water, [])
+        crs = "EPSG:32649"
+        lo0, la0, lo1, la1 = sat.transform_bounds(crs, "EPSG:4326", 790000.0, 2460000.0, 825000.0, 2480000.0)
+        cx, cy = sat._lonlat_to_tile(0.5 * (lo0 + lo1), 0.5 * (la0 + la1), 14)
+        sat._write_json_atomic(d / "plan.json", {
+            "country": "HK", "zones": ["Z1"], "land_km2": 200.0, "bounds_4326": [lo0, la0, lo1, la1],
+            "land_geojson": {"type": "Polygon", "coordinates": [[[lo0, la0], [lo1, la0], [lo1, la1], [lo0, la1], [lo0, la0]]]},
+            "squares": {
+                "49QHE": {"crs": crs, "origin": [790000.0, 2480000.0], "blocks": [[0, 0]], "bounds_4326": [lo0, la0, lo1, la1]},
+                "50QKK": {"crs": crs, "origin": [808000.0, 2480000.0], "blocks": [[0, 0]], "bounds_4326": [lo0, la0, lo1, la1]},
+            },
+            "cells": [{"x": cx // 8, "y": cy // 8, "max_zoom": 14, "squares": ["49QHE", "50QKK"], "tiles": [[cx, cy, 0]]}],
+            "tile_counts": {"z14_inland": 1, "z14_coast": 0, "z13_inland": 0, "z13_coast": 0}, "total_blocks": 2,
+        })
+        sat._write_json_atomic(d / "small.json", {
+            "country": "HK", "edge_steps": {},
+            "squares": {
+                "49QHE": {"T": [80.0, 0.0, 790000.0, 0.0, -80.0, 2480000.0], "crs": crs, "shape": [250, 250], "pixel_m": 80.0, "score": None},
+                "50QKK": {"T": [80.0, 0.0, 808000.0, 0.0, -80.0, 2480000.0], "crs": crs, "shape": [250, 250], "pixel_m": 80.0, "score": None},
+            },
+        })
+        yrs = {"country": "HK", "rule_version": look.RULE_VERSION, "chosen": {"49QHE": "2025-26", "50QKK": "2025-26"}, "fill_22": {}}
+        sat._write_json_atomic(d / "years.json", yrs)
+        (d / "small").mkdir(parents=True, exist_ok=True)
+        for sq in ("49QHE", "50QKK"):
+            Image.fromarray(np.full((250, 250, 3), [100, 120, 100], dtype=np.uint8)).save(d / "small" / f"{sq}_25.png")
+            Image.fromarray(np.full((250, 250, 3), [100, 120, 100], dtype=np.uint8)).save(d / "small" / f"{sq}_23.png")
+            Image.fromarray(np.zeros((250, 250), dtype=np.uint8)).save(d / "small" / f"{sq}_sea.png")
+
+        # Write matching tiles, cell hash, and low_hash -> clean check MUST PASS.
+        tx0, ty0 = sat._lonlat_to_tile(lo0, la1, 12)
+        tx1, ty1 = sat._lonlat_to_tile(lo1, la0, 12)
+        chash = sat._cell_hash(["49QHE", "50QKK"], yrs)
+        lhash = sat._low_hash([(cx // 8, cy // 8, chash)])
+        conn = sat._open_tiles_db(d / "tiles.sqlite")
+        try:
+            with conn:
+                conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)",
+                             (sat.CELL_ZOOM, cx // 8, cy // 8, chash, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "PNG"))))
+                conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('low_hash', ?)", (lhash,))
+                conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (14, ?, ?, 0, ?)",
+                             (cx, cy, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+                for tx in range(tx0, tx1 + 1):
+                    for ty in range(ty0, ty1 + 1):
+                        conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (12, ?, ?, 0, ?)",
+                                     (tx, ty, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+        finally:
+            conn.close()
+        self.assertTrue(sat._check_country("HK", d, self.root, water))
+
+        # Finding 4a: stale cell hash MUST FAIL.
+        conn = sqlite3.connect(str(d / "tiles.sqlite"))
+        try:
+            with conn:
+                conn.execute("UPDATE cells SET hash = 'stale00000000000'")
+        finally:
+            conn.close()
+        self.assertFalse(sat._check_country("HK", d, self.root, water))
+
+        # Finding 4b: valid cell hash + stale low_hash MUST FAIL; re-running `low` MUST PASS.
+        conn = sqlite3.connect(str(d / "tiles.sqlite"))
+        try:
+            with conn:
+                conn.execute("UPDATE cells SET hash = ?", (chash,))
+                conn.execute("UPDATE meta SET value = 'stale_low_hash' WHERE key = 'low_hash'")
+        finally:
+            conn.close()
+        self.assertFalse(sat._check_country("HK", d, self.root, water))
+        sat.main(["low", "HK", "--dir", str(d)])
+        self.assertTrue(sat._check_country("HK", d, self.root, water))
+
+        # Finding 2: shift ONLY non-49QHE square (50QKK) by +20 in its 80 m copy -> Check 5 MUST FAIL!
+        Image.fromarray(np.full((250, 250, 3), [120, 140, 120], dtype=np.uint8)).save(d / "small" / "50QKK_25.png")
+        self.assertFalse(sat._check_country("HK", d, self.root, water))
+        Image.fromarray(np.full((250, 250, 3), [100, 120, 100], dtype=np.uint8)).save(d / "small" / "50QKK_25.png")
+
+        # Finding 3: moving 50QKK to 2023 while 49QHE stays 2025-26 must NOT disable the 49QHE sample check!
+        # Keep 50QKK's 2023 pixels matching the tiles (after tone()) so Check 5 PASSES and ONLY 5b fails!
+        sdir = self.root / "hk_samp"
+        (sdir / "egold").mkdir(parents=True)
+        (sdir / "egrule-16").mkdir(parents=True)
+        sat._write_json_atomic(sdir / "egold" / "ledger.json", {
+            "grid": {"Hong Kong": {"T": [80.0, 0.0, 790000.0, 0.0, -80.0, 2480000.0], "crs": crs, "shape": [250, 250]}}
+        })
+        Image.fromarray(np.full((250, 250, 3), [130, 150, 130], dtype=np.uint8)).save(sdir / "egrule-16" / "Hong Kong_rule.png")
+        Image.fromarray(np.zeros((250, 250), dtype=np.uint8)).save(sdir / "egold" / "Hong Kong_sea.png")
+        # Inverse-tone [100, 120, 100] so tone(50QKK_23) == [100, 120, 100] and Check 5 passes!
+        inv_23 = np.rint([(100 + 4.93) / 0.94, (120 + 2.46) / 0.97, (100 + 4.92) / 1.01]).astype(np.uint8)
+        Image.fromarray(np.full((250, 250, 3), inv_23, dtype=np.uint8)).save(d / "small" / "50QKK_23.png")
+        yrs["chosen"]["50QKK"] = "2023"
+        sat._write_json_atomic(d / "years.json", yrs)
+        chash2 = sat._cell_hash(["49QHE", "50QKK"], yrs)
+        conn = sqlite3.connect(str(d / "tiles.sqlite"))
+        try:
+            with conn:
+                conn.execute("UPDATE cells SET hash = ?", (chash2,))
+        finally:
+            conn.close()
+        sat.main(["low", "HK", "--dir", str(d)])
+        # Without the accepted sample, Check 3, 4, 5 all PASS (proving 50QKK's 2023 tiles are valid):
+        self.assertTrue(sat._check_country("HK", d, self.root, water))
+        # With the shifted 49QHE sample, 5b MUST STILL RUN and FAIL even though 50QKK is 2023:
+        self.assertFalse(sat._check_country("HK", d, sdir, water))
+
+    def test_one_square_country_and_small_atoll_pass(self) -> None:
+        water = self.root / "empty_water.geojson"
+        _write_water_geojson(water, [])
+        crs = "EPSG:32649"
+        # Country strictly inside ONE square (5 km x 5 km inside a 20 km x 20 km square) -> 0 inner edges, Check 4 passes!
+        d1 = self.root / "one_sq"
+        d1.mkdir(parents=True)
+        lo0, la0, lo1, la1 = sat.transform_bounds(crs, "EPSG:4326", 802000.0, 2468000.0, 807000.0, 2473000.0)
+        cx, cy = sat._lonlat_to_tile(0.5 * (lo0 + lo1), 0.5 * (la0 + la1), 14)
+        sat._write_json_atomic(d1 / "plan.json", {
+            "country": "OS", "zones": ["Z1"], "land_km2": 25.0, "bounds_4326": [lo0, la0, lo1, la1],
+            "land_geojson": {"type": "Polygon", "coordinates": [[[lo0, la0], [lo1, la0], [lo1, la1], [lo0, la1], [lo0, la0]]]},
+            "squares": {"SQ_A": {"crs": crs, "origin": [795000.0, 2480000.0], "blocks": [[0, 0]], "bounds_4326": [lo0, la0, lo1, la1]}},
+            "cells": [{"x": cx // 8, "y": cy // 8, "max_zoom": 14, "squares": ["SQ_A"], "tiles": [[cx, cy, 0]]}],
+            "tile_counts": {"z14_inland": 1, "z14_coast": 0, "z13_inland": 0, "z13_coast": 0}, "total_blocks": 1,
+        })
+        sat._write_json_atomic(d1 / "small.json", {
+            "country": "OS", "edge_steps": {},
+            "squares": {"SQ_A": {"T": [80.0, 0.0, 795000.0, 0.0, -80.0, 2480000.0], "crs": crs, "shape": [250, 250], "pixel_m": 80.0, "score": None}},
+        })
+        yrs = {"country": "OS", "rule_version": look.RULE_VERSION, "chosen": {"SQ_A": "2025-26"}, "fill_22": {}}
+        sat._write_json_atomic(d1 / "years.json", yrs)
+        (d1 / "small").mkdir(parents=True, exist_ok=True)
+        Image.fromarray(np.full((250, 250, 3), [100, 120, 100], dtype=np.uint8)).save(d1 / "small" / "SQ_A_25.png")
+        Image.fromarray(np.full((250, 250, 3), [100, 120, 100], dtype=np.uint8)).save(d1 / "small" / "SQ_A_23.png")
+        Image.fromarray(np.zeros((250, 250), dtype=np.uint8)).save(d1 / "small" / "SQ_A_sea.png")
+        chash = sat._cell_hash(["SQ_A"], yrs)
+        tx0, ty0 = sat._lonlat_to_tile(lo0, la1, 12)
+        tx1, ty1 = sat._lonlat_to_tile(lo1, la0, 12)
+        conn = sat._open_tiles_db(d1 / "tiles.sqlite")
+        try:
+            with conn:
+                conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)", (sat.CELL_ZOOM, cx // 8, cy // 8, chash, b""))
+                conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('low_hash', ?)", (sat._low_hash([(cx // 8, cy // 8, chash)]),))
+                conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (14, ?, ?, 0, ?)",
+                             (cx, cy, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+                for tx in range(tx0, tx1 + 1):
+                    for ty in range(ty0, ty1 + 1):
+                        conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (12, ?, ?, 0, ?)",
+                                     (tx, ty, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+        finally:
+            conn.close()
+        self.assertTrue(sat._check_country("OS", d1, self.root, water))
+
+        # Small atoll (300 m x 300 m, smaller than one 640 m block) -> 0 expected blocks, Check 4 & Check 5 both pass!
+        d2 = self.root / "atoll"
+        d2.mkdir(parents=True)
+        ao0, aa0, ao1, aa1 = sat.transform_bounds(crs, "EPSG:4326", 804000.0, 2470000.0, 804300.0, 2470300.0)
+        acx, acy = sat._lonlat_to_tile(0.5 * (ao0 + ao1), 0.5 * (aa0 + aa1), 14)
+        sat._write_json_atomic(d2 / "plan.json", {
+            "country": "AT", "zones": ["Z1"], "land_km2": 0.09, "bounds_4326": [ao0, aa0, ao1, aa1],
+            "land_geojson": {"type": "Polygon", "coordinates": [[[ao0, aa0], [ao1, aa0], [ao1, aa1], [ao0, aa1], [ao0, aa0]]]},
+            "squares": {"SQ_A": {"crs": crs, "origin": [795000.0, 2480000.0], "blocks": [[0, 0]], "bounds_4326": [ao0, aa0, ao1, aa1]}},
+            "cells": [{"x": acx // 8, "y": acy // 8, "max_zoom": 14, "squares": ["SQ_A"], "tiles": [[acx, acy, 0]]}],
+            "tile_counts": {"z14_inland": 0, "z14_coast": 1, "z13_inland": 0, "z13_coast": 0}, "total_blocks": 1,
+        })
+        sat._write_json_atomic(d2 / "small.json", sat._read_json(d1 / "small.json"))
+        sat._write_json_atomic(d2 / "years.json", yrs)
+        (d2 / "small").mkdir(parents=True, exist_ok=True)
+        for fn in ("SQ_A_25.png", "SQ_A_23.png", "SQ_A_sea.png"):
+            Image.open(d1 / "small" / fn).save(d2 / "small" / fn)
+        ach = sat._cell_hash(["SQ_A"], yrs)
+        conn = sat._open_tiles_db(d2 / "tiles.sqlite")
+        try:
+            with conn:
+                conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)", (sat.CELL_ZOOM, acx // 8, acy // 8, ach, b""))
+                conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('low_hash', ?)", (sat._low_hash([(acx // 8, acy // 8, ach)]),))
+                conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (14, ?, ?, 0, ?)",
+                             (acx, acy, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+                atx, aty = sat._lonlat_to_tile(0.5 * (ao0 + ao1), 0.5 * (aa0 + aa1), 12)
+                conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (12, ?, ?, 0, ?)",
+                             (atx, aty, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+        finally:
+            conn.close()
+        self.assertTrue(sat._check_country("AT", d2, self.root, water))
+
+    def test_one_pair_snow_line_does_not_fail_and_beyond_border_not_compared(self) -> None:
+        # 1 pair across a +80 snow line must NOT fail (too short to judge, < MIN_EDGE_PAIRS).
+        k, bh, bw = 8, 20, 16
+        img = np.full((bh * k, bw * k, 3), 80.0, dtype=np.float32)
+        img[:, 8 * k :] = 160.0  # +80 snow line
+        sea = np.full((bh * k, bw * k), 255, dtype=np.uint8)
+        sea[5 * k : 6 * k, :] = 0  # ONLY 1 land row!
+        exc, n_pairs = look.edge_jump_excess_with_count(img, sea, k, pos=8, axis=1, window=4)
+        self.assertEqual(n_pairs, 1)
+        self.assertLess(n_pairs, look.MIN_EDGE_PAIRS)
+
+        # Ground beyond the border (outside land_geom) where tiles and expected differ by +60 must NOT fail Check 5!
+        water = self.root / "empty_water.geojson"
+        _write_water_geojson(water, [])
+        crs = "EPSG:32649"
+        d = self.root / "border_only"
+        d.mkdir(parents=True)
+        lo0, la0, lo1, la1 = sat.transform_bounds(crs, "EPSG:4326", 800000.0, 2466000.0, 804000.0, 2472000.0)
+        lo_all0, la_all0, lo_all1, la_all1 = sat.transform_bounds(crs, "EPSG:4326", 800000.0, 2466000.0, 812000.0, 2472000.0)
+        cx, cy = sat._lonlat_to_tile(0.5 * (lo0 + lo1), 0.5 * (la0 + la1), 14)
+        sat._write_json_atomic(d / "plan.json", {
+            "country": "BO", "zones": ["Z1"], "land_km2": 24.0, "bounds_4326": [lo0, la0, lo1, la1],
+            "land_geojson": {"type": "Polygon", "coordinates": [[[lo0, la0], [lo1, la0], [lo1, la1], [lo0, la1], [lo0, la0]]]},
+            "squares": {"SQ_A": {"crs": crs, "origin": [795000.0, 2480000.0], "blocks": [[0, 0]], "bounds_4326": [lo0, la0, lo1, la1]}},
+            "cells": [{"x": cx // 8, "y": cy // 8, "max_zoom": 14, "squares": ["SQ_A"], "tiles": [[cx, cy, 0]]}],
+            "tile_counts": {"z14_inland": 1, "z14_coast": 0, "z13_inland": 0, "z13_coast": 0}, "total_blocks": 1,
+        })
+        sat._write_json_atomic(d / "small.json", {
+            "country": "BO", "edge_steps": {},
+            "squares": {"SQ_A": {"T": [80.0, 0.0, 795000.0, 0.0, -80.0, 2480000.0], "crs": crs, "shape": [250, 250], "pixel_m": 80.0, "score": None}},
+        })
+        yrs = {"country": "BO", "rule_version": look.RULE_VERSION, "chosen": {"SQ_A": "2025-26"}, "fill_22": {}}
+        sat._write_json_atomic(d / "years.json", yrs)
+        (d / "small").mkdir(parents=True, exist_ok=True)
+        # Inside planned land (x <= 804000 -> col <= 112): [100,120,100]. Outside planned land (col > 115): [180,180,180]!
+        arr25 = np.full((250, 250, 3), [100, 120, 100], dtype=np.uint8)
+        arr25[:, 120:] = [180, 180, 180]
+        Image.fromarray(arr25).save(d / "small" / "SQ_A_25.png")
+        Image.fromarray(arr25).save(d / "small" / "SQ_A_23.png")
+        Image.fromarray(np.zeros((250, 250), dtype=np.uint8)).save(d / "small" / "SQ_A_sea.png")
+        chash = sat._cell_hash(["SQ_A"], yrs)
+        tx0, ty0 = sat._lonlat_to_tile(lo_all0, la_all1, 12)
+        tx1, ty1 = sat._lonlat_to_tile(lo_all1, la_all0, 12)
+        conn = sat._open_tiles_db(d / "tiles.sqlite")
+        try:
+            with conn:
+                conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)", (sat.CELL_ZOOM, cx // 8, cy // 8, chash, b""))
+                conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('low_hash', ?)", (sat._low_hash([(cx // 8, cy // 8, chash)]),))
+                conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (14, ?, ?, 0, ?)",
+                             (cx, cy, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+                for tx in range(tx0, tx1 + 1):
+                    for ty in range(ty0, ty1 + 1):
+                        conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (12, ?, ?, 0, ?)",
+                                     (tx, ty, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+        finally:
+            conn.close()
+        self.assertTrue(sat._check_country("BO", d, self.root, water))
+
+    def test_thirty_squares_one_small_shifted_20_fails(self) -> None:
+        # 30 squares in a 6x5 grid: 29 match [100,120,100], 1 small square (3.3% of blocks) is shifted +20 -> MUST FAIL!
+        water = self.root / "empty_water.geojson"
+        _write_water_geojson(water, [])
+        crs = "EPSG:32649"
+        d = self.root / "thirty_sq"
+        d.mkdir(parents=True)
+        (d / "small").mkdir(parents=True, exist_ok=True)
+        # 6x5 non-overlapping 4 km squares (24 km x 20 km total)
+        x0_all, y1_all = 800000.0, 2480000.0
+        sq_m = 4000.0
+        lo0, la0, lo1, la1 = sat.transform_bounds(crs, "EPSG:4326", x0_all, y1_all - 5 * sq_m, x0_all + 6 * sq_m, y1_all)
+        cx, cy = sat._lonlat_to_tile(0.5 * (lo0 + lo1), 0.5 * (la0 + la1), 14)
+        plan_sqs, small_sqs, chosen = {}, {}, {}
+        for r in range(5):
+            for c in range(6):
+                sq = f"SQ_{r}_{c}"
+                sx0, sy1 = x0_all + c * sq_m, y1_all - r * sq_m
+                sbb = list(sat.transform_bounds(crs, "EPSG:4326", sx0, sy1 - sq_m, sx0 + sq_m, sy1))
+                plan_sqs[sq] = {"crs": crs, "origin": [sx0, sy1], "blocks": [[0, 0]], "bounds_4326": sbb}
+                small_sqs[sq] = {"T": [80.0, 0.0, sx0, 0.0, -80.0, sy1], "crs": crs, "shape": [50, 50], "pixel_m": 80.0, "score": None}
+                chosen[sq] = "2025-26"
+                col = [120, 140, 120] if (r == 4 and c == 5) else [100, 120, 100]
+                Image.fromarray(np.full((50, 50, 3), col, dtype=np.uint8)).save(d / "small" / f"{sq}_25.png")
+                Image.fromarray(np.full((50, 50, 3), col, dtype=np.uint8)).save(d / "small" / f"{sq}_23.png")
+                Image.fromarray(np.zeros((50, 50), dtype=np.uint8)).save(d / "small" / f"{sq}_sea.png")
+        sat._write_json_atomic(d / "plan.json", {
+            "country": "T30", "zones": ["Z1"], "land_km2": 480.0, "bounds_4326": [lo0, la0, lo1, la1],
+            "land_geojson": {"type": "Polygon", "coordinates": [[[lo0, la0], [lo1, la0], [lo1, la1], [lo0, la1], [lo0, la0]]]},
+            "squares": plan_sqs,
+            "cells": [{"x": cx // 8, "y": cy // 8, "max_zoom": 14, "squares": sorted(plan_sqs), "tiles": [[cx, cy, 0]]}],
+            "tile_counts": {"z14_inland": 1, "z14_coast": 0, "z13_inland": 0, "z13_coast": 0}, "total_blocks": 30,
+        })
+        sat._write_json_atomic(d / "small.json", {"country": "T30", "edge_steps": {}, "squares": small_sqs})
+        yrs = {"country": "T30", "rule_version": look.RULE_VERSION, "chosen": chosen, "fill_22": {}}
+        sat._write_json_atomic(d / "years.json", yrs)
+        chash = sat._cell_hash(sorted(plan_sqs), yrs)
+        tx0, ty0 = sat._lonlat_to_tile(lo0, la1, 12)
+        tx1, ty1 = sat._lonlat_to_tile(lo1, la0, 12)
+        conn = sat._open_tiles_db(d / "tiles.sqlite")
+        try:
+            with conn:
+                conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)", (sat.CELL_ZOOM, cx // 8, cy // 8, chash, b""))
+                conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('low_hash', ?)", (sat._low_hash([(cx // 8, cy // 8, chash)]),))
+                conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (14, ?, ?, 0, ?)",
+                             (cx, cy, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+                for tx in range(tx0, tx1 + 1):
+                    for ty in range(ty0, ty1 + 1):
+                        conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (12, ?, ?, 0, ?)",
+                                     (tx, ty, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+        finally:
+            conn.close()
+        self.assertFalse(sat._check_country("T30", d, self.root, water))
+
+    def test_cells_removes_obsolete_cell_rows(self) -> None:
+        d = self.root / "obsolete_cell"
+        d.mkdir(parents=True)
+        water = self.root / "empty_water.geojson"
+        _write_water_geojson(water, [])
+        crs = "EPSG:32649"
+        lo0, la0, lo1, la1 = sat.transform_bounds(crs, "EPSG:4326", 802000.0, 2468000.0, 807000.0, 2473000.0)
+        cx, cy = sat._lonlat_to_tile(0.5 * (lo0 + lo1), 0.5 * (la0 + la1), 14)
+        sat._write_json_atomic(d / "plan.json", {
+            "country": "OB", "zones": ["Z1"], "land_km2": 25.0, "bounds_4326": [lo0, la0, lo1, la1],
+            "land_geojson": {"type": "Polygon", "coordinates": [[[lo0, la0], [lo1, la0], [lo1, la1], [lo0, la1], [lo0, la0]]]},
+            "squares": {"SQ_A": {"crs": crs, "origin": [795000.0, 2480000.0], "blocks": [[0, 0]], "bounds_4326": [lo0, la0, lo1, la1]}},
+            "cells": [{"x": cx // 8, "y": cy // 8, "max_zoom": 14, "squares": ["SQ_A"], "tiles": [[cx, cy, 0]]}],
+            "tile_counts": {"z14_inland": 1, "z14_coast": 0, "z13_inland": 0, "z13_coast": 0}, "total_blocks": 1,
+        })
+        sat._write_json_atomic(d / "small.json", {
+            "country": "OB", "edge_steps": {},
+            "squares": {"SQ_A": {"T": [80.0, 0.0, 795000.0, 0.0, -80.0, 2480000.0], "crs": crs, "shape": [250, 250], "pixel_m": 80.0, "score": None}},
+        })
+        yrs = {"country": "OB", "rule_version": look.RULE_VERSION, "chosen": {"SQ_A": "2025-26"}, "fill_22": {}}
+        sat._write_json_atomic(d / "years.json", yrs)
+        chash = sat._cell_hash(["SQ_A"], yrs)
+        ox, oy = cx // 8 + 99, cy // 8 + 99
+        blob = sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))
+        conn = sat._open_tiles_db(d / "tiles.sqlite")
+        try:
+            with conn:
+                conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)",
+                             (sat.CELL_ZOOM, cx // 8, cy // 8, chash, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "PNG"))))
+                # Obsolete cell row not in plan, with z11..14 tiles under it, plus a stray z5 tile:
+                conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)",
+                             (sat.CELL_ZOOM, ox, oy, "oldhash", b""))
+                for z in range(sat.CELL_ZOOM, 15):
+                    s = 2 ** (z - sat.CELL_ZOOM)
+                    conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (?, ?, ?, 0, ?)", (z, ox * s, oy * s, blob))
+                conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (5, 0, 0, 0, ?)", (blob,))
+        finally:
+            conn.close()
+        sat.main(["cells", "OB", "--dir", str(d), "--water", str(water), "--offline"])
+        sat.main(["low", "OB", "--dir", str(d)])
+        conn = sqlite3.connect(str(d / "tiles.sqlite"))
+        try:
+            rows = conn.execute("SELECT x, y FROM cells WHERE z = ?", (sat.CELL_ZOOM,)).fetchall()
+            leftover = []
+            for z in range(sat.CELL_ZOOM, 15):
+                s = 2 ** (z - sat.CELL_ZOOM)
+                leftover.extend(conn.execute("SELECT z, x, y FROM tiles WHERE z = ? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?",
+                                             (z, ox * s, (ox + 1) * s - 1, oy * s, (oy + 1) * s - 1)).fetchall())
+            stray_z5 = conn.execute("SELECT x, y FROM tiles WHERE z = 5 AND x = 0 AND y = 0").fetchall()
+        finally:
+            conn.close()
+        self.assertEqual(rows, [(cx // 8, cy // 8)])
+        self.assertEqual(leftover, [])
+        self.assertEqual(stray_z5, [])
+
+    def test_51_zones_plan_saves_land_file_and_checks_planned_land_only(self) -> None:
+        # 51 zones forming an L-shape across 49QHE and 50QKK; 50QKK's far east edge lies abroad inside the country bbox.
+        d = self.root / "big51"
+        d.mkdir(parents=True)
+        water = self.root / "w51.geojson"
+        _write_water_geojson(water, [])
+        # 51 tiny zones along 22.25..22.35N, 113.95..114.05E (crossing 114E seam between 49QHE and 50QKK)
+        # plus 1 zone at 22.15N, 114.12E so the country bbox extends east past 50QKK's planned land!
+        q = 10000
+        def _enc_box(lo0: float, la0: float, lo1: float, la1: float) -> list[int]:
+            pts = [(round(lo0 * q), round(la0 * q)), (round(lo1 * q), round(la0 * q)),
+                   (round(lo1 * q), round(la1 * q)), (round(lo0 * q), round(la1 * q)), (round(lo0 * q), round(la0 * q))]
+            out = [pts[0][0], pts[0][1]]
+            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                out.extend([x1 - x0, y1 - y0])
+            return out
+
+        zones, cities = {}, []
+        for i in range(50):
+            la = 22.25 + (i % 10) * 0.01
+            lo = 113.95 + (i // 10) * 0.02
+            zid = f"Z{i:02d}"
+            zones[zid] = [_enc_box(lo, la, lo + 0.018, la + 0.008)]
+            cities.append({"id": zid, "country": "B51"})
+        zones["Z50"] = [_enc_box(114.12, 22.10, 114.14, 22.12)]
+        cities.append({"id": "Z50", "country": "B51"})
+        outlines = self.root / "outlines51.json"
+        registry = self.root / "registry51.json"
+        v7names = self.root / "v7names51.json"
+        sat._write_json_atomic(outlines, {"q": q, "zones": zones})
+        sat._write_json_atomic(registry, {"cities": cities})
+        sat._write_json_atomic(v7names, ["49QHE", "50QKK"])
+        sat.main(["plan", "B51", "--dir", str(d), "--outlines", str(outlines), "--registry", str(registry), "--v7names", str(v7names), "--water", str(water)])
+        plan = sat._read_json(d / "plan.json")
+        self.assertEqual(plan.get("land_file"), "land.geojson")
+        self.assertTrue((d / "land.geojson").exists())
+
+        # Create synthetic 80 m small copies where 49QHE ends at 812,000 E (~114.02E, inside planned land) and 50QKK covers 114.00..114.20E.
+        crs49, crs50 = "EPSG:32649", "EPSG:32650"
+        sat._write_json_atomic(d / "small.json", {
+            "country": "B51", "edge_steps": {},
+            "squares": {
+                "49QHE": {"T": [80.0, 0.0, 790000.0, 0.0, -80.0, 2485000.0], "crs": crs49, "shape": [400, 275], "pixel_m": 80.0, "score": None},
+                "50QKK": {"T": [80.0, 0.0, 185000.0, 0.0, -80.0, 2485000.0], "crs": crs50, "shape": [400, 275], "pixel_m": 80.0, "score": None},
+            },
+        })
+        yrs = {"country": "B51", "rule_version": look.RULE_VERSION, "chosen": {"49QHE": "2025-26", "50QKK": "2025-26"}, "fill_22": {}}
+        sat._write_json_atomic(d / "years.json", yrs)
+        (d / "small").mkdir(parents=True, exist_ok=True)
+        for sq in ("49QHE", "50QKK"):
+            Image.fromarray(np.full((400, 275, 3), [100, 120, 100], dtype=np.uint8)).save(d / "small" / f"{sq}_25.png")
+            Image.fromarray(np.full((400, 275, 3), [100, 120, 100], dtype=np.uint8)).save(d / "small" / f"{sq}_23.png")
+            Image.fromarray(np.zeros((400, 275), dtype=np.uint8)).save(d / "small" / f"{sq}_sea.png")
+
+        # Write tiles ONLY for planned cells (no tiles beyond the border!) -> Check 3, 4, 5 MUST PASS!
+        def _write_plan_tiles(step_east: bool = False) -> None:
+            conn = sat._open_tiles_db(d / "tiles.sqlite")
+            ch_list = []
+            try:
+                with conn:
+                    for cell in plan["cells"]:
+                        cx, cy, z = cell["x"], cell["y"], cell["max_zoom"]
+                        ch = sat._cell_hash(cell["squares"], yrs)
+                        ch_list.append((cx, cy, ch))
+                        conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)", (sat.CELL_ZOOM, cx, cy, ch, b""))
+                        for tx, ty, _ in cell["tiles"]:
+                            conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (?, ?, ?, 0, ?)",
+                                         (z, tx, ty, sqlite3.Binary(sat._encode_img(np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8), "WEBP"))))
+                        for dx in range(2):
+                            for dy in range(2):
+                                tx, ty = cx * 2 + dx, cy * 2 + dy
+                                im12 = np.full((256, 256, 4), [100, 120, 100, 255], dtype=np.uint8)
+                                if step_east:
+                                    bx0, by0, bx1, by1 = sat._tile_bounds_3857(12, tx, ty)
+                                    xs = np.linspace(bx0, bx1, 256, endpoint=False) + (bx1 - bx0) / 512.0
+                                    ys = np.linspace(by1, by0, 256, endpoint=False) - (by1 - by0) / 512.0
+                                    gx, gy = np.meshgrid(xs, ys)
+                                    ux, _ = sat.warp_transform("EPSG:3857", crs49, gx.ravel(), gy.ravel())
+                                    im12[np.array(ux).reshape(256, 256) >= 812000.0, :3] = [130, 150, 130]
+                                conn.execute("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (12, ?, ?, 0, ?)",
+                                             (tx, ty, sqlite3.Binary(sat._encode_img(im12, "WEBP"))))
+                    conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('low_hash', ?)", (sat._low_hash(ch_list),))
+            finally:
+                conn.close()
+
+        _write_plan_tiles(step_east=False)
+        self.assertTrue(sat._check_country("B51", d, self.root, water))
+        # Same plan with a +30 step on the inner 49QHE east edge (812,000) MUST FAIL!
+        _write_plan_tiles(step_east=True)
+        self.assertFalse(sat._check_country("B51", d, self.root, water))
+        # Plan missing both land_geojson and land_file MUST be refused by _check_country!
+        _write_plan_tiles(step_east=False)
+        plan.pop("land_file", None)
+        plan.pop("land_geojson", None)
+        sat._write_json_atomic(d / "plan.json", plan)
+        self.assertFalse(sat._check_country("B51", d, self.root, water))
 
 
 if __name__ == "__main__":

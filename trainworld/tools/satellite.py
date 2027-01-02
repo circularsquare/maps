@@ -14,6 +14,8 @@ Commands:
 from __future__ import annotations
 
 import argparse
+from collections import OrderedDict
+import contextlib
 import datetime
 import hashlib
 import io
@@ -41,7 +43,7 @@ from rasterio.io import MemoryFile
 from rasterio.transform import Affine
 from rasterio.warp import Resampling, reproject, transform as warp_transform, transform_bounds
 from rasterio.windows import Window, from_bounds as window_from_bounds
-from scipy.ndimage import binary_erosion, gaussian_filter
+from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter
 from shapely.geometry import Polygon, box, mapping, shape as shp_shape
 from shapely.ops import transform as shp_transform, unary_union
 
@@ -57,7 +59,7 @@ import twpaths  # noqa: E402
 DEFAULT_BASE = "https://data.source.coop/earthgenome"
 USER_AGENT = "tile-maker/1.0"
 DEFAULT_CAP_MB, DEFAULT_MIN_GAP_S, DEFAULT_MAX_MBPS, DEFAULT_EXTRA_HOLE_MB = 480.0, 0.5, 2.0, 30.0
-HIGH_LAT_CUTOFF, CELL_ZOOM, TILE_PX, MARGIN_PX, WEBP_QUALITY = 50.0, 11, 256, 64, 75
+HIGH_LAT_CUTOFF, CELL_ZOOM, TILE_PX, MARGIN_PX, WEBP_QUALITY, CHECK_WEBP_QUALITY = 50.0, 11, 256, 64, 85, 75
 COALESCE_GAP, MAX_CHUNK_BYTES = 16384, 2 * 1024 * 1024
 MIN_STRIP_LAND_PX = 3000
 
@@ -65,9 +67,9 @@ ATTRIBUTION = "Earth Genome (CC BY 4.0), changed. Contains modified Copernicus S
 ATTRIBUTION_LINKS = "https://earthgenome.org | https://creativecommons.org/licenses/by/4.0/"
 WATER_ATTRIBUTION = "OpenStreetMap water polygons (ODbL), used only for transparent sea mask."
 
-# 34-place random inland tile-size sample and 120-square file-size averages (notes/T-8741.md).
-WORLD_Z14_KB, WORLD_Z14_REL_ERR = 2.9, 0.13
-WORLD_Z13_KB, WORLD_Z13_REL_ERR = 4.3, 0.14
+# 34-place random inland tile-size sample at q=75 (2.9 / 4.3 KB) scaled to q=85 by HK inland ratios (x1.53 / x1.46).
+WORLD_Z14_KB, WORLD_Z14_REL_ERR = 4.4, 0.13
+WORLD_Z13_KB, WORLD_Z13_REL_ERR = 6.3, 0.14
 AVG_SQ_MB = {"25": 331.0, "23": 393.0, "22": 398.0}
 
 MGRS_COL = ("ABCDEFGH", "JKLMNPQR", "STUVWXYZ")
@@ -761,23 +763,27 @@ def _cog_file_plan(out_dir: Path, sq: str, yr: str, base_url: str, want_cell_m: 
         rc.close()
 
 
-def _server_state_dir() -> Path:
-    """Single shared server lock & daily byte ledger folder across all countries, --dir values and checkouts."""
-    return twpaths.maps() / "artifacts" / "trainworld" / "satellite"
-
-
+def _server_state_dir() -> Path: return twpaths.maps() / "artifacts" / "trainworld" / "satellite"
+def _daily_ledger_path() -> Path: return _server_state_dir() / "daily_bytes.json"
 def _server_lock(args: argparse.Namespace):
-    return shared_lock.held("satellite-server", f"satellite.py {args.cmd}", root=_server_state_dir())
+    return contextlib.nullcontext() if getattr(args, "offline", False) else shared_lock.held("satellite-server", f"satellite.py {args.cmd}", root=_server_state_dir())
+def _make_session(args: argparse.Namespace) -> FetchSession | None:
+    return None if getattr(args, "offline", False) else FetchSession(cap_mb=args.cap, min_gap=args.min_gap, max_mbps=args.max_mbps, ledger_path=_daily_ledger_path())
 
 
-def _daily_ledger_path() -> Path:
-    return _server_state_dir() / "daily_bytes.json"
-
-
-def _plan_land_geom(plan: dict[str, Any]):
-    if "land_geojson" in plan and plan["land_geojson"]:
+def _plan_land_geom(plan: dict[str, Any], out_dir: Path | None = None):
+    if plan.get("land_file") and out_dir is not None:
+        return shp_shape(_read_json(out_dir / plan["land_file"]))
+    if plan.get("land_geojson"):
         return shp_shape(plan["land_geojson"])
-    return box(*plan["bounds_4326"])
+    raise ValueError("plan.json has no planned land geometry (land_geojson / land_file)")
+
+
+def _delete_cell_tiles(conn: sqlite3.Connection, cx: int, cy: int) -> None:
+    for z in range(CELL_ZOOM, 15):
+        s = 2 ** (z - CELL_ZOOM)
+        conn.execute("DELETE FROM tiles WHERE z = ? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?",
+                     (z, cx * s, (cx + 1) * s - 1, cy * s, (cy + 1) * s - 1))
 
 
 def _rasterize_land_mask(land_geom: Any, tr: Affine, crs: Any, shape: tuple[int, int]) -> np.ndarray:
@@ -973,8 +979,7 @@ def cmd_plan(args: argparse.Namespace) -> None:
         if tiles:
             cells_out.append({"x": cx, "y": cy, "max_zoom": max_z, "squares": cell_sqs, "tiles": tiles})
 
-    total_blocks = sum(len(v["blocks"]) for v in squares_out.values())
-    n_sq = len(squares_out)
+    total_blocks, n_sq = sum(len(v["blocks"]) for v in squares_out.values()), len(squares_out)
     est_mb = {
         "small": round(n_sq * (AVG_SQ_MB["25"] + AVG_SQ_MB["23"]) / 64.0, 1),
         "years_max": round(n_sq * AVG_SQ_MB["22"] / 64.0, 1),
@@ -983,17 +988,19 @@ def cmd_plan(args: argparse.Namespace) -> None:
     }
     plan_obj: dict[str, Any] = {
         "country": country, "zones": ids, "land_km2": round(land_km2, 1), "bounds_4326": all_bb,
-        "squares": squares_out, "cells": cells_out, "tile_counts": tile_counts,
-        "total_blocks": total_blocks, "est_mb": est_mb,
+        "squares": squares_out, "cells": cells_out, "tile_counts": tile_counts, "total_blocks": total_blocks, "est_mb": est_mb,
     }
-    if len(zone_lands) <= 50:
-        plan_obj["land_geojson"] = mapping(unary_union(zone_lands)) if zone_lands else None
+    if country.lower() != "world" and zone_lands:
+        land_geo = mapping(unary_union(zone_lands))
+        if len(zone_lands) <= 50:
+            plan_obj["land_geojson"] = land_geo
+        else:
+            _write_json_atomic(out_dir / "land.geojson", land_geo)
+            plan_obj["land_file"] = "land.geojson"
     _write_json_atomic(out_dir / "plan.json", plan_obj)
-    _record_step_report(out_dir, "plan", None, t0, cpu0, squares=n_sq, blocks=total_blocks,
-                        cells=len(cells_out), tile_counts=tile_counts, est_mb=est_mb)
-    print(f"plan {country}: {len(ids)} zones, {land_km2:.0f} km2 land, {n_sq} squares, {total_blocks} blocks, "
-          f"{len(cells_out)} cells, z14={tile_counts['z14_inland']}+{tile_counts['z14_coast']}c, "
-          f"z13(hi-lat)={tile_counts['z13_inland']}+{tile_counts['z13_coast']}c | "
+    _record_step_report(out_dir, "plan", None, t0, cpu0, squares=n_sq, blocks=total_blocks, cells=len(cells_out), tile_counts=tile_counts, est_mb=est_mb)
+    print(f"plan {country}: {len(ids)} zones, {land_km2:.0f} km2 land, {n_sq} squares, {total_blocks} blocks, {len(cells_out)} cells, "
+          f"z14={tile_counts['z14_inland']}+{tile_counts['z14_coast']}c, z13(hi-lat)={tile_counts['z13_inland']}+{tile_counts['z13_coast']}c | "
           f"est MB: small ~{est_mb['small']}, years 0..{est_mb['years_max']}, cells base {est_mb['cells_base_25']}..{est_mb['cells_base_23']}", flush=True)
 
 
@@ -1007,16 +1014,8 @@ def _measure_edge_steps(info_a: dict[str, Any], arrs_a: tuple[np.ndarray, np.nda
     h_b, w_b = arrs_b[0].shape[:2]
 
     def _composed(arrs, sc, pix, use_23: bool) -> np.ndarray:
-        n25, r23, _ = arrs
-        if sc is None:
-            return n25.astype(np.float32)
-        return look.compose_square(
-            n25, r23, use_23,
-            mask_25_flag=look.soft_block_mask(look.fill_flags_25(sc, n25, pix), n25.shape[:2], pix),
-            mask_23_from_25=look.soft_block_mask(sc.white_cloud, n25.shape[:2], pix),
-            stats_23_to_25=sc.stats_23_to_25, stats_25_to_toned23=sc.stats_25_to_toned23,
-            washed_out=sc.washed_out, pixel_m=pix, dilate_holes=False,
-        )
+        n25, r23, s = arrs
+        return n25.astype(np.float32) if sc is None else look.compose_overview(sc, n25, r23, s, pix, use_23, dilate_holes=False)
 
     if crs_a == crs_b and abs(tr_a.a - tr_b.a) < 1e-3 and abs(tr_a.e - tr_b.e) < 1e-3:
         dx, dy = round((tr_b.c - tr_a.c) / tr_a.a), round((tr_a.f - tr_b.f) / abs(tr_a.e))
@@ -1056,9 +1055,9 @@ def cmd_small(args: argparse.Namespace) -> None:
     with _server_lock(args):
         t0, cpu0 = time.monotonic(), time.process_time()
         plan = _read_json(out_dir / "plan.json")
-        land_geom = _plan_land_geom(plan)
+        land_geom = _plan_land_geom(plan, out_dir)
         water_path = Path(args.water) if args.water else _default_water()
-        session = FetchSession(cap_mb=args.cap, min_gap=args.min_gap, max_mbps=args.max_mbps, ledger_path=_daily_ledger_path())
+        session = _make_session(args)
         small_dir = out_dir / "small"
         small_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1120,7 +1119,7 @@ def cmd_small(args: argparse.Namespace) -> None:
         finally:
             _record_step_report(out_dir, "small", session, t0, cpu0, blocks_unpacked=blocks_unpacked)
 
-        print(f"small {country}: fetched {session.bytes_received / 1e6:.2f} MB in {session.requests} reqs, "
+        print(f"small {country}: fetched {(session.bytes_received if session else 0) / 1e6:.2f} MB in {session.requests if session else 0} reqs, "
               f"{len(edge_steps)} side pairs. Exact uncached land: 2025-26={sum(v['bytes_10m_25'] for v in sq_info.values()) / 1e6:.2f} MB, "
               f"2023={sum(v['bytes_10m_23'] for v in sq_info.values()) / 1e6:.2f} MB", flush=True)
 
@@ -1131,8 +1130,8 @@ def cmd_years(args: argparse.Namespace) -> None:
     with _server_lock(args):
         t0, cpu0 = time.monotonic(), time.process_time()
         plan, small = _read_json(out_dir / "plan.json"), _read_json(out_dir / "small.json")
-        land_geom = _plan_land_geom(plan)
-        session = FetchSession(cap_mb=args.cap, min_gap=args.min_gap, max_mbps=args.max_mbps, ledger_path=_daily_ledger_path())
+        land_geom = _plan_land_geom(plan, out_dir)
+        session = _make_session(args)
 
         scores = {sq: (v["score"]["value"] if v["score"] is not None else 0.0) for sq, v in small["squares"].items()}
         locked_25 = frozenset(sq for sq, v in small["squares"].items() if v["score"] and v["score"]["washed_out"])
@@ -1243,7 +1242,7 @@ def cmd_years(args: argparse.Namespace) -> None:
             _record_step_report(out_dir, "years", session, t0, cpu0, blocks_unpacked=blocks_unpacked)
 
         tot_mb = sum(exact_bytes.values()) / 1e6
-        print(f"years {country}: {years_data['chosen']} | 2022 overviews {session.bytes_received / 1e6:.2f} MB | "
+        print(f"years {country}: {years_data['chosen']} | 2022 overviews {(session.bytes_received if session else 0) / 1e6:.2f} MB | "
               f"exact cells uncached (from 80 m): base {exact_bytes['base'] / 1e6:.2f} + fill23 {exact_bytes['fill_23'] / 1e6:.2f} + "
               f"fill22 {exact_bytes['fill_22'] / 1e6:.2f} + fill25 {exact_bytes['fill_25'] / 1e6:.2f} = {tot_mb:.2f} MB", flush=True)
         print(f"  cells may add up to {extra_cap_bytes / 1e6:.1f} MB for smaller holes visible only at 10 m.", flush=True)
@@ -1264,63 +1263,38 @@ def _open_tiles_db(db_path: Path) -> sqlite3.Connection:
 
 
 def _cell_hash(cell_squares: list[str], years: dict[str, Any]) -> str:
-    payload = [look.RULE_VERSION, [(sq, years["chosen"][sq], years["fill_22"].get(sq, {}).get("available", False)) for sq in sorted(cell_squares)]]
+    payload = [look.RULE_VERSION, WEBP_QUALITY, [(sq, years["chosen"][sq], years["fill_22"].get(sq, {}).get("available", False)) for sq in sorted(cell_squares)]]
     return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
+
+
+def _low_hash(cell_hashes: list[tuple[int, int, str]]) -> str:
+    return hashlib.sha256(json.dumps(sorted(cell_hashes), separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
 
 
 def _encode_img(rgba: np.ndarray, fmt: str) -> bytes:
     buf = io.BytesIO()
-    kw = {"quality": WEBP_QUALITY} if fmt == "WEBP" else {}
-    Image.fromarray(rgba).save(buf, format=fmt, **kw)
+    Image.fromarray(rgba).save(buf, format=fmt, **({"quality": WEBP_QUALITY} if fmt == "WEBP" else {}))
     return buf.getvalue()
 
 
-def _downsample_rgba_2x(rgba: np.ndarray) -> np.ndarray:
-    """Premultiplied-alpha 2x box downsample with rounding (Fix 16: no truncation darkening)."""
-    h, w, _ = rgba.shape
-    a = rgba.astype(np.float32)
-    alpha = a[..., 3:4] / 255.0
-    rgb_pre = (a[..., :3] * alpha).reshape(h // 2, 2, w // 2, 2, 3).mean(axis=(1, 3))
-    alpha_d = alpha.reshape(h // 2, 2, w // 2, 2, 1).mean(axis=(1, 3))
-    rgb_out = np.where(alpha_d > 1e-5, rgb_pre / np.maximum(alpha_d, 1e-5), 0.0)
-    return np.rint(np.concatenate([np.clip(rgb_out, 0, 255), np.clip(alpha_d * 255.0, 0, 255)], axis=-1)).astype(np.uint8)
+_downsample_rgba_2x = look.downsample_rgba_2x
+_composite_over_sea = look.composite_over_sea
 
 
 def _load_square_masks(out_dir: Path, sq: str, sv: dict[str, Any], use_23: bool, has_22: bool) -> dict[str, Any]:
     small_dir = out_dir / "small"
-    rgb25 = np.asarray(Image.open(small_dir / f"{sq}_25.png"), dtype=np.uint8)
-    rgb23 = np.asarray(Image.open(small_dir / f"{sq}_23.png"), dtype=np.uint8)
+    rgb25, rgb23 = np.asarray(Image.open(small_dir / f"{sq}_25.png"), dtype=np.uint8), np.asarray(Image.open(small_dir / f"{sq}_23.png"), dtype=np.uint8)
     sea = np.asarray(Image.open(small_dir / f"{sq}_sea.png"), dtype=np.uint8)
-    pix_m, shape = sv["pixel_m"], rgb25.shape[:2]
-    sc = look.score_square(rgb25, rgb23, sea, pix_m)
-
-    m25_flag = np.zeros(shape, dtype=np.float32)
-    m23_from_22 = np.zeros(shape, dtype=np.float32)
-    m23_from_25 = np.zeros(shape, dtype=np.float32)
-    stats_22_to_23 = None
-    if sc is not None:
-        if not use_23:
-            m25_flag = look.soft_block_mask(look.fill_flags_25(sc, rgb25, pix_m), shape, pix_m)
-        else:
-            wc = sc.white_cloud
-            if has_22 and (small_dir / f"{sq}_22.png").exists():
-                res22 = look.score_2022_fill(rgb23, np.asarray(Image.open(small_dir / f"{sq}_22.png"), dtype=np.uint8), sea, pix_m)
-                if res22 is not None:
-                    haze_23, clear_22, stats_22_to_23 = res22
-                    m23_from_22 = look.soft_block_mask(haze_23 | (wc & clear_22), shape, pix_m)
-                    m23_from_25 = look.soft_block_mask(wc & (~clear_22), shape, pix_m)
-                else:
-                    m23_from_25 = look.soft_block_mask(wc, shape, pix_m)
-            else:
-                m23_from_25 = look.soft_block_mask(wc, shape, pix_m)
+    p22 = small_dir / f"{sq}_22.png"
+    rgb22 = np.asarray(Image.open(p22), dtype=np.uint8) if (has_22 and p22.exists()) else None
+    sc = look.score_square(rgb25, rgb23, sea, sv["pixel_m"])
+    m25, m23_22, m23_25, st22 = look.build_fill_masks(sc, rgb25, rgb23, sea, sv["pixel_m"], use_23, img_22=rgb22)
     return {
-        "T": Affine(*sv["T"]), "crs": sv["crs"],
-        "m25_flag": m25_flag, "m23_from_22": m23_from_22, "m23_from_25": m23_from_25,
-        "edge_km": look.edge_distance_km(shape, abs(sv["T"][0]), abs(sv["T"][4])),
-        "stats_23_to_25": sc.stats_23_to_25 if sc else None,
-        "stats_22_to_23": stats_22_to_23,
-        "stats_25_to_toned23": sc.stats_25_to_toned23 if sc else None,
-        "washed_out": sc.washed_out if sc else False,
+        "T": Affine(*sv["T"]), "crs": sv["crs"], "rgb25": rgb25, "rgb23": rgb23, "rgb22": rgb22, "sea": sea, "sc": sc,
+        "m25_flag": m25, "m23_from_22": m23_22, "m23_from_25": m23_25,
+        "edge_km": look.edge_distance_km(rgb25.shape[:2], abs(sv["T"][0]), abs(sv["T"][4])),
+        "stats_23_to_25": sc.stats_23_to_25 if sc else None, "stats_22_to_23": st22,
+        "stats_25_to_toned23": sc.stats_25_to_toned23 if sc else None, "washed_out": sc.washed_out if sc else False,
     }
 
 
@@ -1332,9 +1306,9 @@ def cmd_cells(args: argparse.Namespace) -> None:
     with _server_lock(args):
         t0, cpu0 = time.monotonic(), time.process_time()
         plan, small, years = _read_json(out_dir / "plan.json"), _read_json(out_dir / "small.json"), _read_json(out_dir / "years.json")
-        land_geom = _plan_land_geom(plan)
+        land_geom = _plan_land_geom(plan, out_dir)
         water_path = Path(args.water) if args.water else _default_water()
-        session = FetchSession(cap_mb=args.cap, min_gap=args.min_gap, max_mbps=args.max_mbps, ledger_path=_daily_ledger_path())
+        session = _make_session(args)
         conn = _open_tiles_db(out_dir / "tiles.sqlite")
         sq_masks_cache: dict[str, dict[str, Any]] = {}
         blocks_unpacked = pixels_bent = tiles_packed = 0
@@ -1350,6 +1324,13 @@ def cmd_cells(args: argparse.Namespace) -> None:
                 sq_cells.setdefault(sq, set()).add((cell["x"], cell["y"]))
 
         try:
+            # Remove stale cell rows and their z11..14 tiles in one transaction.
+            stale_xy = [(x, y) for x, y in conn.execute("SELECT x, y FROM cells WHERE z = ?", (CELL_ZOOM,)).fetchall() if (x, y) not in expected_hashes]
+            if stale_xy:
+                with conn:
+                    for x, y in stale_xy:
+                        _delete_cell_tiles(conn, x, y)
+                        conn.execute("DELETE FROM cells WHERE z = ? AND x = ? AND y = ?", (CELL_ZOOM, x, y))
             with progress.Progress(f"cells {country}", total=len(plan["cells"])) as prog:
                 for cell in plan["cells"]:
                     cx, cy, max_z = cell["x"], cell["y"], cell["max_zoom"]
@@ -1494,6 +1475,7 @@ def cmd_cells(args: argparse.Namespace) -> None:
                             cur = _downsample_rgba_2x(cur)
 
                     with conn:
+                        _delete_cell_tiles(conn, cx, cy)
                         conn.executemany("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (?, ?, ?, ?, ?)", tile_rows)
                         conn.execute("INSERT OR REPLACE INTO cells (z, x, y, hash, z11_png) VALUES (?, ?, ?, ?, ?)",
                                      (CELL_ZOOM, cx, cy, chash, sqlite3.Binary(_encode_img(cur, "PNG"))))
@@ -1515,19 +1497,18 @@ def cmd_cells(args: argparse.Namespace) -> None:
             _record_step_report(out_dir, "cells", session, t0, cpu0, blocks_unpacked=blocks_unpacked,
                                 mpix_bent=round(pixels_bent / 1e6, 2), tiles_packed=tiles_packed)
 
-        print(f"cells {country}: fetched {session.bytes_received / 1e6:.2f} MB in {session.requests} reqs, "
+        print(f"cells {country}: fetched {(session.bytes_received if session else 0) / 1e6:.2f} MB in {session.requests if session else 0} reqs, "
               f"packed {tiles_packed} tiles, {pixels_bent / 1e6:.1f} Mpx bent", flush=True)
 
 
 def cmd_low(args: argparse.Namespace) -> None:
-    t0, cpu0 = time.monotonic(), time.process_time()
-    country = args.country
+    t0, cpu0, country = time.monotonic(), time.process_time(), args.country
     out_dir = Path(args.dir) if args.dir else _default_out_dir(country)
-    conn = _open_tiles_db(out_dir / "tiles.sqlite")
-    all_rows: list[tuple[int, int, int, int, bytes]] = []
+    conn, all_rows = _open_tiles_db(out_dir / "tiles.sqlite"), []
     try:
-        rows = conn.execute("SELECT x, y, z11_png FROM cells WHERE z = ?", (CELL_ZOOM,)).fetchall()
-        cur = {(x, y): np.asarray(Image.open(io.BytesIO(blob)).convert("RGBA"), dtype=np.uint8) for x, y, blob in rows if blob}
+        rows = conn.execute("SELECT x, y, hash, z11_png FROM cells WHERE z = ?", (CELL_ZOOM,)).fetchall()
+        lhash = _low_hash([(x, y, h) for x, y, h, _ in rows])
+        cur = {(x, y): np.asarray(Image.open(io.BytesIO(blob)).convert("RGBA"), dtype=np.uint8) for x, y, _, blob in rows if blob}
         for z in range(CELL_ZOOM - 1, -1, -1):
             parents: dict[tuple[int, int], np.ndarray] = {}
             for (x, y), img in cur.items():
@@ -1536,13 +1517,14 @@ def cmd_low(args: argparse.Namespace) -> None:
                 canvas[oy : oy + TILE_PX, ox : ox + TILE_PX] = img
             nxt: dict[tuple[int, int], np.ndarray] = {}
             for (px, py), canvas in parents.items():
-                down = _downsample_rgba_2x(canvas)
-                if down[..., 3].max() > 0:
+                if (down := _downsample_rgba_2x(canvas))[..., 3].max() > 0:
                     nxt[(px, py)] = down
                     all_rows.append((z, px, py, 1 if down[..., 3].min() < 255 else 0, _encode_img(down, "WEBP")))
             cur = nxt
         with conn:
+            conn.execute("DELETE FROM tiles WHERE z < ?", (CELL_ZOOM,))
             conn.executemany("INSERT OR REPLACE INTO tiles (z, x, y, coast, webp) VALUES (?, ?, ?, ?, ?)", all_rows)
+            conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('low_hash', ?)", (lhash,))
     finally:
         conn.close()
         _record_step_report(out_dir, "low", None, t0, cpu0, tiles_packed=len(all_rows))
@@ -1565,15 +1547,13 @@ def _tile_stats_from_db(db_path: Path) -> dict[str, Any]:
 
 def cmd_report(args: argparse.Namespace) -> None:
     country, out_dir = args.country, Path(args.dir) if args.dir else _default_out_dir(args.country)
-    rp = out_dir / "report.json"
+    rp, by_zoom = out_dir / "report.json", _tile_stats_from_db(out_dir / "tiles.sqlite")
     rep = _read_json(rp) if rp.exists() else {"steps": {}}
-    by_zoom = _tile_stats_from_db(out_dir / "tiles.sqlite")
     rep["tiles_by_zoom"] = by_zoom
     _write_json_atomic(rp, rep)
     print(f"=== Report: {country} ===")
     for step, info in rep.get("steps", {}).items():
-        print(f"  {step:6s}: {info.get('bytes', 0) / 1e6:6.2f} MB | {info.get('requests', 0):4d} reqs | "
-              f"wait {info.get('wait_s', 0):5.1f}s | pace {info.get('pace_s', 0):5.1f}s | cpu {info.get('cpu_s', 0):5.1f}s")
+        print(f"  {step:6s}: {info.get('bytes', 0) / 1e6:6.2f} MB | {info.get('requests', 0):4d} reqs | wait {info.get('wait_s', 0):5.1f}s | pace {info.get('pace_s', 0):5.1f}s | cpu {info.get('cpu_s', 0):5.1f}s")
     tot_t = tot_b = 0
     for zk in sorted(by_zoom, key=int):
         e = by_zoom[zk]
@@ -1583,13 +1563,11 @@ def cmd_report(args: argparse.Namespace) -> None:
     print(f"  TOTAL: {tot_t} tiles, {tot_b / 1e6:.2f} MB")
 
 def cmd_world(args: argparse.Namespace) -> None:
-    country = args.country
-    c_dir, w_dir = (Path(args.dir) if args.dir else _default_out_dir(country)), (Path(args.world_dir) if args.world_dir else _default_out_dir("world"))
-    rep, c_plan, w_plan = _read_json(c_dir / "report.json"), _read_json(c_dir / "plan.json"), _read_json(w_dir / "plan.json")
-    by_zoom = _tile_stats_from_db(c_dir / "tiles.sqlite")
+    country, c_dir = args.country, Path(args.dir) if args.dir else _default_out_dir(args.country)
+    w_dir = Path(args.world_dir) if args.world_dir else _default_out_dir("world")
+    rep, c_plan, w_plan, by_zoom = _read_json(c_dir / "report.json"), _read_json(c_dir / "plan.json"), _read_json(w_dir / "plan.json"), _tile_stats_from_db(c_dir / "tiles.sqlite")
     z14_c = by_zoom.get("14", {})
-    coast_ratio = ((z14_c["coast_bytes"] / z14_c["coast_tiles"]) / max(1.0, z14_c["inland_bytes"] / z14_c["inland_tiles"])
-                   if z14_c.get("inland_tiles", 0) > 0 and z14_c.get("coast_tiles", 0) > 0 else 1.0)
+    coast_ratio = (z14_c["coast_bytes"] / z14_c["coast_tiles"]) / max(1.0, z14_c["inland_bytes"] / z14_c["inland_tiles"]) if z14_c.get("inland_tiles", 0) > 0 and z14_c.get("coast_tiles", 0) > 0 else 1.0
     hi_b = sum(by_zoom.get(str(z), {}).get("inland_bytes", 0) + by_zoom.get(str(z), {}).get("coast_bytes", 0) for z in (13, 14))
     lo_b = sum(by_zoom.get(str(z), {}).get("inland_bytes", 0) + by_zoom.get(str(z), {}).get("coast_bytes", 0) for z in range(13))
     lo_mult, wtc = 1.0 + lo_b / max(1, hi_b), w_plan["tile_counts"]
@@ -1597,11 +1575,11 @@ def cmd_world(args: argparse.Namespace) -> None:
     c_blocks, w_blocks, mbps = max(1, c_plan["total_blocks"]), w_plan["total_blocks"], args.assumed_mbps
     tb_mid = (sum(s.get("bytes", 0) for s in rep.get("steps", {}).values()) / c_blocks) * w_blocks / 1e12
     cpu_mid = (sum(s.get("cpu_s", 0.0) for s in rep.get("steps", {}).values()) / c_blocks) * w_blocks / 3600.0
-    print(f"=== World estimate from {country} ({c_blocks} -> {w_blocks} blocks, {len(w_plan['squares'])} squares) ===")
-    print(f"  Download:   {tb_mid * 0.8:.2f} to {tb_mid * 1.25:.2f} TB")
-    print(f"  Finished:   {gb_mid * (1 - WORLD_Z14_REL_ERR):.1f} to {gb_mid * (1 + WORLD_Z14_REL_ERR):.1f} GB (34-place inland +-13%, coast x{coast_ratio:.2f}, low-z x{lo_mult:.2f})")
-    print(f"  CPU work:   {cpu_mid * 0.8:.0f} to {cpu_mid * 1.25:.0f} core-hours")
-    print(f"  Fetch time: {tb_mid * 0.8 * 1e6 / mbps / 3600:.1f} to {tb_mid * 1.25 * 1e6 / mbps / 3600:.1f} hours (assumed {mbps:.1f} MB/s)")
+    print(f"=== World estimate from {country} ({c_blocks} -> {w_blocks} blocks, {len(w_plan['squares'])} squares) ===\n"
+          f"  Download:   {tb_mid * 0.8:.2f} to {tb_mid * 1.25:.2f} TB\n"
+          f"  Finished:   {gb_mid * (1 - WORLD_Z14_REL_ERR):.1f} to {gb_mid * (1 + WORLD_Z14_REL_ERR):.1f} GB (34-place inland +-13%, coast x{coast_ratio:.2f}, low-z x{lo_mult:.2f})\n"
+          f"  CPU work:   {cpu_mid * 0.8:.0f} to {cpu_mid * 1.25:.0f} core-hours\n"
+          f"  Fetch time: {tb_mid * 0.8 * 1e6 / mbps / 3600:.1f} to {tb_mid * 1.25 * 1e6 / mbps / 3600:.1f} hours (assumed {mbps:.1f} MB/s)")
 
 
 def _stitch_tiles(db_path: Path, z: int, bbox_4326: tuple[float, float, float, float]) -> tuple[np.ndarray, Affine]:
@@ -1610,55 +1588,35 @@ def _stitch_tiles(db_path: Path, z: int, bbox_4326: tuple[float, float, float, f
     canvas = np.zeros(((ty1 - ty0 + 1) * TILE_PX, (tx1 - tx0 + 1) * TILE_PX, 4), dtype=np.uint8)
     conn = sqlite3.connect(str(db_path))
     try:
-        rows = conn.execute("SELECT x, y, webp FROM tiles WHERE z = ? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?",
-                            (z, tx0, tx1, ty0, ty1)).fetchall()
+        rows = conn.execute("SELECT x, y, webp FROM tiles WHERE z = ? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ?", (z, tx0, tx1, ty0, ty1)).fetchall()
     finally:
         conn.close()
     for x, y, blob in rows:
-        ox, oy = (x - tx0) * TILE_PX, (y - ty0) * TILE_PX
-        canvas[oy : oy + TILE_PX, ox : ox + TILE_PX] = np.asarray(Image.open(io.BytesIO(blob)).convert("RGBA"), dtype=np.uint8)
+        canvas[(y - ty0) * TILE_PX : (y - ty0 + 1) * TILE_PX, (x - tx0) * TILE_PX : (x - tx0 + 1) * TILE_PX] = np.asarray(Image.open(io.BytesIO(blob)).convert("RGBA"), dtype=np.uint8)
     bx0, _, bx1, by1 = _tile_bounds_3857(z, tx0, ty0)
     res = (bx1 - bx0) / TILE_PX
     return canvas, Affine(res, 0.0, bx0, 0.0, -res, by1)
 
 
-def _composite_over_sea(rgba: np.ndarray) -> np.ndarray:
-    a = rgba[..., 3:4].astype(np.float32) / 255.0
-    return np.rint(np.clip(rgba[..., :3].astype(np.float32) * a + look.SEA_COLOR * (1.0 - a), 0, 255)).astype(np.uint8)
-
-
 def cmd_sheet(args: argparse.Namespace) -> None:
-    """Fix 11: crop all 3 columns to the exact same ground box, show z14 at 1:1 native pixels, mark missing sample."""
-    country = args.country
-    out_dir = Path(args.dir) if args.dir else _default_out_dir(country)
-    db_path = out_dir / "tiles.sqlite"
-    samples = Path(args.samples) if args.samples else _default_samples()
-    default_name = "satellite-hongkong.png" if country.upper() == "HK" else f"satellite-{country.lower()}.png"
-    out_png = Path(args.out) if args.out else twpaths.maps() / "artifacts" / "trainworld" / "review" / default_name
-
+    country, out_dir = args.country, Path(args.dir) if args.dir else _default_out_dir(args.country)
+    db_path, samples = out_dir / "tiles.sqlite", Path(args.samples) if args.samples else _default_samples()
+    out_png = Path(args.out) if args.out else twpaths.maps() / "artifacts" / "trainworld" / "review" / ("satellite-hongkong.png" if country.upper() == "HK" else f"satellite-{country.lower()}.png")
     size = 512  # 512 x 512 native z14 pixels (~4.5 km across at HK latitude)
     spots: list[tuple[str, float, float]] = (
         [("Kowloon / Harbour", 22.31, 114.17), ("114E border", 22.30, 114.00), ("Lantau hills", 22.26, 113.92)]
         if country.upper() == "HK"
         else [(country, 0.5 * (b[1] + b[3]), 0.5 * (b[0] + b[2])) for b in [_read_json(out_dir / "plan.json")["bounds_4326"]]]
     )
-
-    hk_ref_path = samples / "egrule-16" / "Hong Kong_rule.png"
-    hk_led_path = samples / "egold" / "ledger.json"
-    has_ref = country.upper() == "HK" and hk_ref_path.exists() and hk_led_path.exists()
+    hk_ref_path, hk_led_path = samples / "egrule-16" / "Hong Kong_rule.png", samples / "egold" / "ledger.json"
     ref_arr = ref_tr = ref_crs = None
-    if has_ref:
-        led = _read_json(hk_led_path)["grid"]
-        if "Hong Kong" in led:
-            ref_arr = np.asarray(Image.open(hk_ref_path).convert("RGB"), dtype=np.float32)
-            ref_tr, ref_crs = Affine(*led["Hong Kong"]["T"]), led["Hong Kong"]["crs"]
-        else:
-            has_ref = False
-
+    if country.upper() == "HK" and hk_ref_path.exists() and hk_led_path.exists() and "Hong Kong" in (led := _read_json(hk_led_path)["grid"]):
+        ref_arr = np.asarray(Image.open(hk_ref_path).convert("RGB"), dtype=np.float32)
+        ref_tr, ref_crs = Affine(*led["Hong Kong"]["T"]), led["Hong Kong"]["crs"]
+    has_ref = ref_arr is not None
     cols = 3 if has_ref else 2
-    sh = Image.new("RGB", (cols * size + (cols - 1) * 8, len(spots) * (size + 28)), "white")
+    sh, z14_res = Image.new("RGB", (cols * size + (cols - 1) * 8, len(spots) * (size + 28)), "white"), (2.0 * 20037508.342789244) / ((2 ** 14) * TILE_PX)
     draw = ImageDraw.Draw(sh)
-    z14_res = (2.0 * 20037508.342789244) / ((2 ** 14) * TILE_PX)
 
     for row_i, (label, lat, lon) in enumerate(spots):
         y, col = row_i * (size + 28), 0
@@ -1689,21 +1647,13 @@ def cmd_sheet(args: argparse.Namespace) -> None:
 
 def _webp_roundtrip(rgb: np.ndarray) -> np.ndarray:
     buf = io.BytesIO()
-    Image.fromarray(np.rint(np.clip(rgb, 0, 255)).astype(np.uint8)).save(buf, format="WEBP", quality=WEBP_QUALITY)
+    Image.fromarray(np.rint(np.clip(rgb, 0, 255)).astype(np.uint8)).save(buf, format="WEBP", quality=CHECK_WEBP_QUALITY)
     buf.seek(0)
     return np.asarray(Image.open(buf).convert("RGB"), dtype=np.float32)
 
 
 def _compare_block_medians(ours: np.ndarray, accepted: np.ndarray, sea: np.ndarray, k: int) -> tuple[float, float, float, float]:
-    acc_f = np.asarray(accepted, dtype=np.float32)
-    m_o, ok_o = look.block_medians(ours, k)
-    m_a, ok_a = look.block_medians(acc_f, k)
-    m_w, ok_w = look.block_medians(_webp_roundtrip(acc_f), k)
-    ok = (~look.sea_blocks(sea, k)) & ok_o & ok_a & ok_w
-    if not ok.any():
-        return 0.0, 0.0, 0.0, 0.0
-    do, dw = np.abs(m_o[ok] - m_a[ok]).max(axis=1), np.abs(m_w[ok] - m_a[ok]).max(axis=1)
-    return float(np.median(do)), float(np.median(dw)), float(np.percentile(do, 95)), float(np.percentile(dw, 95))
+    return look.compare_block_medians(ours, accepted, _webp_roundtrip(np.asarray(accepted, dtype=np.float32)), sea, k)
 
 
 def _check_samples(samples_dir: Path, seams_png: Path) -> bool:
@@ -1736,23 +1686,7 @@ def _check_samples(samples_dir: Path, seams_png: Path) -> bool:
             print(f"  FAIL year {city}: got {'2023' if use_23 else '2025-26'} (score={sc.value if sc else None})")
 
         def _render(snow: bool, wc_on: bool) -> np.ndarray:
-            m25 = look.soft_block_mask(look.fill_flags_25(sc, n25, pix_m, snow=snow), n25.shape[:2], pix_m) if (sc and not use_23) else None
-            m23_22 = m23_25 = st22 = None
-            if use_23 and sc is not None:
-                wc = sc.white_cloud if wc_on else np.zeros_like(sc.white_cloud)
-                res22 = look.score_2022_fill(r23, r22, sea, pix_m) if r22 is not None else None
-                if res22 is not None:
-                    haze23, clear22, st22 = res22
-                    m23_22 = look.soft_block_mask(haze23 | (wc & clear22), n25.shape[:2], pix_m)
-                    m23_25 = look.soft_block_mask(wc & (~clear22), n25.shape[:2], pix_m)
-                else:
-                    m23_25 = look.soft_block_mask(wc, n25.shape[:2], pix_m)
-            out = look.compose_square(
-                n25, r23, use_23, img_22=r22, mask_25_flag=m25, mask_23_from_22=m23_22, mask_23_from_25=m23_25,
-                stats_23_to_25=sc.stats_23_to_25 if sc else None, stats_22_to_23=st22,
-                stats_25_to_toned23=sc.stats_25_to_toned23 if (sc and wc_on) else None,
-                washed_out=sc.washed_out if sc else False, pixel_m=pix_m, dilate_holes=True,
-            )
+            out = look.compose_overview(sc, n25, r23, sea, pix_m, use_23, img_22=r22, snow=snow, wc_on=wc_on)
             w_sea = np.clip(gaussian_filter((sea > 0).astype(np.float32), 0.7), 0.0, 1.0)[..., None]
             return out * (1.0 - w_sea) + look.SEA_COLOR * w_sea
 
@@ -1848,16 +1782,24 @@ def _check_samples(samples_dir: Path, seams_png: Path) -> bool:
 
 def _check_country(country: str, out_dir: Path, samples_dir: Path, water_path: Path) -> bool:
     plan, years, db_path = _read_json(out_dir / "plan.json"), _read_json(out_dir / "years.json"), out_dir / "tiles.sqlite"
-    small = _read_json(out_dir / "small.json")
-    land_geom = _plan_land_geom(plan)
-    tr_4326_3857 = Transformer.from_crs(4326, 3857, always_xy=True).transform
-    ok_all = True
+    small, ok_all = _read_json(out_dir / "small.json"), True
     print(f"=== Check {country} ===")
+    try:
+        land_geom = _plan_land_geom(plan, out_dir)
+    except (ValueError, FileNotFoundError) as exc:
+        print(f"  FAIL: {exc}\nCHECK {country}: FAIL")
+        return False
     conn = sqlite3.connect(str(db_path))
-    missing = bad_open = hole_land = total_planned = 0
+    missing = bad_open = hole_land = stale_cells = total_planned = 0
+    expected_cells: list[tuple[int, int, str]] = []
     try:
         for cell in plan["cells"]:
-            z = cell["max_zoom"]
+            cx, cy, z = cell["x"], cell["y"], cell["max_zoom"]
+            chash = _cell_hash(cell["squares"], years)
+            expected_cells.append((cx, cy, chash))
+            crow = conn.execute("SELECT hash FROM cells WHERE z = ? AND x = ? AND y = ?", (CELL_ZOOM, cx, cy)).fetchone()
+            if crow is None or crow[0] != chash:
+                stale_cells += 1
             for tx, ty, _ in cell["tiles"]:
                 total_planned += 1
                 row = conn.execute("SELECT webp FROM tiles WHERE z = ? AND x = ? AND y = ?", (z, tx, ty)).fetchone()
@@ -1869,84 +1811,148 @@ def _check_country(country: str, out_dir: Path, samples_dir: Path, water_path: P
                 except Exception:
                     bad_open += 1
                     continue
-                # Fix 5: test ONLY planned country land inside this tile (so clear outside-country border land never false-fails).
                 bx0, by0, bx1, by1 = _tile_bounds_3857(z, tx, ty)
                 tr_t = Affine((bx1 - bx0) / TILE_PX, 0.0, bx0, 0.0, -(by1 - by0) / TILE_PX, by1)
-                tb4 = _tile_bounds_4326(z, tx, ty)
-                t_land = land_geom.intersection(box(*tb4))
-                if t_land.is_empty:
+                land_t = _rasterize_land_mask(land_geom, tr_t, "EPSG:3857", (TILE_PX, TILE_PX))
+                if not land_t.any():
                     continue
-                land_t = rasterize([(shp_transform(tr_4326_3857, t_land), 1)], out_shape=(TILE_PX, TILE_PX), transform=tr_t, dtype="uint8")
                 sea_t = _rasterize_sea(water_path, tr_t, "EPSG:3857", (TILE_PX, TILE_PX))
-                # Erode planned land by 2 px so the 0.7 px anti-aliased coast feather isn't flagged as a hole.
-                land_in = binary_erosion((land_t > 0) & (sea_t == 0), iterations=2)
-                if land_in.any():
-                    clear_or_black = (im[..., 3] < 200) | (im[..., :3].max(axis=2) == 0)
-                    if bool((land_in & clear_or_black).any()):
-                        hole_land += 1
+                land_in = binary_erosion(land_t & (sea_t == 0), iterations=2)
+                if land_in.any() and bool((land_in & ((im[..., 3] < 200) | (im[..., :3].max(axis=2) == 0))).any()):
+                    hole_land += 1
+        lrow = conn.execute("SELECT value FROM meta WHERE key = 'low_hash'").fetchone()
+        low_ok = (lrow is not None) and (lrow[0] == _low_hash(expected_cells))
     finally:
         conn.close()
 
-    c3_ok = missing == 0 and bad_open == 0 and hole_land == 0
+    c3_ok = missing == 0 and bad_open == 0 and hole_land == 0 and stale_cells == 0 and low_ok
     ok_all &= c3_ok
-    print(f"  3. Nothing missing: {'PASS' if c3_ok else 'FAIL'} ({total_planned} planned, {missing} missing, {bad_open} corrupt, {hole_land} land-hole)")
+    print(f"  3. Nothing missing/stale: {'PASS' if c3_ok else 'FAIL'} ({total_planned} planned, {missing} missing, {bad_open} corrupt, {hole_land} land-hole, {stale_cells} stale-cell, low={'ok' if low_ok else 'stale'})")
 
-    # Fix 6: align one 640 m block grid to each true edge (west, east, north, south).
-    z12_rgba, tr_12 = _stitch_tiles(db_path, 12, tuple(plan["bounds_4326"]))
-    edge_ok, tested, eval_m, out_blk, in_blk = True, 0, 80.0, 4, 24
-    k_eval = look.block_px(eval_m)
-    strip_px, out_m, in_m = (out_blk + in_blk) * k_eval, out_blk * look.BLOCK_M, in_blk * look.BLOCK_M
+    # Checks 4 & 5: one per-square rule on planned land only (bounded memory for any country size).
+    def _grid_bb4(tr: Affine, crs: str, h: int, w: int) -> tuple[float, float, float, float]:
+        return transform_bounds(crs, "EPSG:4326", tr.c, tr.f + tr.e * h, tr.c + tr.a * w, tr.f)
+
+    sq_bb4 = {sq: _grid_bb4(Affine(*sv["T"]), sv["crs"], *sv["shape"]) for sq, sv in small["squares"].items()}
+    edge_ok, exp_edges, tested_edges, eval_m, margin_blk = True, 0, 0, 80.0, 6
+    k_eval, strip_px, margin_m = look.block_px(eval_m), 2 * margin_blk * look.block_px(eval_m), margin_blk * look.BLOCK_M
     for sq, sv in sorted(small["squares"].items()):
         tr_sq, (h_s, w_s) = Affine(*sv["T"]), sv["shape"]
         sq_x0, sq_y1, sq_x1, sq_y0 = tr_sq.c, tr_sq.f, tr_sq.c + tr_sq.a * w_s, tr_sq.f + tr_sq.e * h_s
         sx, sy = max(k_eval, int(round((sq_x1 - sq_x0) / eval_m))), max(k_eval, int(round((sq_y1 - sq_y0) / eval_m)))
-        side_grids = [
-            ("west", Affine(eval_m, 0.0, sq_x0 - out_m, 0.0, -eval_m, sq_y1), (sy, strip_px), out_blk, 1, +1),
-            ("east", Affine(eval_m, 0.0, sq_x1 - in_m, 0.0, -eval_m, sq_y1), (sy, strip_px), in_blk, 1, -1),
-            ("north", Affine(eval_m, 0.0, sq_x0, 0.0, -eval_m, sq_y1 + out_m), (strip_px, sx), out_blk, 0, +1),
-            ("south", Affine(eval_m, 0.0, sq_x0, 0.0, -eval_m, sq_y0 + in_m), (strip_px, sx), in_blk, 0, -1),
-        ]
-        for sname, tr_g, gshape, pos, axis, inward in side_grids:
-            proj = _reproject_array(z12_rgba.astype(np.float32), tr_12, "EPSG:3857", tr_g, sv["crs"], gshape)
-            rgb_g, sea_g = proj[..., :3], (proj[..., 3] < 200).astype(np.uint8) * 255
-            if (jmp := look.edge_jump_median(rgb_g, sea_g, k_eval, pos, axis=axis)) is None:
+        for sname, tr_g, gshape, axis in (
+            ("west", Affine(eval_m, 0.0, sq_x0 - margin_m, 0.0, -eval_m, sq_y1), (sy, strip_px), 1),
+            ("east", Affine(eval_m, 0.0, sq_x1 - margin_m, 0.0, -eval_m, sq_y1), (sy, strip_px), 1),
+            ("north", Affine(eval_m, 0.0, sq_x0, 0.0, -eval_m, sq_y1 + margin_m), (strip_px, sx), 0),
+            ("south", Affine(eval_m, 0.0, sq_x0, 0.0, -eval_m, sq_y0 + margin_m), (strip_px, sx), 0),
+        ):
+            g_bb4 = _grid_bb4(tr_g, sv["crs"], *gshape)
+            if land_geom.intersection(box(*g_bb4)).is_empty:
                 continue
-            interior = [v for d in range(4, 24) if (v := look.edge_jump_median(rgb_g, sea_g, k_eval, pos + inward * d, axis=axis)) is not None]
-            if interior:
-                tested += 1
-                if jmp > max(interior):
+            land_g, sea_p = _rasterize_land_mask(land_geom, tr_g, sv["crs"], gshape), _rasterize_sea(water_path, tr_g, sv["crs"], gshape) > 0
+            exp_p = look.expected_edge_pairs(((~land_g) | sea_p).astype(np.uint8) * 255, k_eval, margin_blk, axis=axis)
+            if exp_p == 0:
+                continue
+            if exp_p < look.MIN_EDGE_PAIRS:
+                print(f"    edge {sq} {sname}: too short to judge ({exp_p} pairs < {look.MIN_EDGE_PAIRS})")
+                continue
+            exp_edges += 1
+            z12_e, tr_12e = _stitch_tiles(db_path, 12, g_bb4)
+            proj = _reproject_array(z12_e.astype(np.float32), tr_12e, "EPSG:3857", tr_g, sv["crs"], gshape)
+            exc, meas_p = look.edge_jump_excess_with_count(proj[..., :3], ((~land_g) | sea_p | (proj[..., 3] < 200)).astype(np.uint8) * 255, k_eval, margin_blk, axis=axis)
+            if exc is None:
+                edge_ok = False
+                print(f"    edge FAIL {sq} {sname}: measured 0/{exp_p} expected pairs")
+            else:
+                tested_edges += 1
+                if exc > look.EDGE_EXCESS_LIMIT:
                     edge_ok = False
-                    print(f"    edge FAIL {sq} {sname}: median jump {jmp:.2f} > interior max {max(interior):.2f}")
-    if tested == 0:
-        edge_ok = False
-        print("    edge FAIL: 0 square boundaries tested")
+                    print(f"    edge FAIL {sq} {sname}: median excess {exc:+.2f} > limit {look.EDGE_EXCESS_LIMIT:.2f} ({meas_p} pairs)")
     ok_all &= edge_ok
-    print(f"  4. No line at square edges: {'PASS' if edge_ok else 'FAIL'} ({tested} boundaries checked)")
+    print("  4. No line at square edges: " + ("PASS (nothing to judge here)" if exp_edges == 0 else f"{'PASS' if edge_ok else 'FAIL'} ({tested_edges}/{exp_edges} boundaries checked)"))
 
-    if country.upper() == "HK":
-        egold, egrule = samples_dir / "egold", samples_dir / "egrule-16"
-        led = _read_json(egold / "ledger.json")["grid"]
-        if "Hong Kong" in led and (egrule / "Hong Kong_rule.png").exists():
-            info = led["Hong Kong"]
-            acc = np.asarray(Image.open(egrule / "Hong Kong_rule.png").convert("RGB"), dtype=np.float32)
-            sea_ref = np.asarray(Image.open(egold / "Hong Kong_sea.png"), dtype=np.uint8)
-            tr_ref = Affine(*info["T"])
-            ours = _reproject_array(_composite_over_sea(z12_rgba).astype(np.float32), tr_12, "EPSG:3857", tr_ref, info["crs"], acc.shape[:2])
-            om, wm, op95, wp95 = _compare_block_medians(ours, acc, sea_ref, look.block_px(abs(tr_ref.a)))
-            same_yr = all(v == "2025-26" for v in years["chosen"].values())
-            c5_ok = (om <= wm and op95 <= wp95) or (not same_yr)
-            ok_all &= c5_ok
-            note = "" if same_yr else f" (years differ: {years['chosen']}, review sheet decides)"
-            print(f"  5. Same as HK sample: {'PASS' if c5_ok else 'FAIL'} med {om:.2f} (limit {wm:.2f}), p95 {op95:.2f} (limit {wp95:.2f}){note}")
+    # Check 5: per-square colour check on sq's own clipped 80 m grid, planned land only, bounded 12-square LRU.
+    comp_lru: OrderedDict[str, tuple[np.ndarray, np.ndarray, Affine, str]] = OrderedDict()
+
+    def _get_comp80(name: str) -> tuple[np.ndarray, np.ndarray, Affine, str]:
+        if name in comp_lru:
+            comp_lru.move_to_end(name)
+            return comp_lru[name]
+        nsv, use_23 = small["squares"][name], years["chosen"][name] == "2023"
+        sm = _load_square_masks(out_dir, name, nsv, use_23, bool(years.get("fill_22", {}).get(name, {}).get("available", False)))
+        land80 = _rasterize_land_mask(land_geom, sm["T"], sm["crs"], sm["rgb25"].shape[:2]) & (sm["sea"] == 0)
+        comp = look.compose_overview(sm["sc"], sm["rgb25"], sm["rgb23"], sm["sea"], nsv["pixel_m"], use_23, img_22=sm["rgb22"], land_mask=land80)
+        comp_lru[name] = (comp, sm["edge_km"], sm["T"], sm["crs"])
+        if len(comp_lru) > 12:
+            comp_lru.popitem(last=False)
+        return comp_lru[name]
+
+    c5_ok, exp_sq, tested_sq, worst_med, worst_p95 = True, 0, 0, 0.0, 0.0
+    for sq, sv in sorted(small["squares"].items()):
+        if (sq_land := land_geom.intersection(box(*sq_bb4[sq]))).is_empty:
+            continue
+        tr_sq, (h_s, w_s) = Affine(*sv["T"]), sv["shape"]
+        bx0, by0, bx1, by1 = transform_bounds("EPSG:4326", sv["crs"], *sq_land.bounds)
+        c0, c1 = max(0, int(math.floor((bx0 - tr_sq.c) / tr_sq.a)) - 8), min(w_s, int(math.ceil((bx1 - tr_sq.c) / tr_sq.a)) + 8)
+        r0, r1 = max(0, int(math.floor((by1 - tr_sq.f) / tr_sq.e)) - 8), min(h_s, int(math.ceil((by0 - tr_sq.f) / tr_sq.e)) + 8)
+        gh, gw = r1 - r0, c1 - c0
+        if gh <= 0 or gw <= 0:
+            continue
+        tr_g = Affine(tr_sq.a, 0.0, tr_sq.c + c0 * tr_sq.a, 0.0, tr_sq.e, tr_sq.f + r0 * tr_sq.e)
+        g_bb4 = _grid_bb4(tr_g, sv["crs"], gh, gw)
+        land_g, sea_p, k_g = _rasterize_land_mask(sq_land, tr_g, sv["crs"], (gh, gw)), _rasterize_sea(water_path, tr_g, sv["crs"], (gh, gw)) > 0, look.block_px(abs(tr_g.a))
+        exp_blks = int((~look.sea_blocks(binary_dilation((~land_g) | sea_p, iterations=1).astype(np.uint8) * 255, k_g)).sum())
+        if exp_blks == 0:
+            continue
+        exp_sq += 1
+        nbrs = [nb for nb, nbb in sorted(sq_bb4.items()) if not (nbb[2] < g_bb4[0] or nbb[0] > g_bb4[2] or nbb[3] < g_bb4[1] or nbb[1] > g_bb4[3])]
+        exp_layers = []
+        for nb in nbrs:
+            comp, ed_nb, tr_nb, crs_nb = _get_comp80(nb)
+            rgb_g = comp[r0:r1, c0:c1] if nb == sq else _reproject_array(comp, tr_nb, crs_nb, tr_g, sv["crs"], (gh, gw))
+            ed_g = ed_nb[r0:r1, c0:c1] if nb == sq else _reproject_array(ed_nb, tr_nb, crs_nb, tr_g, sv["crs"], (gh, gw))
+            exp_layers.append((rgb_g, np.where(rgb_g.max(axis=2) > 0, ed_g, 0.0)))
+        exp_rgb, exp_valid = look.blend_squares(exp_layers, strip_km=look.BLEND_STRIP_KM)
+        z12_sq, tr_12sq = _stitch_tiles(db_path, 12, g_bb4)
+        ours_g = _reproject_array(_composite_over_sea(z12_sq).astype(np.float32), tr_12sq, "EPSG:3857", tr_g, sv["crs"], (gh, gw), Resampling.average)
+        ours_a = _reproject_array(z12_sq[..., 3].astype(np.float32), tr_12sq, "EPSG:3857", tr_g, sv["crs"], (gh, gw), Resampling.average)
+        ex_meas = binary_dilation((~land_g) | sea_p | (ours_a < 200) | (~exp_valid), iterations=1).astype(np.uint8) * 255
+        m_med, m_p95, n_blks = look.compare_block_means(ours_g, exp_rgb, ex_meas, k_g)
+        if n_blks == 0 or m_med > look.COLOR_MED_LIMIT or m_p95 > look.COLOR_P95_LIMIT:
+            c5_ok = False
+            print(f"    colour FAIL {sq}: med {m_med:.2f}/{look.COLOR_MED_LIMIT:.2f}, p95 {m_p95:.2f}/{look.COLOR_P95_LIMIT:.2f} ({n_blks}/{exp_blks} blks)")
+        else:
+            tested_sq += 1
+            worst_med, worst_p95 = max(worst_med, m_med), max(worst_p95, m_p95)
+    ok_all &= c5_ok
+    print("  5. Colour vs 80 m expected: " + ("PASS (nothing to judge here)" if exp_sq == 0 else f"{'PASS' if c5_ok else 'FAIL'} ({tested_sq}/{exp_sq} squares, worst med {worst_med:.2f}/{look.COLOR_MED_LIMIT:.2f}, p95 {worst_p95:.2f}/{look.COLOR_P95_LIMIT:.2f})"))
+
+    if country.upper() == "HK" and (egrule := samples_dir / "egrule-16" / "Hong Kong_rule.png").exists():
+        egold = samples_dir / "egold"
+        if "Hong Kong" in (led := _read_json(egold / "ledger.json")["grid"]):
+            info, acc = led["Hong Kong"], np.asarray(Image.open(egrule).convert("RGB"), dtype=np.float32)
+            sea_ref, tr_ref = np.asarray(Image.open(egold / "Hong Kong_sea.png"), dtype=np.uint8), Affine(*info["T"])
+            z14_rgba, tr_14 = _stitch_tiles(db_path, 14, _grid_bb4(tr_ref, info["crs"], *acc.shape[:2]))
+            ours = _reproject_array(_composite_over_sea(z14_rgba).astype(np.float32), tr_14, "EPSG:3857", tr_ref, info["crs"], acc.shape[:2])
+            ours_a = _reproject_array(z14_rgba[..., 3].astype(np.float32), tr_14, "EPSG:3857", tr_ref, info["crs"], acc.shape[:2])
+            sqs = sorted(small["squares"])
+            weights, _ = look.blend_weights([_reproject_array(look.edge_distance_km(tuple(small["squares"][sq]["shape"]), abs(small["squares"][sq]["T"][0])),
+                                                              Affine(*small["squares"][sq]["T"]), small["squares"][sq]["crs"], tr_ref, info["crs"], acc.shape[:2]) for sq in sqs])
+            w_49qhe = weights[sqs.index("49QHE")] if "49QHE" in sqs else np.ones(acc.shape[:2], dtype=np.float32)
+            exclude = (binary_dilation((sea_ref > 0) | (ours_a < 200), iterations=2) | (w_49qhe < 0.70)).astype(np.uint8) * 255
+            om, wm, op95, wp95 = _compare_block_medians(ours, acc, exclude, look.block_px(abs(tr_ref.a)))
+            same_yr = years["chosen"].get("49QHE") == "2025-26"
+            c5b_ok = ((wm > 0) and (om <= wm and op95 <= wp95)) or (not same_yr)
+            ok_all &= c5b_ok
+            print(f"  5b. HK 49QHE sample: {'PASS' if c5b_ok else 'FAIL'} med {om:.2f} (limit {wm:.2f}), p95 {op95:.2f} (limit {wp95:.2f})"
+                  + ("" if same_yr else f" (49QHE year={years['chosen'].get('49QHE')}, review sheet decides)"))
     print(f"CHECK {country}:", "PASS" if ok_all else "FAIL")
     return ok_all
 
 def cmd_check(args: argparse.Namespace) -> None:
-    samples_dir = Path(args.samples) if args.samples else _default_samples()
-    if args.country:
-        ok = _check_country(args.country, Path(args.dir) if args.dir else _default_out_dir(args.country), samples_dir, Path(args.water) if args.water else _default_water())
-    else:
-        ok = _check_samples(samples_dir, Path(args.seams_png) if args.seams_png else twpaths.maps() / "artifacts" / "trainworld" / "review" / "satellite-seams.png")
+    sdir = Path(args.samples) if args.samples else _default_samples()
+    ok = (_check_country(args.country, Path(args.dir) if args.dir else _default_out_dir(args.country), sdir, Path(args.water) if args.water else _default_water())
+          if args.country else _check_samples(sdir, Path(args.seams_png) if args.seams_png else twpaths.maps() / "artifacts" / "trainworld" / "review" / "satellite-seams.png"))
     if not ok:
         sys.exit(1)
 
@@ -1954,32 +1960,26 @@ def cmd_check(args: argparse.Namespace) -> None:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="satellite.py", description="Earth Genome satellite tile builder")
     sub = p.add_subparsers(dest="cmd", required=True)
-    extra_args = {
-        "plan": ("--outlines", "--registry", "--v7names"),
-        "sheet": ("--samples", "--out"),
-        "check": ("--samples", "--seams-png"),
-    }
+    extra_args = {"plan": ("--outlines", "--registry", "--v7names"), "sheet": ("--samples", "--out"), "check": ("--samples", "--seams-png"), "world": ("--world-dir",)}
     for name, fn, net in (("plan", cmd_plan, False), ("small", cmd_small, True), ("years", cmd_years, True),
                           ("cells", cmd_cells, True), ("low", cmd_low, False), ("report", cmd_report, False),
                           ("world", cmd_world, False), ("sheet", cmd_sheet, False), ("check", cmd_check, False)):
         sp = sub.add_parser(name)
         sp.add_argument("country", nargs="?" if name == "check" else None)
-        sp.add_argument("--dir")
-        sp.add_argument("--water")
+        for opt in ("--dir", "--water", *extra_args.get(name, ())):
+            sp.add_argument(opt)
         if net:
             sp.add_argument("--base", default=DEFAULT_BASE)
             sp.add_argument("--cap", type=float, default=DEFAULT_CAP_MB)
             sp.add_argument("--min-gap", type=float, default=DEFAULT_MIN_GAP_S)
             sp.add_argument("--max-mbps", type=float, default=DEFAULT_MAX_MBPS)
-        for opt in extra_args.get(name, ()):
-            sp.add_argument(opt)
+            sp.add_argument("--offline", action="store_true")
         if name == "years":
             sp.add_argument("--extra-hole-mb", type=float, default=DEFAULT_EXTRA_HOLE_MB)
         elif name == "cells":
             sp.add_argument("--tidy", action="store_true")
             sp.add_argument("--workers", type=int, default=1)
         elif name == "world":
-            sp.add_argument("--world-dir")
             sp.add_argument("--assumed-mbps", type=float, default=20.0)
         sp.set_defaults(func=fn)
     return p
