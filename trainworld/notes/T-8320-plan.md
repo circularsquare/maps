@@ -26,7 +26,7 @@ Derived state: none new. Edit time: the same one plan of the line for each edit;
 
 | # | Change | What | Minutes | Builder |
 |---|---|---|---|---|
-| A | 5 and T-8727 | Manual keeps the stops. A button deletes all but the ends | 45 | Neon |
+| A | 5 and T-8727 | Manual keeps the stops. A button deletes all but the ends | 45, and 60 for "Landing A, after two reviews" | Neon |
 | B | 1 | A click is a stop | 90 | Astra |
 | C | 2 | A drag moves a stop | 90 | Astra |
 | D | 3 | In Edit route a click adds or takes out a stop | 45 | Neon |
@@ -35,11 +35,11 @@ Derived state: none new. Edit time: the same one plan of the line for each edit;
 
 One after another, since B, C and D share `busDraw.ts`. A to E can go out in any round. A starts once T-8318, T-8607 (`clockEdits.ts`, `net.rs`, texts) and T-8769 (`protocolEdits.ts`) are on master, C after the speed rule (T-8317 changes `bus_quote` too).
 
-**A.** Two actions in the simulation. `set_bus_hand` keeps its name and starts with none, which the button sends (today's behaviour, so its 36 test calls stand). A new `keep_bus_stops` starts from the stops shown, which choosing Manual sends. There, each stop of the line's plan between its ends becomes a placed stop at its own place: a station's at that station, any other as `Near`; the one direction a stop serves is kept. `hand_kept` goes. The button works on a line already on Manual too, where the start comes back if it had been taken out. One undo step, free, no question asked first. A loop keeps the one stop it needs between its ends (T-3123).
+**A.** (How a kept stop and the ends are stored: "Landing A, after two reviews" below, which wins.) Two actions in the simulation. `set_bus_hand` keeps its name and starts with none, which the button sends (today's behaviour, so its 36 test calls stand). A new `keep_bus_stops` starts from the stops shown, which choosing Manual sends. There, each stop of the line's plan between its ends becomes a placed stop at its own place: a station's at that station, any other as `Near`; the one direction a stop serves is kept. `hand_kept` goes. The button works on a line already on Manual too, where the start comes back if it had been taken out. One undo step, free, no question asked first. A loop keeps the one stop it needs between its ends (T-3123).
 Where: bus line panel, Stops, under Auto / Manual, in both modes, only while there is a stop between the ends. Same look as Edit stops.
 Tests, as cases in `bus_tests.rs` `stops_by_hand_clear_the_automatic_ones_and_keep_through_undo_a_redraw_and_a_save` and `loop_tests.rs` `stops_by_hand_on_a_ring_add_and_go` and `stops_by_hand_on_a_route_that_loops_back_serve_the_way_out_both_ways`: Auto to Manual moves no stop; the button leaves two stops and undo brings back every one. The parts of `stops_by_hand_clear...` and `first_off_clears_when_start_is_a_stop_again_or_leaving_manual` that expect the old list back (`hand_kept`) change to the new rule.
 **B.** A new bit, `K_STOP` = 16 (1, 2, 4 and 8 are taken), on the points the tool sends for a click. `plan_by` puts marked points in `fixed` before the gaps are filled. Shift click sends a point with no mark. `set_bus_hand` and `set_bus_route` move marks to the list as in the rule. In the tool, a stop has the big dot and a bend a small one; the bar and the tag both count stops.
-Save: the bit sits in the route's existing point bytes. A build without it would open the save and lose the clicked stops without saying so, so it needs `sim/save-levels/T-8320.level`, no new block.
+Save: the bit sits in the route's existing point bytes. A build without it would open the save and lose the clicked stops without saying so, so it needs `sim/save-levels/T-8320-clicks.level` (A has `T-8320.level`), no new block. A mark goes into the list by A's step, with its metre where it needs one.
 Tests, in `stop_spacing_is_one_undoable_edit_kept_through_a_redraw_and_a_save`: five uneven clicks give five stops there; 700 m and 1.4 km gaps; a set spacing; two clicks 30 m apart; the bit survives a save. In `a_feeder_bus_stops_at_the_station_it_reaches_and_runs_at_its_speed`: a click by a station. In `stops_by_hand_clear...`: a Manual line extended by two clicks gains two stops.
 Real saves, once, by a scratch script on the built WASM (`artifacts/trainworld/scratch/busdesign/extract.mjs` opens a save and lists every stop): every stop where master has it on `artifacts/trainworld/perfbench/saves/belgrade-df9whrkk-r1-converted.save` and `artifacts/trainworld/perfbench/saves/sao-paulo-buses-day207.save`.
 **C.** The redraw edit gets a list of stops to take out (`off`), so moving is one edit: a marked point where the stop was dropped, and its old place in `off`. The quote takes the same list, so the preview is the sim's answer. If `off` names a stop the game placed, the line turns to Manual first. A moved stop keeps its one direction where the road still runs that way.
@@ -53,6 +53,39 @@ Test, in `stops_by_hand_clear...`: a stop taken out of an Auto line leaves the r
 No landing adds a `#[test]` function: bus tests count as track tests that no rule names, and that count may only go down. The cases above go into the tests named. The fixtures are theirs (`api`, `rail`, `by_hand`). If a game run doesn't show the case in two tries, stop and report the shape it needs.
 
 Checks: Rust tests in A, B, C and E (`agent_cargo.py test --full` in B and C, as stops and riders change); typecheck in all five; one game run each in B, C and D; one screenshot in A and E. The landing's figure diff must be empty for A, and for B on saves with no newly drawn line.
+
+## Landing A, after two reviews
+Settled 2027-01-02 from both Opus reviews and the code in tree `busstops`. It replaces points 2 and 3 of the 01:55 call (way-out stops only; both ends stored).
+
+**Rule: choosing Manual gives the same stops at the same road metres as Auto. Where a point alone can't say that, the stored stop also holds its road metre.**
+
+1. **Metre.** `HandStop` gets `metre: Option<f64>`, rounded as an f32 as `way` is. None: every pass over its point, as a stop placed by hand today (T-3123) and as in every old save. Some: the one visit at that road metre.
+   - Read in one place, `HandRoute::passes_of`: its `points` are the metre alone where there is one, else `on_route_at`. `places`, `hand_stops`, turning and removing follow from it.
+   - `keep_bus_stops`: take the plan's stops between the ends, station stops too, by dot (same `at`, within `SAME_POINT_M`). Try the dot with no metre; if `places` gives exactly the dot's visits (within 1 m), store that. Else store one stop per visit with its metre. `street_at` runs on what is stored. The skip at `wasm/bus.rs:273` goes. So an ordinary line stores no metre.
+   - `placed_as`: a stop with a metre counts as having made every stop at its dot, so one click takes out the dot, both ways.
+   - A redraw (`set_bus_route`, and `bus_quote` so the preview agrees) moves the metre through one helper in `bus.rs`: of s, s + d, len - s and len - s + d (len the old length, d how much longer the new one is), the first whose point on the new route is within 1 m of the old. None fits: no metre, so it serves every pass as if placed by hand. Accepted.
+   - Why not a pass number: `on_route_at` counts a straight street driven out and back with few points as one pass, and changing that would add visits in old saves. Why not "drop a way-back stop where a way-out stop serves it": where the gaps differ each way it still loses or adds a visit, and B, C and E turn lines to Manual too. B's marks go into the list by the same step. F is unharmed: None serves both sides of the road.
+2. **Ends.** An end stays as it is stored; it changes only where Manual would put it somewhere else. `end_stations` of the line before and after the switch: an end that differs is stored as it was before, its station or `Exact` for the street. So `Near` stays `Near` and a blueprint station stays stored, with no case of their own. `set_bus_spacing` turns `Exact` ends back to `Near`. The button goes through the same step (today it can move such a start to a station).
+3. **A crossing stop under 50 m along the road from a station's stop** goes on Manual: accepted, one sentence in `track-and-service.md`. The metre doesn't remove it. It is the only stop that can go.
+4. **Save.** New block `LBV1` right after `LBW1` and shaped like it (line, count, then the stop's place in `LBH1` and the metre's f32 bits), written only when a stop has a metre. `sim/save-levels/T-8320.level`: first line says `LBV1` gives the road metre of a placed bus stop that is for one visit and `LBY1` can hold 4294967295, an end kept on the street; second line `blocks: LBV1`. Update the comment at `save.rs:142-145`. B's file is `T-8320-clicks.level`.
+5. **Marks.** One private function in `wasm/bus.rs` makes the switch for `set_bus_hand` and `keep_bus_stops`: plan before, the new list, `spacing` 0, `first_off` false, ends as in 2, plan after, `drop_gone_only`. `remove_bus_stop` keeps its call to `drop_gone_only`. A redraw keeps `redrawn_only`. A spacing change leaves marks alone as today, or stepping through spacings would lose them.
+
+**Tests**, as cases in the tests named; compare stops by road metre (within 1 m) and station. Kind 3 is a clicked point on a road, so road metres are drawn metres.
+
+| In | Route | Auto | Manual |
+|---|---|---|---|
+| `loop_tests` `..._loops_back_serve_the_way_out_both_ways` | side street, kind 3: (0,0) (1000,0) (1000,150) (1000,0) (3000,0) | 9 stops, every 412.5 m from 0 to 3300 | the same 9, also after save and load, and drawn again with the points reversed. Last point moved to (3400,0): 0 to 2887.5 as before, then 3700. First point moved to (-200,0): 0, then each of the 7 at 200 more, then 3500 |
+| same | crosses itself, kind 3: (0,0) (2000,0) (2000,900) (1000,900) (1000,-400) | 14 stops, every 400 m from 0 to 5200; the one at 4800 is on the crossing | the same 14, none at 1000 |
+| same | straight out and back, kind 3: (0,0) (2000,0) (0,0) | 11 stops, every 400 m from 0 to 4000 | the same 11; taking out the dot at (400,0) leaves 9 |
+| same | its lopsided loop (`asym`) | 31 stops | the same 31 (was: no more than Auto, 200 m apart). A way-back stop set to boarding only on Auto keeps its mark |
+| same | its first route, 2 km out and a 1 km square | 25 stops | the same 25; taking out the dot at (1000,0) leaves 23 |
+| `bus_tests` `a_bus_stop_stays_at_the_station_it_was_placed_at` | its `hook` | starts on the street | the same after `keep_bus_stops`, and after the button alone. Back on Auto, a station built at (4000,130): one stop at the start, that station's |
+| same | straight, kind 3, ending on the street at (3000,0); after Manual a station is built at (3000,60) | back on Auto: one stop at the end, the station's | one stop at the end, the station's |
+| `bus_tests` `a_redrawn_bus_route_keeps_the_ends_left_in_place` | its constructed line redrawn to a blueprint station, Manual chosen before `drawn` is constructed | | ends at `drawn` once it is constructed |
+| `stops_by_hand_clear_...` | (0,0) (3000,0), kind 3; a station at (1000,150); a Manual line crossing at x = 1020 | stops at 1000 (station) and 1020, the second boarding only | 1000 stays, 1020 and its mark go |
+
+Write each first and see it fail. If a route doesn't give the Auto stops listed, stop and report. Also `held-saves` once, since the save changes.
+**Files beyond the first list:** `save.rs`, `save/blocks/mid.rs`, `save/blocks/early.rs` and `bus/tests.rs` (one `metre: None` each), `net/append.rs`. About 60 minutes.
 
 ## 3. What the player sees (drafts)
 - A: **Delete all stops except the ends**
@@ -77,11 +110,12 @@ Its own plan, after E has been played. To settle there: how the tool finds the o
 - Should a right click on a stop let you choose the side it serves, as shift click does in stop editing?
 
 ## Production files
-- `trainworld/sim/src/track/bus.rs#BusRoute#HandStop#plan_by#spaced_stops#K_CORNER#K_STOP` (`K_STOP`, and `keep_bus_stops` below, new), `trainworld/sim/src/track/net.rs#*`, `trainworld/sim/src/track/net/append.rs#*`
-- `trainworld/sim/src/track/wasm/bus.rs#set_bus_hand#keep_bus_stops#set_bus_route#bus_quote#remove_bus_stop#put_bus_stop`, `trainworld/sim/save-levels/T-8320.level` (new)
+- `trainworld/sim/src/track/bus.rs#BusRoute#HandStop#HandRoute#passes_of#placed_as#store_hand_stations#plan_by#spaced_stops#K_CORNER#K_STOP` (`K_STOP`, and `keep_bus_stops` below, new), `trainworld/sim/src/track/net.rs#*`, `trainworld/sim/src/track/net/append.rs#*`
+- `trainworld/sim/src/track/wasm/bus.rs#set_bus_hand#keep_bus_stops#set_bus_spacing#set_bus_route#bus_quote#remove_bus_stop#put_bus_stop#try_put_bus_stop#drop_gone_only`, `trainworld/sim/save-levels/T-8320.level` (new), `trainworld/sim/save-levels/T-8320-clicks.level` (new)
+- `trainworld/sim/src/track/save.rs#*`, `trainworld/sim/src/track/save/blocks/mid.rs#*`, `trainworld/sim/src/track/save/blocks/early.rs#*`
 - `trainworld/app/src/map/busDraw.ts#*`, `trainworld/app/src/map/busStops.ts#*`, `trainworld/app/src/map/busStopPick.ts#*`, `trainworld/app/src/map/busAhead.ts#*`, `trainworld/app/src/map/tools.ts#*`, `trainworld/app/src/map/toolDelete.ts#deletePick#deleteTag`, `trainworld/app/src/game/remove.ts#*`
 - `trainworld/app/src/workers/protocolEdits.ts#*`, `trainworld/app/src/workers/clockEdits.ts#*`, `trainworld/app/src/workers/editTraits.ts#*`, `trainworld/app/src/workers/clockDemand.ts#busQuoteLL`, `trainworld/app/src/workers/clockQueries.ts#*`, `trainworld/app/src/main.ts#*`, `trainworld/app/src/game/world.ts#*`, `trainworld/app/src/map/buildSound.ts#*`, `trainworld/app/src/ui/inspector/BusInspector.tsx#*`, `trainworld/app/src/ui/ToolNotes.tsx#*`, `trainworld/app/src/i18n/messages/en.json`, `trainworld/app/src/i18n/context.json`
 - `trainworld/docs/ui-building.md` (the click table, "Drawing a bus line"), `trainworld/docs/track-and-service.md` (6.7), `trainworld/wiki/buses.md`, `trainworld/changelog/next.json` (through `tools/changelog.py`)
-- Tests: `trainworld/sim/src/track/wasm/bus_tests.rs`, `trainworld/sim/src/track/wasm/loop_tests.rs`, `trainworld/sim/src/track/wasm/keeps_tests.rs`, `trainworld/sim/src/track/service/inactive_tests.rs`, `trainworld/checks/incremental-state-rows.mjs`, `trainworld/app/src/map/busStops.test.ts`
+- Tests: `trainworld/sim/src/track/bus/tests.rs`, `trainworld/sim/src/track/wasm/bus_tests.rs`, `trainworld/sim/src/track/wasm/loop_tests.rs`, `trainworld/sim/src/track/wasm/keeps_tests.rs`, `trainworld/sim/src/track/service/inactive_tests.rs`, `trainworld/checks/incremental-state-rows.mjs`, `trainworld/app/src/map/busStops.test.ts`
 
 VERDICT: simplest
