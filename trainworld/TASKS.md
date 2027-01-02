@@ -71,9 +71,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Anita 12-24, on deleting the version that no longer runs (T-7656): 'i would liek this sort of feature back in some form later ideally. i think people had it for a bit and liked it when they had it.' It took an Asia edit from an estimated 299 s to 19 s. Two designs, 12-28: notes/T-7695-design.md. First one measurement: how often the city's own first answer comes within 20 seconds of an edit.
   - Goal: On a big network, an edit made while trips are being calculated shows its own riders within about 20 seconds
   - Other: notes/T-7656-plan.md, T-4220 in ARCHIVE.md. After T-7656
-- T-7973 [P2] {L:edit-speed} {waits:T-8655, whose plan holds this as its second part} A platform click uses what its hover worked out
-  - Context: Hovers of busy platforms take 130 to 455 billion instructions, in the background; the click repeats that work (93 to 460). Landing 2 of notes/T-8655-plan.md keeps what a hover worked out, clicks then take 9 to 22. After T-8655 and T-8438.
-  - Goal: Clicking a platform that was pointed at takes under 2 s on the Boston save: line 60 at 5515, line 182 at 10293.
+- T-7973 [P2] {L:edit-speed} {waits:T-8738 on master (splits platforms.rs)} A platform click uses what its hover worked out
+  - Context: Hovers of busy platforms take 130 to 455 billion instructions in the background, and the click repeats that work. Landing 2 of the plan keeps what a hover worked out; landing 1 is on master. Plan: notes/T-8655-plan.md.
+  - Goal: Clicking a platform that was pointed at takes under 40 billion instructions on the Boston save: line 60 at 5515, line 182 at 10293
   - Other: Plan: notes/T-8655-plan.md, landing 2, rechecked before its builder starts (its first plan is on master); counts: notes/T-7778.md
 - T-7640 [P1] {L:small-fixes} {waits:a player's answer} Bus lines that made money don't suddenly lose it
   - Context: A player on Discord (12-24, version not said): all their profitable bus lines have suddenly gone deep red. No cause found in the recent bus and cost changes.
@@ -395,7 +395,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8777 [P2] {L:buses} {after:T-8317} Hills slow buses by the map's ground classes
   - Context: Landing 7 of notes/bus-update-plan.md, Anita's 1.5 and 2.5 from T-7723: inside the one bus speed function. Goes out in the same update as the speed rule and the cars. Plan: notes/T-8777-plan.md
   - Goal: A bus in high hills or mountains takes about as long as it really does
-- T-8778 [P2] {L:buses} Hills slow cars by the map's ground classes (taking, 2027-01-02, agent hillcars)
+- T-8778 [P2] {L:buses} Hills slow cars by the map's ground classes
   - Context: Landing 8 of notes/bus-update-plan.md, Anita's 1.5 and 2.5 from T-7723: in the demand model, so transit gets more riders there. Goes out in the same update as the speed rule and the buses. Plan: notes/T-8778-plan.md
   - Goal: A drive in hilly country takes about as long as it really does
 - T-8779 [P2] {L:buses} {after:T-8778} Each vehicle type has its own number of seats
@@ -470,7 +470,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8744 [P2] {L:real-networks} {waits:T-8653, T-8715 and T-8661 on master first, same file} Real networks miss stations outside the city's region
   - Context: Diagnosed 01-01 (notes/T-8744-plan.md, check passed): stations past 1 km of the region were left out by design, in 47 of 61 networks. Anita 01-01 said yes to lines running on. Also: lines that leave and come back miss about 35 stations, and Toronto's replacement buses became trams. Chicago's extra track belongs to T-8638.
   - Goal: A real line with half its stations inside runs to its real end, with every station it passes
-- T-8774 [P3] {L:real-networks} {after:T-8770} Real monorail tunnels are laid underground
+- T-8774 [P3] {L:real-networks} Real monorail tunnels are laid underground
   - Context: From T-8770's plan: the ready-made real city networks lay every real monorail at +1. Once monorail may go below ground, tunnels in the source data get their real level, with the next time those networks are made again.
   - Goal: A real monorail tunnel, as in Tokyo or Chongqing, is underground in the real network start
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
@@ -489,12 +489,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8728 [P4] {L:track-rework} {waits:T-8713 and T-8203 on master, same file runs.rs} Opening a loop keeps each lap's stops
   - Context: From T-8165 (its notes, Opening, left out): opening an exact ring with one-way stops repeats one and loses the other; on an automatic line a one-way stop can change to the other way. Stops vanish or the route gets longer.
   - Goal: Opening a loop gives each way the stops its lap made, as both laps are cut at a place on the path
-- T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
+- T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit (taking, 2027-01-02, agent splitplat)
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8770 [P2] {L:track-rework} Monorail can go underground
-  - Context: Anita 01-01 ~22:00: 'we should probably let monorail go underground oops. turns out they do that a lot irl', then 'actually maybe same cost as normal trains would be fine'. A player asked too (Discord 21:16). Levels as trains, full train price and hill surcharge below ground. Plan: notes/T-8770-plan.md
-  - Goal: Monorail track and stations can be built below ground at the price of normal train track there
 - T-8781 [P2] {L:track-rework} {after:T-8234} A train reversing partway stands fully on its platform
   - Context: Qiufen, Discord 01-01, picture 1: the train's front stops at the platform's middle and half the train stands outside. Line ends already draw this right. Plan and check: notes/T-8781-plan.md, after T-8234 (same guard function). Anita 01-01: clear fixes first
   - Goal: A train reversing partway stands centred on its platform, as far as built track goes on past the stop
@@ -510,9 +507,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
-- T-8748 [P3] {L:timetables} A weekend timetable no longer stops weekday waits
-  - Context: If one faster line has its own weekend, a slow line loses all its timed waits, weekdays too (save 54wwcscq: lines 2, 3, 25, 33, 62, 63, 64, 67; typical 17, 26). Waits go by both lines' weekday timetables; four skips go. Before T-8704. Plan: notes/T-8748-plan.md
-  - Goal: Those lines get timed trains, and line 33's 418 stuck passes a day fall
 - T-8750 [P3] {L:timetables} {waits:T-8704 landings 1 and 2; its first step then counts again (notes/T-8750-plan.md, covers T-8671)} Slower trains count their own later waits when giving way
   - Context: From T-8665 (notes/T-8665.md): train_waits uses the run time without the train's own later waits, so it thinks it can stay ahead. Explains about 83 of the 886 times a faster train still gets stuck in the test saves (Korea 55, 2zx44bbq 17).
   - Goal: The local lets the middle train by in the 15/15/10 test, and trips stay within 1%
@@ -546,11 +540,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: cores.py has one way of working
   - Other: notes/T-7931-plan.md
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
-  - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
+  - Context: line 15's hover under half comes with landing 2 (T-7973)
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
 - T-8785 [P3] {L:edit-speed} Find why the T-4149 samples check speaks after bursts (taking, 2027-01-02, agent whysamples)
   - Context: notes/T-8785.md. Ruled out by reading: clicks between a state's pieces, price questions, Construct's layout. Left: the check's message names which samples differ and how far (about 15 lines), then one 60-burst run on ttcm's save, then the mend. One gap is known: a run's first stretch also hangs on the other run.
   - Goal: The cause is known, and mended if a train can be drawn off its track
+- T-8798 [P2] {L:edit-speed} City streets landing during a click don't misplace trains
+  - Context: Streets land about 28 s after a load and settle owed edits behind the follow-up: trains of clicked lines jump up to 890 m and more for a second, up to 30 s with quick clicks. Found by T-8785, plan from its review.
+  - Goal: Only the follow-up settles owed edits, and streets landing away from every bus move no train
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe

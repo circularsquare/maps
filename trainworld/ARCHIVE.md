@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8748 [P3] {L:timetables} A weekend timetable no longer stops weekday waits (2027-01-02): closed without code: On master, 4c7ecc14d: a weekend timetable on one line no longer clears weekday passing waits for slower lines.
+- T-8770 [P2] {L:track-rework} Monorail can go underground (2027-01-02): closed without code: On master, 0e1dfe744: monorail track and stations can go underground at train track's price there.
+- T-8783 [P3] {L:track-rework} Trains in a ring of waits on single track (2027-01-02): closed without code: Counted on three saves with T-8234 in: no ring of trains, and crossings are blocked mostly where a platform lies over them. What makes trains vanish is T-8797. notes/T-8783-signals.md.
 - T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve (2027-01-02): closed without code: Not landed: T-8726 settles commutes inside the solve in half the steps, which was the saving this was for. The warm start is written and kept as a patch (notes/T-5848.md, scratch/orchestrator/t5848-warmsolve.patch).
 - T-8726 [P2] {L:world-rebuild} Country solves settle commutes between zones (2027-01-02): closed without code: On master, 0b4bff8d8: country solves settle commutes between zones; pairs off by 0.2% in place of 4 to 6 on Romania, in half the steps.
 - T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income (2027-01-02): closed without code: On master, 2903fc657: the Demand window has a map of one country with its regions by visitors on holiday and hotel towns as dots.
