@@ -8,7 +8,8 @@ Cause, seen by T-8785's run and confirmed by reading (artifacts/trainworld/revie
 ## Change
 - `TrackWorld::rework_buses` splits in two: finding the bus lines whose pace the new grid moves (reads only: the box test, the paces with and without the grid, the BRT lines that come along), and timing those lines again. Other callers keep one call that does both.
 - `add_pack_streets`: put the grid in, find the lines, and return 0 without touching services when there are none. Only otherwise `pay_owed`, then time them again.
-- **The step that can go wrong quietly:** `pay_owed` may change a bus line (its points, or that it exists). So the lines are found again after it, and the count returned is the second one. If that is 0 the caller must still start its state again, because services were settled: return 1 at least when anything was paid. The comment of `add_pack_streets` says what the number means.
+- **The bus lines are found once, before `pay_owed`.** An answered edit has already changed the network when it is owed, and `pay_owed` never touches `line_bus`, `line_exists`, route points or lanes, so a second search would give the same list (notes/T-8798-check.md, 6). The count returned keeps its meaning: -1 for bad arrays, else the bus lines timed again.
+- **The step that can go wrong quietly:** `pay_owed` must see the same streets as today, without the new grid. So the grid is taken out again before it and put back after, then the lines are timed.
 - Finding pops the last grid and puts it back: with the first speeds (`area` none) every bus counts as moved, as today; no bus at all is 0.
 - `ensureStreets` (clockGround.ts) stays as it is: above 0 it already calls `sendStateOutside(true)`.
 - In `followSteps`, under `?patch=check` only: complain when `owes_trains()` is false at the end of an early state that began with trains owed. That catches any later call of this kind.
@@ -28,4 +29,4 @@ Nothing but trains staying on their track in that moment. No text. Changelog (`t
 - The existing Rust tests of `rework_buses` keep their expected results.
 
 ## Done
-`agent_cargo.py check`, the bus tests, the test above, typecheck, gates. No figures change: a landing that moves no bus now settles nothing, so on a big save it also saves a whole settle in one block. About 45 minutes, Neon; an Opus review.
+`agent_cargo.py check`, the bus tests, `agent_cargo.py wasm` (groundOrder.test.ts loads it) and the test above, typecheck, gates. No figures change: a landing that moves no bus now settles nothing, so on a big save it also saves a whole settle in one block. About 45 minutes, Neon; an Opus review.
