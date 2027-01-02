@@ -44,9 +44,13 @@ On four or five rows, day applies to both peaks and midday. Use `rail` for regul
 
 ## Mods that are a web page
 
-The game has no button for these yet. `openBox` in `app/src/game/modBox.ts` runs one.
+On a computer with Trusted Types, add `?mods=1` to the game's address for **Settings > Mods**. Choose **Open a mod** and pick an HTML or text file. Read what the mod can do and switch it on. The file and switch stay in this browser across games. Opening another file with the same name asks before replacing it and leaves the replacement switched off.
 
-A mod is one HTML page of at most 200 KB, with its style and script inside it. Its name is the page's `<title>`, up to 80 characters. A page pasted with an AI's answer around it is taken from between the ``` lines.
+A mod is one HTML page of at most 200 KB, with its style and script inside it. Its name is the page's `<title>` or the file name, up to 80 characters. A page in an AI's answer is taken from between the ``` lines.
+
+The panel opens over the map while a game is open. Closing the panel switches the mod off. F2 hides it with the rest of the interface. A fixed **Mod** tag identifies the panel and its errors. A syntax error prevents opening the file. For a running mod, the latest error shows at most once a second with **Copy error**. If the game closes in a mod's first ten seconds, the game switches that mod off at the next start and shows why in Settings.
+
+All mods can read the network. Each call that changes it must appear by name in the file, even if another rename call is there. A name in a comment counts.
 
 The page runs in a locked frame. It can't use the internet, so everything it needs is in the page: pictures, fonts and sounds as `data:` or `blob:` addresses. It can't make frames, open windows, show alerts, go to another page, keep anything between visits or see the rest of the game. A mod has no links (`<a>`, `<area>`, `<link>` and MathML are taken out), so use a button for anything to click. A browser without Trusted Types runs no mods. Nothing a mod does marks the game, and only its renames and colors are in the save.
 

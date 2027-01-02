@@ -203,6 +203,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - Import `trackStorage.ts` first in `app/src/main.ts`, before any storage read. It uses the channel from `trackBuild.ts` to separate beta slot, keep, update and score keys. UI settings and account credentials stay shared.
 - `bridge.ts`: semantic JSON bridge (`window.trainsworld.bridge`)
 - `modPage.ts` reads a mod's web page and puts the check in its loops. `modBox.ts` runs it in a locked frame (`app/public/mod-box.html`) and answers its calls from `bridge.ts`.
+  `mods.ts` owns the browser list, startup recovery and permissions. `ui/ModsSection.tsx` manages the files in Settings and `ui/ModPanels.tsx` hosts the frames over the map.
   See [Mods that are a web page](modding.md#mods-that-are-a-web-page).
 
 #### Demand, riders and money

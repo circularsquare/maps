@@ -455,6 +455,7 @@ then removed from the address bar; other URL parameters are untouched.
   opens New game with a preview of a local [settings file](modding.md). Starting marks just that game
   and its copies. The active card in Saved games lists the reasons, including in a sandbox.
   The button is off in 0.6 (`MODS_SHOWN` in `ui/NewGame.tsx`).
+  [Web page mods](modding.md#mods-that-are-a-web-page) in Settings never mark a game. Names and colors they change stay in the save.
   The page itself is marked when a mod calls `trainsworld.markModded("<name>")` (always defined; the page's own mark goes on every
   game it plays after, the open one and any loaded or started), when the page is served from a site other than
   anita.garden or a local or home-network address, or when the build came from the public repo

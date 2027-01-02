@@ -39,6 +39,7 @@ import { LanguageSelect } from "./LanguageSelect";
 import { SideRow } from "./SideSwitch";
 import { SettingsSearch } from "./SettingsSearch";
 import { SettingsSection } from "./SettingsSection";
+import { ModsSection } from "./ModsSection";
 import { bindNewStations, setBindNew } from "../game/stationBinding";
 import { edit, world } from "../game/world";
 import { redrawLegacyStations } from "./ToolNotes";
@@ -249,6 +250,7 @@ export function SettingsTab() {
         <CoresRow />
         <MemoryRow />
       </SettingsSection>
+      <ModsSection />
       <SettingsSection title="settingsTab.lineShapes">
         <div>
           <strong>{t("settingsTab.stationNameLang")}</strong>
