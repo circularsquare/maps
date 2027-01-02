@@ -28,9 +28,10 @@ The one place for knobs that flip; never copy them into DECISIONS.md or handoff.
 - **Agent count:** `TARGET_AGENTS`, `MAX_AGENTS`, `UPNEXT_MIN`, `BACKLOG_AT` and `BACKLOG_TARGET` in `tools/tasks.py`. Below the target, start more. While more than `BACKLOG_AT` finished tasks can land now, the target drops to `BACKLOG_TARGET` (plans and reading only). Never start more
   than the cap. Keep plans ahead of free slots.
 - **Which model does what** (`tools/worker_models.py`):
-  - Code: Claude, as a `tw-builder` on Opus (Anita, 12-30: "we can use claudes instead of astras for code tasks. we have lots of usage");
-    `brief.py` prints the Agent call. Sonnet for a small change whose plan names the lines. Astra (`codex_agent.py`) or Neon (`gemini_agent.py`) when
-    Claude can't; both are fine for extra plans, second reviews and scans.
+  - Code: Astra (`codex_agent.py`, the default) or Neon (`gemini_agent.py`, also when Astra is at its limit) for most building (Anita, 01-01:
+    "use astras or neons for most building tasks. can keep opus for confusing / risky track tasks"). Opus, as a `tw-builder` (`--model opus`,
+    `brief.py` prints the Agent call), for track work that is confusing or risky: the cause isn't understood, the plan leaves calls open, or a
+    quiet mistake would harm players' tracks or saves. Both are fine for extra plans, second reviews and scans too.
   - An Astra build that changes track rules, routing or saves gets an Opus review beside Neon's, until a few have gone well.
   - Game checks and scans (a game run on a cloud branch, a scan over saves): Astra in a tree of its own, no longer a Sonnet helper.
   - **Opus effort is medium for everything.** Pass `effort: medium` in the Agent call as printed. A task that fails its review twice or
@@ -162,7 +163,7 @@ by a non-blocker that started less than about 15 minutes ago takes its slot: sto
   for a player, however often it was quoted before and however small the change.
 - **In the same message as the act**: an ack you file, on its own line starting "Ack filed:", with what it acks in plain words;
   what you settled from her words (the question, what you settled, the words); each task you file, what it is and why; each agent
-  you start on a task, its model (Opus, Sonnet, Neon, Helium, Astra) and, when it isn't the default above, why.
+  you start on a task, its model (Astra, Neon, Helium, Opus, Sonnet) and, when it isn't the default above, why.
 - **World data stays out of your messages**, even when its asks show in `asks.py list`: they are its own orchestrator's to raise.
 - **Estimates** in real minutes of one agent, read from similar finished agents (`tools/agent_tokens.py stats`), never "agent-days"; Claude's
   guesses run long, Gemini's don't. No deadlines, and never a time for a release unless she asks in that message.
