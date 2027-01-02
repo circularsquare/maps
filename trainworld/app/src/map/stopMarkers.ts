@@ -751,9 +751,11 @@ export class StopMarkers {
     const on = !this.platOn(id, p) || this.platStandsIn(id, p);
     const moves = on && this.platMoves(id, side, place);
     const key = `${this.line.num}:${id}`, g = this.platGuess.get(key) ?? { on: new Map<string, boolean>(), n: 0, asked: 0 };
+    const signs = rows.some((q) => !!q.turn);
     for (const q of rows) {
-      // (trains turn back here or go on past, so a sign puts the arrows out and an arrow the signs)
-      const goesOut = q.side === side ? moves : on && !!q.turn !== !!p.turn;
+      // (trains turn back here or go on past, so a sign puts the arrows out and an arrow the signs; where there are signs the
+      // arrows of both directions are of one stop)
+      const goesOut = (moves && (q.side === side || signs)) || (on && !!q.turn !== !!p.turn);
       if (q !== p && !(goesOut && this.platOn(id, q))) continue;
       g.on.set(`${q.side}/${q.place}`, q === p && on);
     }

@@ -1939,7 +1939,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   trains arrive by, elsewhere its track's own arrow. At a Terminal a click adds the platform or takes it off, elsewhere it
   moves the stop, trains arriving by the same side as before (R93, R67). A list the player clicked, down to one platform, holds
   the line's trains there: they turn back at the station on every later route, never past it, and the line stops where they can't
-  (`RunStop::turns_here`). A list the game gave, or a pick without one, leaves the route free to turn past the station. So a player's list
+  (`RunStop::turns_here`). A list the game gave, or a pick without one, leaves the route free to turn past the station. Where a line has a route, that alone says whether trains turn at its end: a list
+  they go on past lights no sign, and the stop is shown and clicked as one without a list (`TurnEnd::at`). A player's list
   is dropped where the line's way already goes past: on opening a save from before this rule, and where Exact stops turned on would make
   the game's list the player's (`passes_end`). A normal line's last stop lists the circles of the
   lit one's side only; where trains come in against the track, a two-way platform isn't among them. The side is

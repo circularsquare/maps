@@ -137,9 +137,10 @@ pub(super) struct TurnEnd {
     pub(super) visits: Vec<(usize, usize)>,
     /// `visits`, each with the copy of it that a run starts at.
     copies: Vec<(usize, usize)>,
-    /// The side its trains come in by.
+    /// The side its trains first come in by from the rest of the line, which a stop on the way back isn't on.
     pub(super) side: u8,
-    /// Trains go on past the station and stop on the way back, by the other side: at a Terminal, a click turns them here.
+    /// Trains go on past the station, and stop there on the way out or on the way back (by the other side): at a Terminal, a
+    /// click on a sign turns them here.
     past: bool,
     click: EndClick,
     /// The station's platforms in slot order, whichever way their tracks run.
@@ -159,16 +160,25 @@ impl TurnEnd {
         let paths = [d.path.as_slice(), back];
         let made = crate::track::net::made(d);
         let to_waypoint = |r: usize, line_side| super::passed_end::waypoint_past(net, d, (r, made[r].len() - 1), line_side);
-        // (a line without a route turns where it ends, and one with several platforms there has them where its trains turn past it too)
+        // (the route says it, as a list the game gave stays on an end that trains go on past; a line without one turns where it ends)
         let turns = |r: usize| match paths[r].last().zip(paths[run_after(d.balloon(), r)].first()) {
             Some((&a, &b)) => net.turns_back(a, b),
-            None => !to_waypoint(r, None),
+            None => made[r].last().is_some_and(|x| x.lit != 0) || !to_waypoint(r, None),
         };
         let terminal = net.station_upgrades(s) & crate::track::upgrades::TERMINAL != 0;
-        let passed = |r: usize| paths[r].iter().any(|&p| net.path_nodes(p).1 == s && net.arrive_side(p) == Some(side)) && !to_waypoint(r, Some(side));
+        let to = |p: PathEntry| net.path_nodes(p).1;
+        // The side trains first come in by after the stop before, wherever they then stop (without a route, the stop's own).
+        let came = |r: usize, run: &[RunStop]| {
+            let before = run[run.len() - 2].node;
+            let from = paths[r].split_last().and_then(|(_, rest)| rest.iter().rposition(|&p| to(p) == before)).map_or(0, |k| k + 1);
+            paths[r][from..].iter().find(|&&p| to(p) == s).and_then(|&p| net.arrive_side(p)).unwrap_or(run[run.len() - 1].side)
+        };
+        let comes_back = |r: usize| {
+            let after = run_after(d.balloon(), r);
+            paths[after].iter().take_while(|&&p| made[after].get(1).map_or(true, |x| to(p) != x.node)).any(|&p| to(p) == s && net.arrive_side(p) == Some(1 - side))
+        };
         let ends = |r: usize, x: &RunStop| {
-            let turned = x.lit != 0 || turns(r);
-            if x.side == side { turned } else { terminal && !d.exact && !turned && passed(r) }
+            came(r, made[r]) == side && (turns(r) || terminal && !d.exact && (x.side != side || comes_back(r)) && !to_waypoint(r, Some(side)))
         };
         let visits: Vec<(usize, usize)> = (0..2)
             .filter(|&r| {
@@ -189,7 +199,7 @@ impl TurnEnd {
         };
         let near: Vec<u8> = net.reachable_places(s, side).into_iter().chain(net.against_places(s, side)).collect();
         let places = net.station_places(s).into_iter().filter(|p| near.contains(p)).collect();
-        Some(TurnEnd { visits, copies, side, past: made[r][i].side != side, click, places })
+        Some(TurnEnd { visits, copies, side, past: !turns(r), click, places })
     }
 
     /// The end of a line whose last stop is at `s`, trains coming in there by `side`.
@@ -212,9 +222,11 @@ impl TurnEnd {
 
     /// The line after a click on `place`; None where the click is one as at any station, or takes off the only platform.
     fn clicked(&self, d: &LineData, station: u32, place: u8) -> Option<LineData> {
-        let keys = d.circuit.runs()[self.visits[0].0][self.visits[0].1].keys();
+        let stop = &d.circuit.runs()[self.visits[0].0][self.visits[0].1];
+        // (those lit on the end's own side: where trains go on past, a list isn't in use)
+        let keys = if !self.past { stop.keys() } else if stop.side == self.side { stop.place.map_or(0, |p| 1 << p) } else { 0 };
         let own = 1u16 << place;
-        if self.click == EndClick::AddsStop || (keys == own && !self.past) || !self.places.contains(&place) {
+        if self.click == EndClick::AddsStop || keys == own || !self.places.contains(&place) {
             return None;
         }
         let mut next = d.clone();
@@ -239,7 +251,7 @@ impl TurnEnd {
 
     /// Whether a click on `place` takes one of several platforms off.
     fn takes_one_off(&self, d: &LineData, place: u32) -> bool {
-        self.click == EndClick::Adds && self.visits.iter().map(|&(r, i)| &d.circuit.runs()[r][i]).any(|s| place < NO_PLACE as u32 && s.lit.count_ones() > 1 && s.lights(place as u8))
+        self.click == EndClick::Adds && !self.past && self.visits.iter().map(|&(r, i)| &d.circuit.runs()[r][i]).any(|s| place < NO_PLACE as u32 && s.lit.count_ones() > 1 && s.lights(place as u8))
     }
 }
 
@@ -261,7 +273,7 @@ fn lights(net: &Network, d: &LineData, (r, i): (usize, usize), s: u32, side: u8,
     if stop.node != s {
         return false;
     }
-    if stop.lit != 0 && end.is_some_and(|e| e.copies.contains(&(r, i))) {
+    if stop.lit != 0 && end.is_some_and(|e| !e.past && e.copies.contains(&(r, i))) {
         return place < NO_PLACE as u32 && stop.lights(place as u8) && shown_side(net, d, (r, i), place as u8) == side;
     }
     let shown = RunStop { side: stop.place.map_or(stop.side, |p| shown_side(net, d, (r, i), p)), ..stop };
@@ -439,7 +451,9 @@ impl TrackApi {
             }
             seen.push((s, side));
             let arrow = stop_places(net, &d, s, side);
-            for p in end.places.iter().copied().filter(|&p| end.click != EndClick::AddsStop || stop.place == Some(p)) {
+            // (where trains stop and go on, the platform keeps its arrow)
+            let sign = |p: u8| if end.past { end.clicked(&d, s, p).is_some() } else { end.click != EndClick::AddsStop || stop.place == Some(p) };
+            for p in end.places.iter().copied().filter(|&p| sign(p)) {
                 let at = end.circle(net, &d, s, p);
                 let kind = if end.click == EndClick::AddsStop { 0.0 } else if at != side || arrow.contains(&p) { 1.0 } else { 2.0 };
                 let several = end.takes_one_off(&d, p as u32) && end.clicked(&d, s, p).is_some();

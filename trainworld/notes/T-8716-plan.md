@@ -2,6 +2,8 @@
 
 **Orchestrator, 01-01:** the plan's question is settled as proposed (the stop's platform keeps its lit arrow, the others get signs; turning on that same platform takes two clicks). A rare case, so Anita isn't asked. Built after T-8714 is on master.
 
+**Rule changed after the review of the written code (orchestrator, 01-01), replacing change 1's "the other run comes back" test:** an end's side is the side by which trains first reach the station in the run's last hop, after the stop before it. `TurnEnd::at` accepts only that side, wherever the stop is, and what follows the stop is asked of `run_after`, never of run 1 - r: on an end loop each lap is followed by itself, so run 1 - r is the other lap and both sides would become ends. `past` is "the route doesn't turn here" (after the second look, 01-01: where a line has a route, the path alone says whether trains turn at the stop; its list counts only without a route, and `TurnEnd::at`, `lights` and the click all follow that. This replaces "a stop with a list whose trains run on past it is an end they turn at, as now" in change 1). An end loop of one lap gets signs too, and the test has end loops: two laps stopping on the way out and on the way back, one lap stopping on the way out.
+
 Plan of 2027-01-01, read from master 34475b6d5. One landing, after T-8714 (it rewrites the lines around one this changes in `stopMarkers.ts`). Nothing was built or run: [R] is read in code, [E] is a guess.
 
 Different from the task's words in one place: the platform trains stop at keeps its arrow and gets no sign while they turn farther on. Every other platform there gets one. See "Not asked for".

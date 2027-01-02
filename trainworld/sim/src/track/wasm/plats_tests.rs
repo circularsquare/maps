@@ -556,7 +556,8 @@ fn add_via_on(a: &mut TrackApi, l: u32, r: usize, x: f64) {
     assert_eq!(a.add_line_via(l, e, slot, at), 0, "{}", a.issues());
 }
 
-/// A click on one of several platforms takes that one off where trains turn past the station too, never the whole stop.
+/// Where trains turn past the station, a list the game gave its end lights only the platform they stop at, and a click on another
+/// turns them there.
 fn an_end_turned_past_keeps_its_other_platforms() {
     let mut a = api();
     a.set_cash(1e9);
@@ -582,7 +583,7 @@ fn an_end_turned_past_keeps_its_other_platforms() {
     let net = &a.w.net;
     assert!(!net.turns_back(*net.line_path(l).last().unwrap(), net.back_path(l).unwrap()[0]), "premise: trains turn past the station");
     let other = (0..2).find(|&p| Some(p) != end.place).unwrap();
-    assert_eq!(lit_at(&a, l, t).len(), 2);
+    assert_eq!(lit_at(&a, l, t).len(), 1);
     // T-8169: another line's map shows it leaving the platform its way runs through only the way it came
     let before = a.save();
     let through = line(&mut a, &[w, t]);
@@ -615,14 +616,10 @@ fn an_end_turned_past_keeps_its_other_platforms() {
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
     runs_on(&mut a, "Exact stops on");
     a.load(&before);
-    // The last sign turns trains at the station, and there is no crossover for it yet.
-    let was = a.w.net.line_runs(l).clone();
-    assert_eq!(a.platform_stop(l, t, end.side as u32, other as u32), 1);
-    assert!(a.issue_text().contains("NeedCrossovers") && *a.w.net.line_runs(l) == was && !a.line_broken(l), "{}", a.issues());
-    (a.w.net.auto_crossovers, a.w.net.auto_turnbacks) = (true, true);
+    // (trains reach the other platform over the crossovers by the first station)
     assert_eq!(a.platform_stop(l, t, end.side as u32, other as u32), 0, "{}", a.issues());
     let left = a.w.net.line_runs(l)[0].last().map(|s| (s.node, s.place));
-    assert_eq!(left, Some((t, end.place)));
+    assert_eq!(left, Some((t, Some(other as u8))));
 }
 
 /// A platform taken off asks what crossovers a line keeps, and the ways at its end, only of lines near them.
@@ -1106,6 +1103,68 @@ fn stands_at_east(a: &mut TrackApi, (l, east): (u32, u32), turns: bool, lit: &[(
     assert_eq!((signs_at(a, l, east).len(), plat_rows(a, l, east).len()), (2, 3), "{what}: signs and arrow together");
 }
 
+fn drop_crossover_before_east(a: &mut TrackApi) {
+    let near = |a: &TrackApi| {
+        let net = &a.w.net;
+        (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.is_crossover_single(e) && (2000.0..2700.0).contains(&net.node_x[net.edge_a[e as usize] as usize]))
+    };
+    while let Some(x) = near(a) {
+        assert_eq!(a.delete_edge(x), 0, "{}", a.issues());
+    }
+}
+
+/// The end of line `l` at East holds the list `keys` the game gave it, its trains go on past, and only the button `stop` they
+/// stand at is lit; the signs are the other platforms', all of them where they stop on the way back.
+fn passes_with_list(a: &mut TrackApi, (l, east): (u32, u32), keys: u16, stop: (u32, u32), signs: &[(u32, u32)], what: &str) {
+    a.w.settle_owed();
+    let [out, back] = a.w.net.stored_paths(l);
+    assert!(runs(a, l) && !a.w.net.turns_back(*out.last().unwrap(), back[0]), "{what}: premise, {}", a.issues());
+    let end = a.w.net.line_runs(l)[0].last().unwrap();
+    assert_eq!((end.lit, end.is_pinned()), (keys, false), "{what}: premise, the game's list");
+    assert_eq!((end.side as u32, end.place.map(u32::from)), (stop.0, Some(stop.1)), "{what}: premise, where it stops");
+    assert_eq!(lit_at(a, l, east), [stop], "{what}");
+    let want: Vec<_> = signs.iter().copied().filter(|&s| s != stop).collect();
+    assert_eq!(signs_at(a, l, east).iter().map(|s| (s.0, s.1)).collect::<Vec<_>>(), want, "{what}");
+    assert_eq!(plat_rows(a, l, east).len(), 3, "{what}");
+}
+
+/// A list the game gave stays on an end whose trains come to turn past the station. The router does that once the crossover
+/// before East goes.
+fn a_list_stays_where_trains_go_past() {
+    let (mut a, l, east, signs, _) = terminal_with_track_past();
+    auto_off(&mut a);
+    drop_crossover_before_east(&mut a);
+    a.w.settle_owed();
+    let end = *a.w.net.line_runs(l)[0].last().unwrap();
+    passes_with_list(&mut a, (l, east), 0b11, (end.side as u32, end.place.unwrap() as u32), &signs, "crossover deleted");
+}
+
+/// The line saved in `snap`, whose trains stop at the button `stop` and go on past East, with a list the game gave its end: of both
+/// platforms and of its own alone. Each sign turns trains back on that platform, and the lit arrow takes the stop off.
+fn a_list_in_passing_turns_no_trains(snap: &[u8], at: (u32, u32), stop: (u32, u32), signs: &[(u32, u32)]) {
+    for keys in [0b11, 1u16 << stop.1] {
+        let what = format!("list {keys:#b} at {stop:?}");
+        let mut a = api();
+        assert!(a.load(snap));
+        a.set_cash(1e9);
+        (a.w.net.auto_crossovers, a.w.net.auto_turnbacks) = (true, true);
+        let d = with_end(&a, at.0, |s| {
+            s.pin = crate::track::runs::Pin::Auto;
+            s.light(keys);
+        });
+        assert_eq!(a.run(Op::Line { id: at.0, data: Some(d) }), 0, "{what}: {}", a.issues());
+        passes_with_list(&mut a, at, keys, stop, signs, &what);
+        for &sign in signs.iter().filter(|&&s| s != stop) {
+            assert_eq!(a.platform_stop(at.0, at.1, sign.0, sign.1), 0, "{what}, {sign:?}: {}", a.issues());
+            stands_at_east(&mut a, at, true, &[sign], &what);
+            assert_eq!(a.undo(), 0);
+            passes_with_list(&mut a, at, keys, stop, signs, &what);
+        }
+        assert_eq!(a.platform_stop(at.0, at.1, stop.0, stop.1), 0, "{what}: {}", a.issues());
+        assert!(!a.w.net.line_stops(at.0).contains(&at.1), "{what}: the lit arrow takes the stop off");
+    }
+}
+
 /// R93: at a Terminal the arrow of trains coming back from past the station stands beside the turn back signs. A click on it
 /// sends them on past, and one on a sign turns them at the station again, over a new crossover where that takes one.
 fn an_arrow_stands_beside_the_signs() {
@@ -1139,13 +1198,7 @@ fn an_arrow_stands_beside_the_signs() {
     }
 
     // Without the crossover before East either sign needs a new one.
-    let near = |a: &TrackApi| {
-        let net = &a.w.net;
-        (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.is_crossover_single(e) && (2000.0..2700.0).contains(&net.node_x[net.edge_a[e as usize] as usize]))
-    };
-    while let Some(x) = near(&a) {
-        assert_eq!(a.delete_edge(x), 0, "{}", a.issues());
-    }
+    drop_crossover_before_east(&mut a);
     stands_at_east(&mut a, at, false, &[arrow], "no crossover before East");
     for &sign in &signs {
         auto_off(&mut a);
@@ -1157,6 +1210,92 @@ fn an_arrow_stands_beside_the_signs() {
         assert_eq!(click(&mut a, sign), 0, "{}", a.issues());
         stands_at_east(&mut a, at, true, &[sign], "a crossover laid with the click");
         assert_eq!(a.undo(), 0);
+    }
+
+    // Trains that stop on the way out and turn past East: that platform keeps its lit arrow, and the other has a sign.
+    auto_off(&mut a);
+    let terminal = |a: &mut TrackApi, on: bool| {
+        assert_eq!(a.set_station_upgrade(&[east], crate::track::upgrades::TERMINAL, on), 0, "{}", a.issues());
+    };
+    let came = signs[0].0;
+    let (stop, sign): (Vec<_>, Vec<_>) = signs.iter().partition(|s| a.w.net.side_places(east, came as u8).contains(&(s.1 as u8)));
+    let (&[stop], &[sign]) = (&stop[..], &sign[..]) else { panic!("premise: one track runs in, {signs:?}") };
+    terminal(&mut a, false);
+    assert_eq!(click(&mut a, stop), 0, "{}", a.issues());
+    terminal(&mut a, true);
+    let goes_on = |a: &mut TrackApi, what: &str| {
+        a.w.settle_owed();
+        let [out, back] = a.w.net.stored_paths(l);
+        assert!(runs(a, l) && !a.w.net.turns_back(*out.last().unwrap(), back[0]), "{what}: {}", a.issues());
+        let end = a.w.net.line_runs(l)[0].last().unwrap();
+        assert_eq!((end.side as u32, end.lit), (came, 0), "{what}: on the way out, with no list");
+        assert_eq!(lit_at(a, l, east), [stop], "{what}");
+        assert_eq!(signs_at(a, l, east).iter().map(|s| (s.0, s.1)).collect::<Vec<_>>(), [sign], "{what}");
+        assert_eq!(plat_rows(a, l, east).len(), 3, "{what}: two arrows and a sign");
+    };
+    goes_on(&mut a, "stops on the way out");
+    goes_on(&mut reopened(&a), "stops on the way out, opened again");
+
+    assert_eq!(click(&mut a, stop), 0, "{}", a.issues());
+    assert!(!a.w.net.line_stops(l).contains(&east), "the lit arrow takes the stop off");
+    assert_eq!(a.undo(), 0);
+    goes_on(&mut a, "stop back");
+    a_list_in_passing_turns_no_trains(&a.save(), at, stop, &signs);
+
+    let was = a.w.net.line_runs(l).clone();
+    assert_ne!(click(&mut a, sign), 0);
+    assert!(a.issue_text().contains("NeedCrossovers"), "{}", a.issues());
+    assert_eq!(*a.w.net.line_runs(l), was);
+    (a.w.net.auto_crossovers, a.w.net.auto_turnbacks) = (true, true);
+    assert_eq!(click(&mut a, sign), 0, "{}", a.issues());
+    stands_at_east(&mut a, at, true, &[sign], "sign clicked from the way out");
+    assert_eq!(click(&mut a, stop), 0, "{}", a.issues());
+    stands_at_east(&mut a, at, true, &signs, "both signs clicked");
+    assert_eq!((a.undo(), a.undo()), (0, 0));
+    goes_on(&mut a, "signs undone");
+
+    assert_eq!(hover(&mut a, arrow), (1.0, 1.0), "the arrow of trains coming back moves the stop");
+    assert_eq!(click(&mut a, arrow), 0, "{}", a.issues());
+    stands_at_east(&mut a, at, false, &[arrow], "from the way out to the way back");
+    a_list_in_passing_turns_no_trains(&a.save(), at, arrow, &signs);
+    a_list_stays_where_trains_go_past();
+    an_end_loop_has_its_signs_on_the_loops_side();
+}
+
+/// An end loop whose trains turn on the tail past its Terminal, each lap followed by itself: the signs are on the side they come
+/// in by from the loop, whether they stop on the way out or on the way back.
+fn an_end_loop_has_its_signs_on_the_loops_side() {
+    for (one_way, back) in [(false, false), (false, true), (true, false)] {
+        let what = format!("one lap {one_way}, stops on the way back {back}");
+        // (with no crossover at First, the tail is the only place to turn)
+        let mut s = scenes::teardrop_tail();
+        let (a, first) = (&mut s.a, s.first);
+        auto_off(a);
+        let l = line(a, &[first, s.mid, s.k, s.mid, first]);
+        if one_way {
+            assert_eq!(a.set_line_one_way(l, true), 0, "{what}: {}", a.issues());
+        }
+        // (the loop is east of First)
+        let from_loop = (0..2u8).find(|&side| a.w.net.side_heading(first, side).unwrap().cos() < 0.0).unwrap();
+        let side = if back { 1 - from_loop } else { from_loop };
+        let stop = (side as u32, a.w.net.side_places(first, side)[0] as u32);
+        if lit_at(a, l, first) != [stop] {
+            assert_eq!(a.platform_stop(l, first, stop.0, stop.1), 0, "{what}: {}", a.issues());
+        }
+        assert_eq!(a.set_station_upgrade(&[first], crate::track::upgrades::TERMINAL, true), 0, "{what}: {}", a.issues());
+        a.w.settle_owed();
+        let paths = a.w.net.stored_paths(l);
+        assert!(runs(a, l) && a.w.net.line_balloon(l) && paths[1].is_empty() == one_way, "{what}: {}", a.issues());
+        for (lap, run) in paths.iter().zip(a.w.net.line_runs(l)).filter(|(lap, _)| !lap.is_empty()) {
+            assert!(!a.w.net.turns_back(*lap.last().unwrap(), lap[0]), "{what}: premise, trains go on past: {:?}", run.last());
+            let end = run.last().unwrap();
+            assert_eq!((end.side, end.lit), (side, 0), "{what}: premise, one platform on that side");
+        }
+        assert_eq!(lit_at(a, l, first), [stop], "{what}");
+        let signs: Vec<_> = signs_at(a, l, first).iter().map(|s| (s.0, s.1)).collect();
+        let want: Vec<_> = [0, 1].map(|p| (from_loop as u32, p)).into_iter().filter(|&p| p != stop).collect();
+        assert_eq!(signs, want, "{what}");
+        assert_eq!(plat_rows(a, l, first).len(), 3, "{what}: signs and arrows together");
     }
 }
 
