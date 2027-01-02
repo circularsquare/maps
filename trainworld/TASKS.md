@@ -118,7 +118,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8753 [P3] {L:steam} The downloadable game is packed into an installer for Windows
   - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list. The page put in desktop/dist/ must be without the lines deploy.py puts ahead of the doctype, or the app refuses it. Plan: notes/T-8753-plan.md
   - Goal: One file a player downloads, installs and plays with
-- T-8772 [P3] {L:steam} Offline play window picks and downloads places
+- T-8772 [P3] {L:steam} Offline play window picks and downloads places (taking, 2027-01-02, agent offlist)
   - Context: Landing 7 of notes/T-3853-plan.md; pictures and strings in notes/T-8735-design.md, Anita's yes 01-01 ('yes offline play'). Satellite is one tick. Downloads carry on closed and by themselves after a lost connection; one Update for all. Needs a plan, and the land between zones for whole countries.
   - Goal: A player picks cities or a country, sees the size, downloads and plays them offline
 - T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded
@@ -464,9 +464,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8744 [P2] {L:real-networks} {waits:T-8653, T-8715 and T-8661 on master first, same file} Real networks miss stations outside the city's region
   - Context: Diagnosed 01-01 (notes/T-8744-plan.md, check passed): stations past 1 km of the region were left out by design, in 47 of 61 networks. Anita 01-01 said yes to lines running on. Also: lines that leave and come back miss about 35 stations, and Toronto's replacement buses became trams. Chicago's extra track belongs to T-8638.
   - Goal: A real line with half its stations inside runs to its real end, with every station it passes
-- T-8774 [P3] {L:real-networks} Real monorail tunnels are laid underground
-  - Context: From T-8770's plan: the ready-made real city networks lay every real monorail at +1. Once monorail may go below ground, tunnels in the source data get their real level, with the next time those networks are made again.
-  - Goal: A real monorail tunnel, as in Tokyo or Chongqing, is underground in the real network start
+- T-8774 [P3] {L:real-networks} {waits:India ended and frozen (pipeline/); before the joint rebuild of the real networks} Real monorail tunnels are laid underground
+  - Context: 21 real monorail lines, 351 km; 27 km and 26 stations go below ground: Chongqing 2 and 3, Busan 4, a bit of Tokyo's. Only with the next joint rebuild of the real networks. Plan: notes/T-8774-plan.md, Astra.
+  - Goal: A real monorail tunnel, as in Chongqing, is underground in the real network start
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
   - Context: Found in tests, no player has met it. By hand it works today: with a crossover drawn past the end, both clicks turn trains there. The plan (notes/T-8598-plan.md) fails its check: its steps could also add crossovers to ordinary lines and change R53 and R95. A next try must leave every plain line as it is.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
@@ -483,7 +483,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8728 [P4] {L:track-rework} {waits:T-8713 and T-8203 on master, same file runs.rs} Opening a loop keeps each lap's stops
   - Context: From T-8165 (its notes, Opening, left out): opening an exact ring with one-way stops repeats one and loses the other; on an automatic line a one-way stop can change to the other way. Stops vanish or the route gets longer.
   - Goal: Opening a loop gives each way the stops its lap made, as both laps are cut at a place on the path
-- T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit (taking, 2027-01-02, agent splitplat)
+- T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
 - T-8781 [P2] {L:track-rework} A train reversing partway stands fully on its platform
