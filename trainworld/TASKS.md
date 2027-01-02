@@ -221,9 +221,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8687, T-8680 and T-8684 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8234 [P3] {L:passing-tracks} {waits:a real save that shows it; its plan failed the check} Trains wait too long before a shared dead end stub
-  - Context: Three single branches meeting at J, two trains by the game's own timetable: one stood 1,109 s just before J on its way back, on the map only. Seen by t8170 in a made-up New York network. notes/T-8170.md, last lines. First see whether a real save shows it.
-  - Goal: On single track a drawn train waits about as long as its timetable says
+- T-8234 [P3] {L:passing-tracks} Trains trap each other on single track
+  - Context: Two players: Qiufen at a switchback, Connor at Braintree with a save (Discord 1586381753667428384). Trains stand facing each other for good. Same landing: a late train turning back partway leaves at once, its turnaround cut to nothing. Anita 01-01: clear fixes first. Plan and check (pass, fixes in): notes/T-8234-plan.md
+  - Goal: No two trains wait for each other on single track, and a late train turning back partway stands at least 60 s
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
@@ -523,6 +523,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8771 [P2] {L:track-rework} {after:T-8607} A platform waiting on planned track is always charged
   - Context: T-8607's second review (artifacts/trainworld/review/sometracks-T-8607-final-20270101215159837824-opus.md, finding 1, with its fix): a built station's plain platform on a planned track is never charged once that track is taken out as another type. Also Tram's greyed-out hover says only regular and high speed can be set for some tracks; rubber-tired, monorail and maglev can now too.
   - Goal: Construct charges that platform once, and the hover names no wrong list
+- T-8781 [P2] {L:track-rework} {after:T-8234} A train reversing partway stands fully on its platform
+  - Context: Qiufen, Discord 01-01, picture 1: the train's front stops at the platform's middle and half the train stands outside. Line ends already draw this right. Plan and check: notes/T-8781-plan.md, after T-8234 (same guard function). Anita 01-01: clear fixes first
+  - Goal: A train reversing partway stands centred on its platform, as far as built track goes on past the stop
+- T-8782 [P3] {L:track-rework} {waits:a talk with Anita, later (hers 01-01)} Trains wait at a waypoint past their last station
+  - Context: Demi and Qiufen, 01-01: trains turn on tail tracks but wait at the platform, one track only. Anita: 'so like a waypoint thats kinda like a station', then 'can be on multiple tracks seems like a new feature tbh that we can file and talk about later'. Options: notes/T-8782-plan.md
+  - Goal: Anita has decided whether trains wait where they turn, and whether a waypoint can cover several tracks
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
