@@ -58,6 +58,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -70,7 +71,10 @@ if hasattr(sys.stdout, "reconfigure"):
 HERE = os.path.dirname(os.path.abspath(__file__))
 TW = os.path.dirname(HERE)
 MAPS = os.path.dirname(TW)
-sys.path.insert(0, os.path.join(MAPS, "religiondots", "tools"))
+_RD_TOOLS = os.path.join(MAPS, "religiondots", "tools")
+if not os.path.isdir(_RD_TOOLS):
+    _RD_TOOLS = os.path.join(os.path.dirname(os.path.dirname(MAPS)), "religiondots", "tools")
+sys.path.insert(0, _RD_TOOLS)
 import web_wrap  # noqa: E402  front matter and the site's analytics include
 sys.path.insert(0, HERE)
 import keep_assets  # noqa: E402  T-2962: the previous build's hashed files stay beside the new ones
@@ -84,6 +88,7 @@ import freeze  # noqa: E402  on the path pack_integrity puts pipeline/ on
 
 DIST = os.path.join(MAPS, ".tw-snap", "trainworld", "app", "dist")
 STAGE = os.path.join(MAPS, "artifacts", "trainworld", "publish")
+OFFLINE_LAYERS = os.path.join(MAPS, "artifacts", "trainworld", "offline")
 # the data keeps its trainworld/ prefix on R2: old versions stay where they are, and nobody sees it
 REMOTE = "r2:anitamaps/trainworld"
 PUBLIC = "https://data.anita.garden/trainworld"
@@ -106,8 +111,10 @@ SITE = "https://anita.garden/"
 PAGE = SITE + freeze.SITE_DIR + "/"
 OLD_PAGE = SITE + OLD_DIR + "/"
 
-RCLONE = ["rclone", "--s3-no-check-bucket", "--checksum", "--transfers", "32", "--stats-one-line", "--stats", "30s",
-          "--header-upload", "Cache-Control: public, max-age=31536000, immutable"]
+RCLONE_BASE = ["rclone", "--s3-no-check-bucket", "--checksum", "--transfers", "32", "--stats-one-line", "--stats", "30s"]
+RCLONE = RCLONE_BASE + ["--header-upload", "Cache-Control: public, max-age=31536000, immutable"]
+# T-8772: offline/<version>.json may be rewritten when a new layer (e.g. satellite) is added, so never immutable
+RCLONE_MUTABLE = RCLONE_BASE + ["--header-upload", "Cache-Control: public, max-age=300"]
 GZ = ["--header-upload", "Content-Encoding: gzip", "--header-upload", "Content-Type: application/json"]
 GZ_EXT = (".json", ".geojson")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36"
@@ -783,6 +790,61 @@ def upload_terrain_world(dist, dry, root=None):
     return rc
 
 
+def publish_offline_list(dist, info, data_v, packed, gz, dry, layers_dir=None):
+    """T-8772: build offline/<data_v>.json in a temp folder and upload it without immutable.
+    Never stops the online release: on any failure, prints loudly how to rebuild and returns 1."""
+    remote_dest = f"{REMOTE}/offline/{data_v}.json"
+    packs = Path(dist) / "packs"
+    game_dir = os.path.join(info["frozen"]["freeze"], "game") if info.get("frozen") else os.path.join(info["app"], "src", "game")
+    registry = Path(game_dir) / "registry.json"
+    layers_path = Path(layers_dir) if layers_dir is not None else Path(OFFLINE_LAYERS)
+    retry = (f'python trainworld/tools/offline_list.py build --version {data_v} '
+             f'--packs "{packs}" --stage-bin "{packed}" --stage-gz "{gz}" --registry "{registry}" '
+             f'--layers-dir "{layers_path}" --dest "{data_v}.json" --gzip-dest "{data_v}.json.gz"')
+    upload_cmd = " ".join(
+        f'"{c}"' if " " in c else c
+        for c in (RCLONE_MUTABLE + GZ + ["copyto", f"{data_v}.json.gz", remote_dest])
+    )
+
+    def warn(why):
+        print(f"WARNING: THIS RELEASE HAS NO OFFLINE LIST ({remote_dest}): {why}")
+        print(f"   The online release continues. Make and upload it again with:\n   {retry}\n   {upload_cmd}")
+        return 1
+
+    if dry:
+        try:
+            import offline_list
+
+            offline_list.check_layers(registry, layers_dir=layers_path)
+        except Exception as e:  # noqa: BLE001
+            return warn(e)
+        print(f"   (would write offline list for {data_v} in a temp folder from {packed} and {gz})")
+        return run(RCLONE_MUTABLE + GZ + ["copyto", f"<temp>/{data_v}.json.gz", remote_dest], True)
+
+    try:
+        import offline_list
+
+        with tempfile.TemporaryDirectory(prefix=f"tw-offline-{data_v}-") as tmp_dir:
+            list_json = Path(tmp_dir) / f"{data_v}.json"
+            list_gz = Path(tmp_dir) / f"{data_v}.json.gz"
+            manifest, _ = offline_list.build_manifest(
+                data_version=data_v,
+                packs=packs,
+                stage_bin=Path(packed),
+                stage_gz=Path(gz),
+                registry=registry,
+                layers_dir=layers_path,
+            )
+            raw_n, gz_n = offline_list.write_manifest(manifest, list_json, gzip_dest=list_gz)
+            print(f"   offline list: {len(manifest['zones'])} zones, {len(manifest['files'])} files, {raw_n / MB:.2f} MB -> {gz_n / MB:.2f} MB gzipped")
+            rc = run(RCLONE_MUTABLE + GZ + ["copyto", str(list_gz), remote_dest], False)
+            if rc:
+                return warn(f"rclone exited {rc}")
+    except Exception as e:  # noqa: BLE001
+        return warn(e)
+    return 0
+
+
 def main():
     env_ch = os.environ.get("TW_CHANNEL")
     ap = argparse.ArgumentParser()
@@ -880,6 +942,7 @@ def main():
     packs = os.path.join(a.dist, "packs")
     dest = f"{REMOTE}/{data_v}"
     recorded = False
+    offline_ok = True
     if not a.skip_data:
         print(f"\ndata -> {dest}")
         # T-2486: the top-level .bin go up packed, with no Content-Encoding (the game inflates them itself)
@@ -905,12 +968,13 @@ def main():
         rc = run(RCLONE + GZ + ["copy", gz, dest], a.dry_run)
         if rc:
             sys.exit(f"rclone exited {rc}")
+        offline_ok = publish_offline_list(a.dist, info, data_v, packed, gz, a.dry_run) == 0
         if not a.dry_run:
             recorded = record_upload(info["frozen"], data_v)
 
     if not a.dry_run:
         require_data(data_v, a.channel)
-        if recorded:
+        if recorded and offline_ok:
             drop_staged(data_v)
     print("\nwebsite")
     copy_site(a.dist, os.path.join(freeze.WEBSITE, *site_rel.split("/")), f"{PUBLIC}/{data_v}/", a.dry_run, a.channel)

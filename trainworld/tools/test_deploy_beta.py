@@ -89,7 +89,7 @@ class DeployBeta(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()):
                 return not deploy.verify("v9", True, "beta")
 
-    def publish(self, *checks, flags=("--smoked",), frozen=None):
+    def publish(self, *checks, flags=("--smoked",), frozen=None, fake_offline=True):
         """main() with the uploads and website steps faked and the data check answering `checks` in turn (none: the real
         check, with nothing to fetch): (exit code, output, website steps run, checks made). `self.staged`: what is left of
         the upload's copies under the prefixes v8 and v9. With `frozen`, recording the upload fails."""
@@ -97,6 +97,8 @@ class DeployBeta(unittest.TestCase):
         website = ("copy_site", "write_redirects", "record_release")
         fakes = {"preflight": ([], [], info), "summary": None, "remote_versions": [], "r2_terrain_count": 0,
                  "stage_bins": "bin", "stage_gz": "gz", "run": 0, **dict.fromkeys(website)}
+        if fake_offline:
+            fakes["publish_offline_list"] = 0
         out, code = io.StringIO(), 0
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out), \
                 mock.patch.multiple(deploy, **{k: mock.Mock(return_value=v) for k, v in fakes.items()}), \
@@ -150,6 +152,27 @@ class DeployBeta(unittest.TestCase):
         code, out, _, tries = self.publish(flags=("--dry-run",))
         self.assertEqual((code, tries), (0, 0))
         self.assertIn("git -C ../website push", out)
+
+    def test_offline_list_failure_does_not_stop_publish(self):
+        import offline_list
+        err = ValueError("layer 'map' is missing 1 zone(s): newz")
+        everything = ["v8/bin", "v8/gz", "v9/bin", "v9/gz"]
+        for label, checks, flags, target in (
+            ("live", ([],), ("--smoked",), "build_manifest"),
+            ("dry-run", (), ("--dry-run",), "check_layers"),
+        ):
+            with self.subTest(label), mock.patch.object(offline_list, target, side_effect=err):
+                code, out, steps, _ = self.publish(*checks, flags=flags, fake_offline=False)
+                self.assertEqual((code, len(steps)), (0, 3))
+                self.assertEqual(self.staged, everything, "bin and gz survive so the retry command works")
+                self.assertIn("NO OFFLINE LIST", out)
+                self.assertIn("layer 'map' is missing", out)
+                self.assertIn("offline_list.py build", out)
+                self.assertIn("--layers-dir", out)
+                self.assertIn("copyto", out)
+                self.assertIn("Content-Encoding: gzip", out)
+                self.assertIn("Cache-Control: public, max-age=300", out)
+                self.assertIn("git -C ../website push", out)
 
 
 if __name__ == "__main__":

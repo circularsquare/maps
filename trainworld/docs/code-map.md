@@ -569,6 +569,7 @@ Run a check with `node trainworld/checks/<file>.mjs`. Look in Git history for de
 - `wiki_build.py`, `wiki_site.py`: wiki figure fill and website build
 - `satellite_look.py`, `satellite.py`, `test_satellite.py`: Earth Genome satellite compositing rule, offline tile builder/checker/world estimator and tests (T-8741)
 - `offline_layers.py`, `test_offline_layers.py`: offline real-railway and hill layer planner, packer, checker and tests (T-8740)
+- `offline_list.py`, `test_offline_list.py`: release offline download list builder (`offline/<version>.json`) and tests (T-8772)
 - `analytics/index.html`, `analytics/make_countries.py`, `feedback-inbox/index.html`, `sharepreview/worker.js`, `opensource/export.py`: analytics, inbox, share preview worker, OSS export
 
 ### ops/, aws/ and country/
