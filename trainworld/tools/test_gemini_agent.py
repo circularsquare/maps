@@ -404,6 +404,28 @@ class PrepareRunTreeTests(unittest.TestCase):
             self.assertEqual(output.getvalue().count("warning: wt1 is 101 commits behind"), 2)
             self.assertNotIn("100 commits behind", output.getvalue())
 
+    def test_tree_made_at_a_commit_is_not_moved(self):
+        tree = self.ready_tree()
+        agent_tree = (Path(__file__).resolve().parents[1] / "checks" / "agent-tree.mjs").as_uri()
+
+        def mark(start):
+            code = f"import * as m from {json.dumps(agent_tree)};m.markMadeAt(process.argv[1], process.argv[2]);"
+            subprocess.run(["node", "--input-type=module", "-e", code, str(tree), start], check=True,
+                           capture_output=True, **gemini_agent.hidden())
+
+        with (mock.patch.object(gemini_agent, "sh", return_value=(0, "")) as merge,
+              mock.patch.object(gemini_agent.handoff, "master_counts", return_value=(0, 5)),
+              redirect_stdout(io.StringIO()) as output):
+            mark("master")
+            self.assertIsNone(gemini_agent.tree_unready(tree, refresh=True))
+            merge.assert_called_once()
+            merge.reset_mock()
+            mark("HEAD")
+            self.assertIsNone(gemini_agent.tree_unready(tree, refresh=True))
+            merge.assert_not_called()
+        head = gemini_agent.handoff.git(tree, "rev-parse", "HEAD").strip()
+        self.assertEqual(output.getvalue(), f"wt1 was made at {head[:9]}: not moved to master\n")
+
     def test_diagnosis_start_and_report(self):
         tree = self.maps / ".tw-trees" / "wt1"
         self.git("worktree", "add", "-q", "-b", "tw/wt1", str(tree), "master")

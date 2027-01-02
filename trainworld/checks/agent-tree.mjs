@@ -1,7 +1,7 @@
 // Agent worktrees (T-792): one git worktree per code agent, in maps/.tw-trees/<name> on branch tw/<name>. Run from anywhere.
 //   node trainworld/checks/agent-tree.mjs remove <name> [--temp]   save first unless discarding a temporary build
 //   node trainworld/checks/agent-tree.mjs commit [--wait-seconds <0-600>] [--staged] -m <message> [-m <trailer>] -- <paths>
-//   node trainworld/checks/agent-tree.mjs new <name> [commit]   from master's tip unless a commit is given
+//   node trainworld/checks/agent-tree.mjs new <name> [commit]   from master's tip; a launch never moves a tree given a commit to master
 //   node trainworld/checks/agent-tree.mjs list [--json]
 //   node trainworld/checks/agent-tree.mjs finish <name> "<one sentence>" (--task T-1,T-2 --outcome "..." [--notes notes/T-1.md] [--rest T-9]
 //        | --left T-3 "<context>" [--left-title "<title>"] [--left-goal "<goal>"] (repeatable) | --no-task)
@@ -403,6 +403,11 @@ function continueRebase(dir, last = null, { after = 'land again' } = {}) {
     }
     try { run('git', ['-C', dir, '-c', 'core.editor=true', 'rebase', empty ? '--skip' : '--continue'], { env: noEditorEnv() }); } catch (e) { last = e; }
   }
+}
+
+// A launch leaves a tree with this file where it is (gemini_agent.tree_unready): a release repair must build from the commit named.
+export function markMadeAt(dir, from) {
+  if (from !== 'master') fs.writeFileSync(path.join(git(dir, 'rev-parse', '--absolute-git-dir'), 'tw-made-at'), git(dir, 'rev-parse', 'HEAD'));
 }
 
 // T-3665: what could be holding a tree open. A shell's cwd is not readable from outside, but this process inherits the
@@ -1819,6 +1824,7 @@ if (cmd === 'commit') {
   excludeTrees();
   fs.mkdirSync(trees, { recursive: true });
   addWorktree(dir, '-b', branch, dir, from);
+  markMadeAt(dir, from);
   linkTree(dir);
   // The WASM is a copy, since it differs by branch. The game json goes first: a build input written after the stamp rebuilds.
   const copied = copyGameJson(dir);

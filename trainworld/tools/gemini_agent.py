@@ -483,6 +483,10 @@ def tree_unready(tree, *, refresh=False, new_tree=False):
             return f"{tree.name} has a {operation} in progress ({marker})"
     if not refresh:
         return None
+    made_at = Path(git_dir) / "tw-made-at"   # agent-tree.mjs new <name> <commit>
+    if made_at.is_file():
+        print(f"{tree.name} was made at {made_at.read_text(encoding='utf-8').strip()[:9]}: not moved to master")
+        return None
     ahead, behind = handoff.master_counts(tree)
     if behind == "?":
         return f"could not compare {tree} with master"

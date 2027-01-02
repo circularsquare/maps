@@ -58,7 +58,7 @@ second run, consider whether it was sized wrong, and tell her which.
 - A bench or measuring brief names only the commands the worker runs; never `reports.py show` (orchestrator-only, `tree_guard` refuses it and the worker stops on it).
 - A resume note after a run with more than 10 failures says so: agent_cargo.py's rerun-note check needs a NEW `## Before rerun N` section each time and reads its cause table only with leading pipes (`| cause | count | what to do |`).
 - **Worktrees**: one per code agent (`checks/agent-tree.mjs new <name>`), removed by `finish` or the [worktree review](../../notes/tree-review.md). In the Claude app never tick its Worktree
-  box. Keep sessions in one permission mode (a held cross-session message drops after 5 minutes), and the terminal `claude` on PATH for claude_agent.py.
+  box. A release tree is made with `new <name> <commit>`, and a launch never moves it to master; `rebase` and a landing still do. Keep sessions in one permission mode (a held cross-session message drops after 5 minutes), and the terminal `claude` on PATH for claude_agent.py.
 
 ## Overlap (`checks/overlap.mjs`)
 
