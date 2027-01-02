@@ -92,3 +92,7 @@ None, none, and no goal in GOALS.md moves: no rule of the game is touched.
 50 minutes, Neon. Both cuts take seconds. The world's reads and writes about 95 GB once, on the rented machine.
 
 VERDICT: simplest
+
+## After the plan check (orchestrator, 01-02 05:55; these win over the text above)
+Check: notes/T-8794-check.md, passed with fixes: its five gaps (section 6) are all agreed and part of the build. The second matters most: a country
+whose `low` or `cells` wasn't run is refused with the command to run, never cut into half empty files. Tree offlist's list reads `world` since 05:42.
