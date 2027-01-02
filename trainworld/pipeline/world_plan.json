@@ -8124,7 +8124,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:46:30",
     "shipped": "2026-12-19T08:12:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 97.9,
@@ -8427,7 +8426,7 @@
    "order": 90,
    "id": "dha",
    "name": "Dhaka",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BGD"
@@ -8871,7 +8870,6 @@
     "built": "2027-01-01T17:33:18",
     "shipped": "2026-12-12T04:27:32",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "dha",
@@ -8903,18 +8901,18 @@
      "bin_sha256": "68a16ddc3eaa845c85f265c0a16b52fb4790c79a35bfa0d2190085ff9f52f300"
     },
     "built_on": "36dd5eb541434026",
-    "reason": "gate: plan_unit_people_in_pack 0.0 of 355 units, least: Banshgari 0% of 24,628, Char Madhua 0% of 19,731, Mirzar Char 0% of 11,098",
     "gate": {
-     "fail": [
-      "plan_unit_people_in_pack 0.0 of 355 units, least: Banshgari 0% of 24,628, Char Madhua 0% of 19,731, Mirzar Char 0% of 11,098"
-     ],
      "warn": [
       "top_school_cell_pupils 8874.48828125",
       "fleet_range 2"
      ]
     },
-    "parked": "2027-01-01T17:56:13",
-    "ran_on": "6646dbe5d3c15a50"
+    "claim": "20270102-023758",
+    "gated": "2027-01-02T03:06:48",
+    "gate_sha": {
+     "json_sha256": "1717bc6fde599de4af9530f8f42de77a52efe660b89f0442fa3cea96a4dba617",
+     "bin_sha256": "68a16ddc3eaa845c85f265c0a16b52fb4790c79a35bfa0d2190085ff9f52f300"
+    }
    },
    "gate_relax": {
     "top_cell_jobs": "T-3764: 55,264 jobs in Motijheel, Dhaka's business district, as Manila's Makati (T-1738)"
@@ -9208,7 +9206,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:38:13",
     "shipped": "2026-11-03T16:17:17",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -9413,7 +9410,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:37:13",
     "shipped": "2026-11-20T10:19:52",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 39.0,
@@ -9800,7 +9796,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:41:59",
     "shipped": "2026-11-20T10:19:53",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.1,
@@ -10345,7 +10340,7 @@
    "order": 102,
    "id": "com",
    "name": "Comilla",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BGD"
@@ -10912,20 +10907,11 @@
    },
    "split_of": "Dhaka",
    "run": {
-    "run_batch": "20270101-134046",
-    "built": "2027-01-01T17:41:48",
+    "run_batch": "20270102-023758",
+    "built": "2027-01-02T03:01:03",
     "shipped": "2026-12-12T04:27:31",
-    "claim": "20270101-134046",
-    "rebuilt_from": "shipped",
+    "rebuilt_from": "parked",
     "moves": [
-     {
-      "from": "mdf",
-      "to": "com",
-      "at": [
-       91.3626342971701,
-       22.789396099999998
-      ]
-     },
      {
       "from": "kmg",
       "to": "com",
@@ -10941,34 +10927,43 @@
        90.94452898895041,
        22.90408377550006
       ]
+     },
+     {
+      "from": "mdf",
+      "to": "com",
+      "at": [
+       91.3626342971701,
+       22.789396099999998
+      ]
      }
     ],
+    "claim": "20270102-023758",
+    "again": "Wikidata refused the count lookups (answers saved since, T-8749); dom and moj hit the gate's 600 s on a busy computer; Bangladesh's units were moved to the zones that hold them",
     "steps": {
-     "build": 49.2,
-     "stations": 16.0,
-     "places": 6.9,
-     "routes": 136.3,
-     "merge": 1.8,
-     "everyday": 1.6
+     "build": 88.8,
+     "stations": 17.2,
+     "places": 9.6,
+     "routes": 107.2,
+     "merge": 2.9,
+     "everyday": 1.5
     },
     "built_sha": {
-     "json_sha256": "a11f85cef6539364cdbd6854b4aaac3f7c698400138d3e1abb47ef04c7076634",
-     "bin_sha256": "a417bdf3a91f88ba11e6550a6f8eb79a221e3534325d5d07960eeb4c031c425d"
+     "json_sha256": "10360939ddd26fd17b7c489a5207ed2765c29c05759bebf69f18840bc3a85ecc",
+     "bin_sha256": "31ef62d20033172496a1e473266f1c26a405532a1b5ebbbbd9bce3e79ff3b269"
     },
-    "built_on": "244ebcc18805c464",
-    "reason": "gate: plan_unit_people_in_pack 0.05091878026723862 of 466 units, least: Chauddagram Paurashava 5% of 40,259, Batisha 12% of 36,814, Chauddagram 21% of 23,614",
+    "built_on": "75700d540e981e77",
+    "gated": "2027-01-02T03:06:48",
     "gate": {
-     "fail": [
-      "plan_unit_people_in_pack 0.05091878026723862 of 466 units, least: Chauddagram Paurashava 5% of 40,259, Batisha 12% of 36,814, Chauddagram 21% of 23,614"
-     ],
      "warn": [
-      "pop_vs_fua 0.449846135653029",
-      "top_school_cell_pupils 7872.203125",
+      "pop_vs_fua 0.4623944218848634",
+      "top_school_cell_pupils 7849.5859375",
       "fleet_range 1"
      ]
     },
-    "parked": "2027-01-01T17:56:22",
-    "ran_on": "7ec0217c6f291141"
+    "gate_sha": {
+     "json_sha256": "10360939ddd26fd17b7c489a5207ed2765c29c05759bebf69f18840bc3a85ecc",
+     "bin_sha256": "31ef62d20033172496a1e473266f1c26a405532a1b5ebbbbd9bce3e79ff3b269"
+    }
    },
    "gate_relax": {
     "pop_vs_fua": "T-3764: delta FUA metro rows: GHS-UCDB's 'Dhaka' centre is a 37M blob over the middle of the delta (Cumilla 0.44 of the FUAs it touches), Savar and Kishoreganj 2.0-2.2 of their 2015 FUAs, as T-2111's FUA rows"
@@ -11418,7 +11413,7 @@
    "order": 108,
    "id": "chn",
    "name": "Chennai",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -11477,19 +11472,34 @@
    },
    "solve_region": "tamil",
    "run": {
-    "run_batch": "20270101-134046",
-    "built": "2026-11-18T04:38:42",
+    "run_batch": "20270102-023758",
+    "built": "2027-01-02T03:04:58",
     "shipped": "2026-11-18T06:07:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
+    "claim": "20270102-023758",
+    "again": "Wikidata refused the count lookups (answers saved since, T-8749); dom and moj hit the gate's 600 s on a busy computer; Bangladesh's units were moved to the zones that hold them",
     "steps": {
-     "build": 52.0
+     "build": 34.8,
+     "stations": 5.0,
+     "places": 4.3,
+     "routes": 183.3,
+     "merge": 1.5,
+     "everyday": 1.3
     },
-    "failed": {
-     "stage": "build:build",
-     "reason": "build failed: \"json\"}, timeout=120,\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\netget.py\", line 62, in request\n    r.raise_for_status()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 1026, in raise_for_status\n    raise HTTPError(http_error_msg, response=self)\nrequests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://query.wikidata.org/sparql",
-     "at": "2027-01-01T17:43:45",
-     "ran_on": "39500721aaba9f69"
+    "built_sha": {
+     "json_sha256": "5c0bc5754280febd938ce50b26a4fbad7083aca2fed803390e557686f51aca95",
+     "bin_sha256": "d12b9d3cb0c85527c36e09d2563de52f5b47c57d0d6c19633f4edf215451db08"
+    },
+    "built_on": "796e35e99c33e164",
+    "gated": "2027-01-02T03:13:20",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6282.45068359375"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "5c0bc5754280febd938ce50b26a4fbad7083aca2fed803390e557686f51aca95",
+     "bin_sha256": "d12b9d3cb0c85527c36e09d2563de52f5b47c57d0d6c19633f4edf215451db08"
     }
    }
   },
@@ -13806,7 +13816,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:44:26",
     "shipped": "2026-11-03T16:17:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 34.2,
@@ -13991,7 +14000,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:45:51",
     "shipped": "2026-11-20T10:19:54",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.2,
@@ -15234,7 +15242,7 @@
    "order": 151,
    "id": "koc",
    "name": "Kochi",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -15308,19 +15316,34 @@
    },
    "solve_region": "kerala",
    "run": {
-    "run_batch": "20270101-134046",
-    "built": "2026-11-03T07:16:37",
+    "run_batch": "20270102-023758",
+    "built": "2027-01-02T03:09:40",
     "shipped": "2026-11-03T16:17:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
+    "claim": "20270102-023758",
+    "again": "Wikidata refused the count lookups (answers saved since, T-8749); dom and moj hit the gate's 600 s on a busy computer; Bangladesh's units were moved to the zones that hold them",
     "steps": {
-     "build": 70.0
+     "build": 77.5,
+     "stations": 26.0,
+     "places": 6.7,
+     "routes": 162.0,
+     "merge": 1.5,
+     "everyday": 1.1
     },
-    "failed": {
-     "stage": "build:build",
-     "reason": "build failed: \"json\"}, timeout=120,\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\netget.py\", line 62, in request\n    r.raise_for_status()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 1026, in raise_for_status\n    raise HTTPError(http_error_msg, response=self)\nrequests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://query.wikidata.org/sparql",
-     "at": "2027-01-01T17:46:41",
-     "ran_on": "243953c1a120922d"
+    "built_sha": {
+     "json_sha256": "da4e3fddd89f8caf3c84b8c353803a57e599b8ff77abdc48c4ce2668851d7112",
+     "bin_sha256": "b142de97ba4af5217a4537b7d3bd0ef6a4929c3ee78d318c83e4098e5e7d8904"
+    },
+    "built_on": "55386a2cd1be208e",
+    "gated": "2027-01-02T03:13:20",
+    "gate": {
+     "warn": [
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "da4e3fddd89f8caf3c84b8c353803a57e599b8ff77abdc48c4ce2668851d7112",
+     "bin_sha256": "b142de97ba4af5217a4537b7d3bd0ef6a4929c3ee78d318c83e4098e5e7d8904"
     }
    }
   },
@@ -15492,7 +15515,7 @@
    "order": 154,
    "id": "cha",
    "name": "Chattogram",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BGD"
@@ -15715,7 +15738,6 @@
     "built": "2027-01-01T17:47:25",
     "shipped": "2026-12-12T04:27:32",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "cha",
@@ -15739,17 +15761,17 @@
      "bin_sha256": "0f6e187d080e1096b398a69bea98f6c8fb627136a4eadf23e5f5af89213975c5"
     },
     "built_on": "1daa12207a63fc16",
-    "reason": "gate: plan_unit_people_in_pack 0.0 of 142 units, least: Rangunia Paurashava 0% of 18,339, Sonaichhari 95% of 95,323, Kumira 98% of 70,391",
     "gate": {
-     "fail": [
-      "plan_unit_people_in_pack 0.0 of 142 units, least: Rangunia Paurashava 0% of 18,339, Sonaichhari 95% of 95,323, Kumira 98% of 70,391"
-     ],
      "warn": [
       "top_school_cell_pupils 6000.00048828125"
      ]
     },
-    "parked": "2027-01-01T17:56:27",
-    "ran_on": "628bb4aad231dae9"
+    "claim": "20270102-023758",
+    "gated": "2027-01-02T03:06:48",
+    "gate_sha": {
+     "json_sha256": "cf1e2b130c07e51ebef938e5e06878d39cca220752b6ee7a66b78f2936665121",
+     "bin_sha256": "0f6e187d080e1096b398a69bea98f6c8fb627136a4eadf23e5f5af89213975c5"
+    }
    }
   },
   {
@@ -16549,7 +16571,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:47:51",
     "shipped": "2026-11-03T16:17:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.3,
@@ -19232,7 +19253,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:49:06",
     "shipped": "2026-11-03T16:17:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -19420,7 +19440,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:50:18",
     "shipped": "2026-11-03T16:17:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 43.5,
@@ -20504,7 +20523,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:49:56",
     "shipped": "2026-11-18T06:07:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 30.4,
@@ -22442,7 +22460,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:59:59",
     "shipped": "2026-11-20T10:19:59",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.8,
@@ -23138,7 +23155,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:59:55",
     "shipped": "2026-11-03T16:17:24",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.9,
@@ -25454,7 +25470,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:52:43",
     "shipped": "2026-11-03T16:17:26",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -25725,7 +25740,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:53:41",
     "shipped": "2026-11-03T16:17:26",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.0,
@@ -25983,7 +25997,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:55:51",
     "shipped": "2026-11-03T16:17:26",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.9,
@@ -26392,7 +26405,6 @@
     "built": "2027-01-01T17:56:49",
     "shipped": "2026-12-12T04:27:34",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "dha",
@@ -26425,7 +26437,8 @@
     "gate_sha": {
      "json_sha256": "6278a434536b7326d8cee649df20ffaf9b234be1fbb2a55aca70712ff5af8923",
      "bin_sha256": "02c3f87418765900ac8b239c1c9931fc019f6d1f3e07e791be4613f297782150"
-    }
+    },
+    "claim": "20270102-023758"
    }
   },
   {
@@ -27226,7 +27239,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:58:19",
     "shipped": "2026-12-19T08:12:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -29203,7 +29215,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T17:59:39",
     "shipped": "2026-11-03T16:17:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.4,
@@ -30255,7 +30266,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:01:11",
     "shipped": "2026-11-03T16:17:29",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.2,
@@ -31658,7 +31668,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:01:14",
     "shipped": "2026-11-03T16:17:30",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.2,
@@ -32099,7 +32108,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:09:58",
     "shipped": "2026-11-03T16:17:31",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 35.7,
@@ -32991,7 +32999,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:09:41",
     "shipped": "2026-11-03T16:17:32",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.8,
@@ -34647,7 +34654,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:02:19",
     "shipped": "2026-11-03T16:17:34",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.4,
@@ -34679,7 +34685,7 @@
    "order": 376,
    "id": "kis",
    "name": "Kishoreganj",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BGD"
@@ -34812,7 +34818,6 @@
     "built": "2027-01-01T18:03:07",
     "shipped": "2026-12-12T04:27:35",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "kis",
@@ -34836,18 +34841,18 @@
      "bin_sha256": "96cba19a7b189a327fff674e704c34ec52abd9e0089683a60129138958662ec3"
     },
     "built_on": "08dabd1f5dc59915",
-    "reason": "gate: plan_unit_people_in_pack 0.0 of 67 units, least: Gaffargaon Paurashava 0% of 103,657, Achmita 100% of 55,446, Araibaria 100% of 44,700",
     "gate": {
-     "fail": [
-      "plan_unit_people_in_pack 0.0 of 67 units, least: Gaffargaon Paurashava 0% of 103,657, Achmita 100% of 55,446, Araibaria 100% of 44,700"
-     ],
      "warn": [
       "top_school_cell_pupils 6868.0947265625",
       "fleet_range 1"
      ]
     },
-    "parked": "2027-01-01T18:17:35",
-    "ran_on": "f8fedc937d681c1d"
+    "claim": "20270102-023758",
+    "gated": "2027-01-02T03:06:48",
+    "gate_sha": {
+     "json_sha256": "62cef581fe54c14c8ce382a7b42b2df4386cf82d39489f1ac89ca6b76c4ad533",
+     "bin_sha256": "96cba19a7b189a327fff674e704c34ec52abd9e0089683a60129138958662ec3"
+    }
    }
   },
   {
@@ -35953,7 +35958,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:04:17",
     "shipped": "2026-11-03T16:17:35",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -37141,7 +37145,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:05:28",
     "shipped": "2026-11-03T16:17:36",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.0,
@@ -37233,7 +37236,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:07:07",
     "shipped": "2026-11-03T16:17:36",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -37390,7 +37392,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:09:04",
     "shipped": "2026-11-03T16:17:36",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.5,
@@ -38320,7 +38321,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:11:29",
     "shipped": "2026-11-03T16:17:37",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.9,
@@ -39581,7 +39581,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:11:20",
     "shipped": "2026-11-03T16:17:37",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.9,
@@ -40061,7 +40060,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:21:32",
     "shipped": "2026-11-03T16:17:37",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -40556,7 +40554,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:22:16",
     "shipped": "2026-11-03T16:17:39",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -41798,7 +41795,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:13:04",
     "shipped": "2026-11-03T16:17:40",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.8,
@@ -42120,7 +42116,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:14:30",
     "shipped": "2026-11-03T16:17:40",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -42452,7 +42447,6 @@
     "built": "2027-01-01T18:15:42",
     "shipped": "2026-12-19T08:12:46",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 13.7,
      "stations": 2.0,
@@ -43838,7 +43832,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:16:46",
     "shipped": "2026-11-03T16:17:43",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.3,
@@ -44741,7 +44734,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:18:26",
     "shipped": "2026-11-03T16:17:43",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.0,
@@ -45158,7 +45150,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:19:46",
     "shipped": "2026-11-03T16:17:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -45251,7 +45242,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:20:47",
     "shipped": "2026-11-03T16:17:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -45906,7 +45896,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:22:46",
     "shipped": "2026-11-03T16:17:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.6,
@@ -141121,7 +141110,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:33:10",
     "shipped": "2026-11-03T16:17:45",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -141234,7 +141222,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:33:31",
     "shipped": "2026-12-19T08:12:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.8,
@@ -141510,7 +141497,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:24:54",
     "shipped": "2026-11-03T16:17:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -141690,7 +141676,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:26:19",
     "shipped": "2026-11-03T16:17:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.5,
@@ -141788,7 +141773,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:30:25",
     "shipped": "2026-11-03T16:17:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -141885,7 +141869,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:32:28",
     "shipped": "2026-11-03T16:17:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -142056,7 +142039,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:34:34",
     "shipped": "2026-11-03T16:17:48",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -142158,7 +142140,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:35:45",
     "shipped": "2026-11-03T16:17:48",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -142360,7 +142341,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:35:31",
     "shipped": "2026-11-03T16:17:49",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.5,
@@ -142579,7 +142559,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:40:22",
     "shipped": "2026-11-03T16:17:50",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.9,
@@ -142668,7 +142647,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:49:42",
     "shipped": "2026-11-03T16:17:50",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -142830,7 +142808,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:50:27",
     "shipped": "2026-11-03T16:17:51",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -143014,7 +142991,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:42:47",
     "shipped": "2026-11-03T16:17:52",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 51.9,
@@ -143347,7 +143323,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:45:38",
     "shipped": "2026-11-03T16:17:53",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -143637,7 +143612,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:48:31",
     "shipped": "2026-11-03T16:17:54",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.6,
@@ -143900,7 +143874,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:49:58",
     "shipped": "2026-11-03T16:17:56",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -144015,7 +143988,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:51:46",
     "shipped": "2026-11-03T16:17:56",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -144181,7 +144153,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:56:32",
     "shipped": "2026-12-19T08:12:48",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 67.4,
@@ -144379,7 +144350,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:55:40",
     "shipped": "2026-11-03T16:17:57",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -144490,7 +144460,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T18:54:13",
     "shipped": "2026-11-03T16:17:58",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -144627,7 +144596,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:18:41",
     "shipped": "2026-11-03T16:17:58",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 54.4,
@@ -144721,7 +144689,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:16:23",
     "shipped": "2026-11-03T16:17:59",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.6,
@@ -144958,7 +144925,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:02:33",
     "shipped": "2026-11-03T16:17:59",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -145057,7 +145023,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:06:48",
     "shipped": "2026-11-03T16:18:00",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -145485,7 +145450,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:11:53",
     "shipped": "2026-11-03T16:18:02",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -145766,7 +145730,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:15:31",
     "shipped": "2026-11-03T16:18:03",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 46.3,
@@ -146057,7 +146020,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:20:17",
     "shipped": "2026-11-03T16:18:04",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -146504,7 +146466,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:20:04",
     "shipped": "2026-11-03T16:18:06",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 62.4,
@@ -146667,7 +146628,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:23:27",
     "shipped": "2026-11-03T16:18:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -146777,7 +146737,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:23:31",
     "shipped": "2026-11-03T16:18:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.5,
@@ -146954,7 +146913,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:38:25",
     "shipped": "2026-11-03T16:18:08",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -147212,7 +147170,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:41:08",
     "shipped": "2026-11-03T16:18:09",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 81.8,
@@ -147391,7 +147348,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:26:04",
     "shipped": "2026-11-03T16:18:10",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.5,
@@ -147490,7 +147446,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:29:23",
     "shipped": "2026-11-03T16:18:11",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -147585,7 +147540,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:31:52",
     "shipped": "2026-11-03T16:18:11",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 52.7,
@@ -147746,7 +147700,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:35:33",
     "shipped": "2026-11-03T16:18:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -147928,7 +147881,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:41:03",
     "shipped": "2026-11-03T16:18:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -148027,7 +147979,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:40:44",
     "shipped": "2026-11-03T16:18:13",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 44.7,
@@ -148275,7 +148226,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:42:28",
     "shipped": "2026-11-03T16:18:14",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -148458,7 +148408,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:42:33",
     "shipped": "2026-11-03T16:18:14",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -148579,7 +148528,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:50:23",
     "shipped": "2026-11-03T16:18:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -148767,7 +148715,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:52:26",
     "shipped": "2026-11-03T16:18:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -149141,7 +149088,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:44:51",
     "shipped": "2026-11-03T16:18:17",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 38.5,
@@ -149241,7 +149187,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:46:05",
     "shipped": "2026-11-03T16:18:17",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.0,
@@ -149336,7 +149281,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:47:26",
     "shipped": "2026-11-03T16:18:18",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -149511,7 +149455,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:48:57",
     "shipped": "2026-11-03T16:18:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -149646,7 +149589,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:52:27",
     "shipped": "2026-11-03T16:18:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 47.8,
@@ -149889,7 +149831,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:52:17",
     "shipped": "2026-11-03T16:18:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -149989,7 +149930,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:54:03",
     "shipped": "2026-11-03T16:18:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 32.5,
@@ -150089,7 +150029,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:54:40",
     "shipped": "2026-11-03T16:18:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -150180,7 +150119,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:01:42",
     "shipped": "2026-11-03T16:18:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -150509,7 +150447,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:01:56",
     "shipped": "2026-11-03T16:18:23",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.3,
@@ -150608,7 +150545,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:56:32",
     "shipped": "2026-11-03T16:18:23",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.7,
@@ -150701,7 +150637,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T19:58:24",
     "shipped": "2026-11-03T16:18:23",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -150891,7 +150826,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:00:05",
     "shipped": "2026-11-03T16:18:24",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.1,
@@ -150981,7 +150915,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:02:36",
     "shipped": "2026-11-03T16:18:25",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 32.7,
@@ -151069,7 +151002,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:02:43",
     "shipped": "2026-11-03T16:18:25",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -151167,7 +151099,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:03:06",
     "shipped": "2026-11-03T16:18:25",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -151266,7 +151197,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:03:59",
     "shipped": "2026-11-03T16:18:26",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -151373,7 +151303,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:04:10",
     "shipped": "2026-11-03T16:18:26",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.4,
@@ -151464,7 +151393,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:11:25",
     "shipped": "2026-11-03T16:18:27",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.2,
@@ -151548,7 +151476,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:11:04",
     "shipped": "2026-11-03T16:18:27",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.1,
@@ -151719,7 +151646,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:05:45",
     "shipped": "2026-11-03T16:18:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.7,
@@ -152046,7 +151972,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:07:15",
     "shipped": "2026-11-03T16:18:29",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -152329,7 +152254,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:09:56",
     "shipped": "2026-11-03T16:18:30",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.2,
@@ -152573,7 +152497,6 @@
     "built": "2027-01-01T20:11:22",
     "shipped": "2026-12-19T08:12:50",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 15.8,
      "stations": 3.6,
@@ -152672,7 +152595,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:13:02",
     "shipped": "2026-11-03T16:18:32",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -152765,7 +152687,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:13:06",
     "shipped": "2026-11-03T16:18:32",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -152872,7 +152793,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:13:00",
     "shipped": "2026-11-03T16:18:32",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.1,
@@ -153225,7 +153145,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:15:15",
     "shipped": "2026-11-03T16:18:34",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.9,
@@ -153382,7 +153301,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:19:20",
     "shipped": "2026-11-03T16:18:34",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -153495,7 +153413,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:19:41",
     "shipped": "2026-11-03T16:18:35",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -153603,7 +153520,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:16:40",
     "shipped": "2026-11-03T16:18:35",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.5,
@@ -153767,7 +153683,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:18:07",
     "shipped": "2026-11-03T16:18:36",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -153937,7 +153852,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:19:30",
     "shipped": "2026-11-03T16:18:37",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -154591,7 +154505,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:20:32",
     "shipped": "2026-11-03T16:18:39",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.6,
@@ -154682,7 +154595,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:21:38",
     "shipped": "2026-11-03T16:18:40",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -154771,7 +154683,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:20:48",
     "shipped": "2026-11-03T16:18:40",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.4,
@@ -155011,7 +154922,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:21:51",
     "shipped": "2026-11-03T16:18:41",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.5,
@@ -155097,7 +155007,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:22:03",
     "shipped": "2026-11-03T16:18:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.9,
@@ -155186,7 +155095,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:31:08",
     "shipped": "2026-11-03T16:18:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 45.6,
@@ -155302,7 +155210,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:30:31",
     "shipped": "2026-11-03T16:18:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 44.2,
@@ -155569,7 +155476,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:25:06",
     "shipped": "2026-11-03T16:18:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.8,
@@ -155991,7 +155897,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:26:26",
     "shipped": "2026-11-03T16:18:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.1,
@@ -156094,7 +155999,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:28:31",
     "shipped": "2026-11-03T16:18:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -156209,7 +156113,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:30:23",
     "shipped": "2026-11-03T16:18:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.2,
@@ -156448,7 +156351,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:32:07",
     "shipped": "2026-11-03T16:18:48",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.9,
@@ -156606,7 +156508,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:31:56",
     "shipped": "2026-11-03T16:18:49",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -156812,7 +156713,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:32:45",
     "shipped": "2026-11-03T16:18:50",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -156854,7 +156754,7 @@
    "id": "cch",
    "name": "Cooch Behar-I",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -156904,19 +156804,36 @@
    },
    "solve_region": "west",
    "run": {
-    "run_batch": "20270101-134046",
-    "built": "2026-11-03T07:39:04",
+    "run_batch": "20270102-023758",
+    "built": "2027-01-02T03:10:31",
     "shipped": "2026-11-03T16:18:50",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
+    "claim": "20270102-023758",
+    "again": "Wikidata refused the count lookups (answers saved since, T-8749); dom and moj hit the gate's 600 s on a busy computer; Bangladesh's units were moved to the zones that hold them",
     "steps": {
-     "build": 29.2
+     "build": 15.9,
+     "stations": 4.3,
+     "places": 2.5,
+     "routes": 23.0,
+     "merge": 1.7,
+     "everyday": 1.1
     },
-    "failed": {
-     "stage": "build:build",
-     "reason": "build failed: \"json\"}, timeout=120,\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\netget.py\", line 62, in request\n    r.raise_for_status()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 1026, in raise_for_status\n    raise HTTPError(http_error_msg, response=self)\nrequests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://query.wikidata.org/sparql",
-     "at": "2027-01-01T20:33:36",
-     "ran_on": "aae1395e9a361c86"
+    "built_sha": {
+     "json_sha256": "92bdaed80c7c272466a68a8c6f1b57e335bcbd58fd936eec17f4ece208654bc8",
+     "bin_sha256": "0b6c23a5b2186f90d64628395bf86f1922dd82ed06af6e2e67963552a1ab9d08"
+    },
+    "built_on": "677a89385ed3d75d",
+    "gated": "2027-01-02T03:17:17",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6362.390625",
+      "road_snap_median_m 440.6",
+      "fleet_range 1"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "92bdaed80c7c272466a68a8c6f1b57e335bcbd58fd936eec17f4ece208654bc8",
+     "bin_sha256": "0b6c23a5b2186f90d64628395bf86f1922dd82ed06af6e2e67963552a1ab9d08"
     }
    }
   },
@@ -157063,7 +156980,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:39:05",
     "shipped": "2026-11-03T16:18:51",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -157162,7 +157078,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:39:07",
     "shipped": "2026-11-03T16:18:51",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 10.8,
@@ -157384,7 +157299,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:34:47",
     "shipped": "2026-11-03T16:18:52",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.0,
@@ -157541,7 +157455,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:36:34",
     "shipped": "2026-11-03T16:18:53",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.5,
@@ -157632,7 +157545,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:38:08",
     "shipped": "2026-11-03T16:18:54",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.7,
@@ -157719,7 +157631,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:38:56",
     "shipped": "2026-11-03T16:18:54",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.4,
@@ -157866,7 +157777,6 @@
     "built": "2027-01-01T20:43:09",
     "shipped": "2026-12-19T08:12:51",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "hnk",
@@ -158045,7 +157955,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:40:31",
     "shipped": "2026-11-03T16:18:55",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -158147,7 +158056,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:41:22",
     "shipped": "2026-11-03T16:18:56",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.7,
@@ -158236,7 +158144,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:42:18",
     "shipped": "2026-11-03T16:18:56",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -158348,7 +158255,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:42:56",
     "shipped": "2026-11-03T16:18:56",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -158531,7 +158437,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:49:09",
     "shipped": "2026-11-03T16:18:57",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.1,
@@ -158704,7 +158609,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:48:41",
     "shipped": "2026-11-03T16:18:58",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -158887,7 +158791,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:44:00",
     "shipped": "2026-11-03T16:18:59",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.7,
@@ -159168,7 +159071,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:45:14",
     "shipped": "2026-11-03T16:18:59",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.5,
@@ -159345,7 +159247,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:47:38",
     "shipped": "2026-11-03T16:19:00",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -159459,7 +159360,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:48:18",
     "shipped": "2026-11-03T16:19:01",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.9,
@@ -159550,7 +159450,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:49:46",
     "shipped": "2026-11-03T16:19:01",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -159664,7 +159563,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:49:43",
     "shipped": "2026-11-03T16:19:02",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.2,
@@ -159826,7 +159724,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:50:53",
     "shipped": "2026-11-03T16:19:03",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -159947,7 +159844,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:51:42",
     "shipped": "2026-11-03T16:19:03",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.5,
@@ -160047,7 +159943,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:58:50",
     "shipped": "2026-11-03T16:19:03",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -160539,7 +160434,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:58:31",
     "shipped": "2026-11-03T16:19:06",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.7,
@@ -160650,7 +160544,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:53:22",
     "shipped": "2026-11-03T16:19:06",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.3,
@@ -160761,7 +160654,7 @@
    "id": "mha",
    "name": "Mohanpur",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -160831,19 +160724,34 @@
    },
    "solve_region": "assam",
    "run": {
-    "run_batch": "20270101-134046",
-    "built": "2026-11-03T07:43:08",
+    "run_batch": "20270102-023758",
+    "built": "2027-01-02T02:58:52",
     "shipped": "2026-11-03T16:19:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
+    "claim": "20270102-023758",
+    "again": "Wikidata refused the count lookups (answers saved since, T-8749); dom and moj hit the gate's 600 s on a busy computer; Bangladesh's units were moved to the zones that hold them",
     "steps": {
-     "build": 18.299999999999997
+     "build": 26.2,
+     "stations": 3.7,
+     "places": 5.0,
+     "routes": 55.9,
+     "merge": 2.1,
+     "everyday": 1.3
     },
-    "failed": {
-     "stage": "build:build",
-     "reason": "build failed: \"json\"}, timeout=120,\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\netget.py\", line 62, in request\n    r.raise_for_status()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 1026, in raise_for_status\n    raise HTTPError(http_error_msg, response=self)\nrequests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://query.wikidata.org/sparql",
-     "at": "2027-01-01T20:54:45",
-     "ran_on": "7841cf7f23ae730c"
+    "built_sha": {
+     "json_sha256": "764c4e09396ad2932a4d8c3e7868e5a0d26ce4a779cfc26880620a5ac6a66c8b",
+     "bin_sha256": "941c0fbd00a6fefc5e8e4830e404f60ecf50155761d47628d458d5cabd9d88f6"
+    },
+    "built_on": "555ad2b810d90b4c",
+    "gated": "2027-01-02T03:06:48",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6285.3828125"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "764c4e09396ad2932a4d8c3e7868e5a0d26ce4a779cfc26880620a5ac6a66c8b",
+     "bin_sha256": "941c0fbd00a6fefc5e8e4830e404f60ecf50155761d47628d458d5cabd9d88f6"
     }
    }
   },
@@ -160901,7 +160809,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:56:54",
     "shipped": "2026-11-03T16:19:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.3,
@@ -161108,7 +161015,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T20:59:11",
     "shipped": "2026-11-03T16:19:08",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -161298,7 +161204,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:00:25",
     "shipped": "2026-11-03T16:19:09",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.5,
@@ -161478,7 +161383,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:00:17",
     "shipped": "2026-11-03T16:19:10",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -161644,7 +161548,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:01:49",
     "shipped": "2026-11-03T16:19:10",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 58.8,
@@ -161890,7 +161793,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:03:29",
     "shipped": "2026-11-03T16:19:11",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 70.3,
@@ -162023,7 +161925,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:02:41",
     "shipped": "2026-11-03T16:19:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -162112,7 +162013,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:09:02",
     "shipped": "2026-11-03T16:19:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -162253,7 +162153,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:08:56",
     "shipped": "2026-11-03T16:19:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.5,
@@ -162429,7 +162328,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:04:31",
     "shipped": "2026-11-03T16:19:13",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -162617,7 +162515,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:05:16",
     "shipped": "2026-11-03T16:19:14",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -162718,7 +162615,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:06:07",
     "shipped": "2026-11-03T16:19:14",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -162818,7 +162714,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:08:08",
     "shipped": "2026-11-03T16:19:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.5,
@@ -162917,7 +162812,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:09:54",
     "shipped": "2026-11-03T16:19:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.4,
@@ -163008,7 +162902,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:10:23",
     "shipped": "2026-11-03T16:19:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -163113,7 +163006,6 @@
     "built": "2027-01-01T21:10:36",
     "shipped": "2026-12-19T08:12:51",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 15.7,
      "stations": 6.5,
@@ -163197,7 +163089,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:10:51",
     "shipped": "2026-11-03T16:19:16",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.4,
@@ -163283,7 +163174,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:18:51",
     "shipped": "2026-11-03T16:19:17",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -163424,7 +163314,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:18:48",
     "shipped": "2026-11-03T16:19:17",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.0,
@@ -163683,7 +163572,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:11:46",
     "shipped": "2026-11-03T16:19:18",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.5,
@@ -163778,7 +163666,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:12:45",
     "shipped": "2026-11-03T16:19:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -163890,7 +163777,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:14:26",
     "shipped": "2026-11-03T16:19:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.2,
@@ -163979,7 +163865,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:15:52",
     "shipped": "2026-11-03T16:19:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.9,
@@ -164270,7 +164155,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:18:15",
     "shipped": "2026-11-03T16:19:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -164371,7 +164255,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:20:30",
     "shipped": "2026-11-03T16:19:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.9,
@@ -164453,7 +164336,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:20:38",
     "shipped": "2026-11-03T16:19:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.8,
@@ -164620,7 +164502,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:20:44",
     "shipped": "2026-11-03T16:19:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -164738,7 +164619,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:29:29",
     "shipped": "2026-11-03T16:19:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 32.4,
@@ -164829,7 +164709,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:27:37",
     "shipped": "2026-11-03T16:19:23",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.7,
@@ -165070,7 +164949,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:21:32",
     "shipped": "2026-11-03T16:19:24",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -165170,7 +165048,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:22:35",
     "shipped": "2026-11-03T16:19:24",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.4,
@@ -165257,7 +165134,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:24:01",
     "shipped": "2026-11-03T16:19:25",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 10.9,
@@ -165348,7 +165224,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:25:57",
     "shipped": "2026-11-03T16:19:25",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.2,
@@ -165447,7 +165322,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:27:29",
     "shipped": "2026-11-03T16:19:26",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -165560,7 +165434,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:29:04",
     "shipped": "2026-11-03T16:19:26",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -165693,7 +165566,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:29:24",
     "shipped": "2026-11-03T16:19:26",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.7,
@@ -165798,7 +165670,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:30:03",
     "shipped": "2026-11-03T16:19:27",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.9,
@@ -165969,7 +165840,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:38:23",
     "shipped": "2026-11-03T16:19:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 38.8,
@@ -166063,7 +165933,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:38:17",
     "shipped": "2026-11-03T16:19:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -166166,7 +166035,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:31:48",
     "shipped": "2026-11-03T16:19:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.3,
@@ -166329,7 +166197,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:33:30",
     "shipped": "2026-11-03T16:19:29",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.9,
@@ -166713,7 +166580,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:34:36",
     "shipped": "2026-11-03T16:19:31",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.6,
@@ -166910,7 +166776,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:35:35",
     "shipped": "2026-11-03T16:19:32",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -167001,7 +166866,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:37:46",
     "shipped": "2026-11-03T16:19:32",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -167114,7 +166978,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:39:54",
     "shipped": "2026-11-03T16:19:33",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.3,
@@ -167199,7 +167062,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:40:11",
     "shipped": "2026-11-03T16:19:33",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -167298,7 +167160,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:39:53",
     "shipped": "2026-11-03T16:19:34",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.6,
@@ -167388,7 +167249,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:48:30",
     "shipped": "2026-11-03T16:19:34",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -167485,7 +167345,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:48:32",
     "shipped": "2026-11-03T16:19:34",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -167629,7 +167488,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:42:17",
     "shipped": "2026-11-03T16:19:35",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.7,
@@ -167725,7 +167583,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:43:15",
     "shipped": "2026-11-03T16:19:35",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -167848,7 +167705,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:44:25",
     "shipped": "2026-11-03T16:19:36",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.6,
@@ -168006,7 +167862,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:46:08",
     "shipped": "2026-11-03T16:19:36",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.4,
@@ -168168,7 +168023,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:48:43",
     "shipped": "2026-11-03T16:19:37",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -168267,7 +168121,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:51:15",
     "shipped": "2026-11-03T16:19:38",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.1,
@@ -168351,7 +168204,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:50:30",
     "shipped": "2026-11-03T16:19:38",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -168498,7 +168350,6 @@
     "built": "2027-01-01T21:51:58",
     "shipped": "2026-12-19T08:12:53",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 26.6,
      "stations": 9.9,
@@ -168579,7 +168430,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:00:09",
     "shipped": "2026-11-03T16:19:39",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.6,
@@ -168717,7 +168567,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:00:24",
     "shipped": "2026-11-03T16:19:39",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -168849,7 +168698,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:54:24",
     "shipped": "2026-11-03T16:19:40",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 40.9,
@@ -168971,7 +168819,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:56:01",
     "shipped": "2026-11-03T16:19:40",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.7,
@@ -169061,7 +168908,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T21:57:55",
     "shipped": "2026-11-03T16:19:41",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -169164,7 +169010,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:00:31",
     "shipped": "2026-11-03T16:19:41",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.1,
@@ -169253,7 +169098,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:02:05",
     "shipped": "2026-11-03T16:19:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -169355,7 +169199,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:02:25",
     "shipped": "2026-11-03T16:19:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.4,
@@ -169446,7 +169289,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:02:46",
     "shipped": "2026-11-03T16:19:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.6,
@@ -169620,7 +169462,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:03:30",
     "shipped": "2026-11-03T16:19:43",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -169735,7 +169576,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:12:48",
     "shipped": "2026-11-03T16:19:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -169860,7 +169700,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:12:46",
     "shipped": "2026-11-03T16:19:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 38.6,
@@ -169937,7 +169776,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:05:00",
     "shipped": "2026-11-03T16:19:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.1,
@@ -170023,7 +169861,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:06:37",
     "shipped": "2026-11-03T16:19:45",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -170215,7 +170052,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:08:21",
     "shipped": "2026-11-03T16:19:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -170314,7 +170150,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:10:00",
     "shipped": "2026-11-03T16:19:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.0,
@@ -170404,7 +170239,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:12:28",
     "shipped": "2026-11-03T16:19:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.8,
@@ -170637,7 +170471,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:14:06",
     "shipped": "2026-11-03T16:19:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.8,
@@ -170669,7 +170502,7 @@
    "id": "dom",
    "name": "Domkal",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -170720,7 +170553,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:13:54",
     "shipped": "2026-11-03T16:19:48",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.9,
@@ -170735,18 +170567,18 @@
      "bin_sha256": "1902d21f47205b8174412ecf36c70eaafd3128eaf8f4b80387260c73e8616c8b"
     },
     "built_on": "ddc9d1b59b28f6ad",
-    "reason": "gate: browser None failed: game took over 600 s\n    at openPage (file:///C:/Users/anita/projects/maps/trainworld/checks/city-browser.mjs:287:25)\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at process.processImmediate (node:internal/timers:452:9)\n    at process.callbackTrampoline (node:internal/async_hooks:130:17)\n    at async file:///C:/Users/anita/projects/maps/trainworld/checks/city-browser.mjs:432:15",
     "gate": {
-     "fail": [
-      "browser None failed: game took over 600 s\n    at openPage (file:///C:/Users/anita/projects/maps/trainworld/checks/city-browser.mjs:287:25)\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at process.processImmediate (node:internal/timers:452:9)\n    at process.callbackTrampoline (node:internal/async_hooks:130:17)\n    at async file:///C:/Users/anita/projects/maps/trainworld/checks/city-browser.mjs:432:15"
-     ],
      "warn": [
       "university_rate 0.0",
       "fleet_range 2"
      ]
     },
-    "parked": "2027-01-01T22:42:43",
-    "ran_on": "0cd4b1d38901335c"
+    "claim": "20270102-023758",
+    "gated": "2027-01-02T03:17:17",
+    "gate_sha": {
+     "json_sha256": "8c6ba4896b838fceb3bdc9b1fe85a0a3fa654211e46b59675a3d41d2b62917df",
+     "bin_sha256": "1902d21f47205b8174412ecf36c70eaafd3128eaf8f4b80387260c73e8616c8b"
+    }
    }
   },
   {
@@ -170928,7 +170760,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:14:38",
     "shipped": "2026-11-03T16:19:49",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -171022,7 +170853,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:23:57",
     "shipped": "2026-11-03T16:19:49",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.2,
@@ -171171,7 +171001,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:23:19",
     "shipped": "2026-11-03T16:19:50",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -171271,7 +171100,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:15:34",
     "shipped": "2026-11-03T16:19:50",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -171481,7 +171309,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:16:40",
     "shipped": "2026-11-03T16:19:51",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -171728,7 +171555,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:17:55",
     "shipped": "2026-11-03T16:19:52",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.1,
@@ -171820,7 +171646,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:18:57",
     "shipped": "2026-11-03T16:19:52",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -171911,7 +171736,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:20:35",
     "shipped": "2026-11-03T16:19:53",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.0,
@@ -172304,7 +172128,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:22:52",
     "shipped": "2026-11-03T16:19:55",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 42.4,
@@ -172388,7 +172211,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:24:37",
     "shipped": "2026-11-03T16:19:55",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.7,
@@ -172545,7 +172367,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:25:07",
     "shipped": "2026-11-03T16:19:56",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.1,
@@ -172630,7 +172451,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:45:52",
     "shipped": "2026-11-03T16:19:56",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.7,
@@ -172731,7 +172551,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:47:16",
     "shipped": "2026-11-03T16:19:57",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.3,
@@ -172894,7 +172713,6 @@
     "built": "2027-01-01T22:26:57",
     "shipped": "2026-12-19T08:12:54",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 17.9,
      "stations": 4.4,
@@ -172983,7 +172801,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:28:20",
     "shipped": "2026-11-03T16:19:58",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -173088,7 +172905,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:30:18",
     "shipped": "2026-11-03T16:19:58",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -173189,7 +173005,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:31:26",
     "shipped": "2026-11-03T16:19:59",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -173296,7 +173111,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:32:20",
     "shipped": "2026-11-03T16:19:59",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.5,
@@ -173389,7 +173203,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:34:26",
     "shipped": "2026-11-03T16:19:59",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -173549,7 +173362,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:35:37",
     "shipped": "2026-11-03T16:20:00",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -173840,7 +173652,6 @@
     "built": "2027-01-01T22:37:16",
     "shipped": "2026-12-19T08:12:55",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 20.5,
      "stations": 3.4,
@@ -173924,7 +173735,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:40:06",
     "shipped": "2026-11-03T16:20:02",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 80.2,
@@ -174010,7 +173820,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:41:45",
     "shipped": "2026-11-03T16:20:02",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.4,
@@ -174218,7 +174027,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:42:51",
     "shipped": "2026-11-03T16:20:03",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -174395,7 +174203,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:44:44",
     "shipped": "2026-11-03T16:20:04",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.1,
@@ -174507,7 +174314,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:45:42",
     "shipped": "2026-11-03T16:20:04",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.7,
@@ -174677,7 +174483,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:53:07",
     "shipped": "2026-11-03T16:20:05",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.8,
@@ -174901,7 +174706,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:52:58",
     "shipped": "2026-11-03T16:20:06",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.6,
@@ -175136,7 +174940,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:48:23",
     "shipped": "2026-11-03T16:20:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.9,
@@ -175224,7 +175027,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:49:06",
     "shipped": "2026-11-03T16:20:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -175420,7 +175222,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:49:46",
     "shipped": "2026-11-03T16:20:08",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.8,
@@ -175514,7 +175315,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:51:14",
     "shipped": "2026-11-18T06:07:27",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.7,
@@ -175599,7 +175399,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:52:09",
     "shipped": "2026-11-03T16:20:09",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.1,
@@ -175692,7 +175491,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:58:52",
     "shipped": "2026-11-03T16:20:09",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -175790,7 +175588,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:58:24",
     "shipped": "2026-11-03T16:20:09",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.5,
@@ -175951,7 +175748,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:54:02",
     "shipped": "2026-11-03T16:20:10",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -176233,7 +176029,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:55:44",
     "shipped": "2026-11-03T16:20:11",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.6,
@@ -176327,7 +176122,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:56:38",
     "shipped": "2026-11-03T16:20:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.7,
@@ -176413,7 +176207,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:57:29",
     "shipped": "2026-11-03T16:20:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.0,
@@ -176498,7 +176291,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:59:08",
     "shipped": "2026-11-03T16:20:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.2,
@@ -176590,7 +176382,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T22:59:35",
     "shipped": "2026-11-03T16:20:13",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -176685,7 +176476,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:05:01",
     "shipped": "2026-11-03T16:20:13",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.9,
@@ -177014,7 +176804,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:04:53",
     "shipped": "2026-11-03T16:20:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -177102,7 +176891,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:00:43",
     "shipped": "2026-11-03T16:20:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.8,
@@ -177281,7 +177069,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:01:43",
     "shipped": "2026-11-03T16:20:16",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -177453,7 +177240,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:02:53",
     "shipped": "2026-11-03T16:20:17",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.6,
@@ -177619,7 +177405,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:03:59",
     "shipped": "2026-11-03T16:20:18",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.8,
@@ -177709,7 +177494,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:04:53",
     "shipped": "2026-11-03T16:20:18",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -177856,7 +177640,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:06:27",
     "shipped": "2026-11-03T16:20:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.1,
@@ -177939,7 +177722,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:06:05",
     "shipped": "2026-11-03T16:20:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.1,
@@ -178018,7 +177800,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:05:50",
     "shipped": "2026-11-03T16:20:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.8,
@@ -178099,7 +177880,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:13:29",
     "shipped": "2026-11-03T16:20:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 33.7,
@@ -178214,7 +177994,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:13:02",
     "shipped": "2026-11-03T16:20:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -178309,7 +178088,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:07:31",
     "shipped": "2026-11-03T16:20:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -178405,7 +178183,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:08:50",
     "shipped": "2026-11-03T16:20:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.5,
@@ -178531,7 +178308,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:10:07",
     "shipped": "2026-11-03T16:20:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -178729,7 +178505,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:11:38",
     "shipped": "2026-11-03T16:20:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.8,
@@ -178815,7 +178590,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:12:40",
     "shipped": "2026-11-03T16:20:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.1,
@@ -179399,7 +179173,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:13:43",
     "shipped": "2026-11-03T16:20:25",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -179570,7 +179343,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:13:59",
     "shipped": "2026-11-03T16:20:26",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.6,
@@ -179801,7 +179573,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:14:29",
     "shipped": "2026-11-03T16:20:27",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.5,
@@ -179954,7 +179725,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:20:24",
     "shipped": "2026-11-03T16:20:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.2,
@@ -180201,7 +179971,7 @@
     "IND"
    ],
    "iso2": "IN",
-   "people": 1428753,
+   "people": 1453103,
    "origin": [
     92.721,
     23.736
@@ -180241,7 +180011,8 @@
      "45978901B23023984737972",
      "45978901B37441061488242",
      "45978901B95987769695461",
-     "45978901B25544637364592"
+     "45978901B25544637364592",
+     "45978901B97220886230171"
     ]
    },
    "bbox": [
@@ -180279,40 +180050,46 @@
      "East Lungdar",
      "Phullen",
      "Thingsulthliah Part I",
-     "East Lungdar Part I"
+     "East Lungdar Part I",
+     "Bunghmun"
     ],
+    "hand_edit": {
+     "task": "T-791",
+     "why": "Bunghmun was in no row; today's zone held it only through the old outline's filling, so batch 5's border dropped 1,208 km2 and its people."
+    },
     "rebuilt_for": "T-6033"
    },
    "solve_region": "assam",
    "run": {
-    "run_batch": "20270101-134046",
-    "built": "2027-01-01T23:21:34",
+    "run_batch": "20270102-023758",
+    "built": "2027-01-02T03:00:13",
     "shipped": "2026-11-03T16:20:30",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
+    "claim": "20270102-023758",
+    "again": "Wikidata refused the count lookups (answers saved since, T-8749); dom and moj hit the gate's 600 s on a busy computer; Bangladesh's units were moved to the zones that hold them",
     "steps": {
-     "build": 21.6,
-     "stations": 71.7,
-     "places": 3.8,
-     "routes": 24.1,
-     "merge": 1.7,
-     "everyday": 1.2
+     "build": 32.0,
+     "stations": 108.5,
+     "places": 3.5,
+     "routes": 25.7,
+     "merge": 1.8,
+     "everyday": 1.1
     },
     "built_sha": {
-     "json_sha256": "6b9853d48db5387e84cf344e715c61bb6f33d901f9363ef4b57194fde8735048",
-     "bin_sha256": "bb2add391ec39ea4ebad94ac919cd04254fbfacc3f9f4d2e2b8410680f38bfc1"
+     "json_sha256": "cb7aff6e57b94687e73a5af6dfcb8b392d4c9c8058f8270c2bbb69f8aa5acd2e",
+     "bin_sha256": "f6c028a60b17fe61a75551a1e1def822eba2500285e8ac516d00ebdd9aa730f3"
     },
-    "built_on": "b8f198b5826119a3",
-    "gated": "2027-01-01T23:34:11",
+    "built_on": "7c85e798f8bf0c6e",
+    "gated": "2027-01-02T03:06:48",
     "gate": {
      "warn": [
-      "drive_factor_median 2.8045693562372267",
+      "drive_factor_median 2.848734897170399",
       "fleet_range 2"
      ]
     },
     "gate_sha": {
-     "json_sha256": "6b9853d48db5387e84cf344e715c61bb6f33d901f9363ef4b57194fde8735048",
-     "bin_sha256": "bb2add391ec39ea4ebad94ac919cd04254fbfacc3f9f4d2e2b8410680f38bfc1"
+     "json_sha256": "cb7aff6e57b94687e73a5af6dfcb8b392d4c9c8058f8270c2bbb69f8aa5acd2e",
+     "bin_sha256": "f6c028a60b17fe61a75551a1e1def822eba2500285e8ac516d00ebdd9aa730f3"
     }
    }
   },
@@ -180374,7 +180151,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:15:48",
     "shipped": "2026-11-03T16:20:30",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.9,
@@ -180551,7 +180327,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:16:48",
     "shipped": "2026-11-03T16:20:31",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.3,
@@ -180716,7 +180491,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:17:54",
     "shipped": "2026-11-03T16:20:32",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.0,
@@ -180959,7 +180733,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:19:10",
     "shipped": "2026-11-03T16:20:33",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.2,
@@ -181039,7 +180812,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:20:06",
     "shipped": "2026-11-03T16:20:33",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.3,
@@ -181356,7 +181128,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:21:14",
     "shipped": "2026-11-03T16:20:35",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.0,
@@ -181745,7 +181516,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:21:09",
     "shipped": "2026-11-03T16:20:37",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.1,
@@ -181828,7 +181598,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:21:56",
     "shipped": "2026-11-03T16:20:37",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -182221,7 +181990,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:28:12",
     "shipped": "2026-11-03T16:20:39",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.3,
@@ -182520,7 +182288,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:27:48",
     "shipped": "2026-11-03T16:20:41",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -182755,7 +182522,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:23:15",
     "shipped": "2026-11-03T16:20:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.0,
@@ -182838,7 +182604,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:23:53",
     "shipped": "2026-11-03T16:20:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.4,
@@ -183133,7 +182898,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:25:28",
     "shipped": "2026-11-03T16:20:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.7,
@@ -183213,7 +182977,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:26:38",
     "shipped": "2026-11-03T16:20:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.3,
@@ -183298,7 +183061,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:28:01",
     "shipped": "2026-11-03T16:20:45",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.0,
@@ -183387,7 +183149,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:28:50",
     "shipped": "2026-11-03T16:20:45",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -183483,7 +183244,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:29:26",
     "shipped": "2026-11-03T16:20:45",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.6,
@@ -183652,7 +183412,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:29:24",
     "shipped": "2026-11-03T16:20:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.8,
@@ -183752,7 +183511,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:36:29",
     "shipped": "2026-11-03T16:20:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.2,
@@ -183836,7 +183594,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:36:19",
     "shipped": "2026-11-03T16:20:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.9,
@@ -183928,7 +183685,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:30:37",
     "shipped": "2026-11-03T16:20:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -184022,7 +183778,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:31:37",
     "shipped": "2026-12-19T08:12:58",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.3,
@@ -184105,7 +183860,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:32:49",
     "shipped": "2026-11-03T16:20:48",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 22.4,
@@ -184195,7 +183949,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:33:58",
     "shipped": "2026-11-03T16:20:48",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.7,
@@ -184492,7 +184245,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:35:02",
     "shipped": "2026-11-03T16:20:50",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -184792,7 +184544,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:36:04",
     "shipped": "2026-11-03T16:20:52",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.3,
@@ -184873,7 +184624,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:37:09",
     "shipped": "2026-11-03T16:20:52",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -185197,7 +184947,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:37:44",
     "shipped": "2026-11-03T16:20:54",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.4,
@@ -185282,7 +185031,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:43:21",
     "shipped": "2026-11-03T16:20:54",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.9,
@@ -185578,7 +185326,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:43:34",
     "shipped": "2026-11-03T16:20:56",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.8,
@@ -185889,7 +185636,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:38:32",
     "shipped": "2026-11-03T16:20:57",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.3,
@@ -186064,16 +185810,16 @@
    "id": "ktx",
    "name": "Kathalia",
    "kind": "zone",
-   "status": "shipped",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
    ],
    "iso2": "IN",
-   "people": 1263425,
+   "people": 809832,
    "origin": [
-    91.3111,
-    23.2261
+    91.4584,
+    23.2511
    ],
    "tz": "Asia/Dhaka",
    "utc_offset": 6,
@@ -186122,30 +185868,47 @@
      "Silachari",
      "Rupaichari",
      "Poangbari"
-    ]
+    ],
+    "hand_edit": {
+     "task": "T-6033",
+     "why": "Its people and center lay in Bangladesh's Comilla (Chauddagram): 432,000 people go back; center now Belonia's densest square km."
+    },
+    "rebuilt_for": "T-6033"
    },
    "solve_region": "assam",
    "run": {
-    "run_batch": "20261103-084339",
+    "run_batch": "20270102-023758",
+    "built": "2027-01-02T03:00:30",
+    "shipped": "2026-11-03T16:20:58",
+    "claim": "20270102-023758",
+    "rebuilt_from": "shipped",
+    "again": "Wikidata refused the count lookups (answers saved since, T-8749); dom and moj hit the gate's 600 s on a busy computer; Bangladesh's units were moved to the zones that hold them",
     "steps": {
-     "build": 49.2,
-     "stations": 0.9,
-     "places": 1.8,
-     "routes": 41.7,
-     "merge": 1.0,
-     "nocar": 2.6,
-     "everyday": 1.0
+     "build": 39.1,
+     "stations": 5.5,
+     "places": 3.1,
+     "routes": 44.1,
+     "merge": 1.5,
+     "everyday": 1.2
     },
-    "built": "2026-11-03T08:46:36",
+    "built_sha": {
+     "json_sha256": "161946e7b173f6ffad3bef60f371089c1fa85a09cfd82ca0c6d6e2c3b20e100d",
+     "bin_sha256": "e7ed5350597ddb61556ad6963084fe248194359b53fb2a74832792b8e9e91736"
+    },
+    "built_on": "64ee1c8915c1f24a",
+    "gated": "2027-01-02T03:06:48",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6106.2197265625",
+      "top_school_cell_pupils 6062.529296875",
       "drive_factor_median 2.1503379159523",
-      "road_snap_median_m 302.2"
+      "road_snap_median_m 396.7",
+      "fleet_range 1"
      ]
     },
-    "gated": "2026-11-03T10:00:15",
-    "shipped": "2026-11-03T16:20:58"
+    "gate_sha": {
+     "json_sha256": "161946e7b173f6ffad3bef60f371089c1fa85a09cfd82ca0c6d6e2c3b20e100d",
+     "bin_sha256": "e7ed5350597ddb61556ad6963084fe248194359b53fb2a74832792b8e9e91736"
+    }
    }
   },
   {
@@ -186210,7 +185973,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:39:48",
     "shipped": "2026-11-03T16:20:59",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -186583,7 +186345,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:41:13",
     "shipped": "2026-11-03T16:21:00",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -186683,7 +186444,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:42:55",
     "shipped": "2026-11-03T16:21:00",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -186850,7 +186610,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:43:57",
     "shipped": "2026-11-03T16:21:01",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -186971,7 +186730,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:44:05",
     "shipped": "2026-11-03T16:21:02",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -187063,7 +186821,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:44:29",
     "shipped": "2026-11-03T16:21:02",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.7,
@@ -187147,7 +186904,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:45:02",
     "shipped": "2026-11-03T16:21:02",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.8,
@@ -187230,7 +186986,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:51:33",
     "shipped": "2026-11-03T16:21:03",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.7,
@@ -187396,7 +187151,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:50:59",
     "shipped": "2026-11-03T16:21:04",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.5,
@@ -187501,7 +187255,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:46:00",
     "shipped": "2026-11-03T16:21:04",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.8,
@@ -187895,7 +187648,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:47:09",
     "shipped": "2026-11-03T16:21:06",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.7,
@@ -188049,7 +187801,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:48:26",
     "shipped": "2026-11-03T16:21:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.4,
@@ -188138,7 +187889,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:49:55",
     "shipped": "2026-11-03T16:21:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.7,
@@ -188291,7 +188041,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:50:49",
     "shipped": "2026-11-03T16:21:08",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.5,
@@ -188372,7 +188121,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:51:29",
     "shipped": "2026-11-03T16:21:08",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.9,
@@ -188460,7 +188208,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:51:55",
     "shipped": "2026-11-03T16:21:09",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -188559,7 +188306,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:52:53",
     "shipped": "2026-11-03T16:21:09",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -188791,7 +188537,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:57:58",
     "shipped": "2026-11-03T16:21:10",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.5,
@@ -188907,7 +188652,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:58:30",
     "shipped": "2026-11-03T16:21:11",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.3,
@@ -189129,7 +188873,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:53:58",
     "shipped": "2026-11-03T16:21:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -189220,7 +188963,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:54:54",
     "shipped": "2026-11-03T16:21:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.5,
@@ -189519,7 +189261,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:56:16",
     "shipped": "2026-11-03T16:21:14",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -189654,7 +189395,6 @@
     "built": "2027-01-01T23:58:01",
     "shipped": "2026-12-19T08:13:00",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 23.1,
      "stations": 5.3,
@@ -189738,7 +189478,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:58:50",
     "shipped": "2026-11-03T16:21:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.9,
@@ -189815,7 +189554,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:58:54",
     "shipped": "2026-11-03T16:21:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -189900,7 +189638,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:59:14",
     "shipped": "2026-11-03T16:21:16",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -190017,7 +189754,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-01T23:59:49",
     "shipped": "2026-11-03T16:21:16",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.7,
@@ -190099,7 +189835,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:04:41",
     "shipped": "2026-11-03T16:21:16",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.4,
@@ -190402,7 +190137,6 @@
     "built": "2027-01-02T00:04:52",
     "shipped": "2026-12-19T08:13:00",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 14.1,
      "stations": 2.8,
@@ -190479,7 +190213,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:00:25",
     "shipped": "2026-11-03T16:21:18",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.0,
@@ -190562,7 +190295,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:01:11",
     "shipped": "2026-11-03T16:21:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.3,
@@ -190722,7 +190454,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:01:55",
     "shipped": "2026-11-03T16:21:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.6,
@@ -190808,7 +190539,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:02:55",
     "shipped": "2026-11-03T16:21:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.5,
@@ -190891,7 +190621,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:03:57",
     "shipped": "2026-11-03T16:21:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -190988,7 +190717,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:04:51",
     "shipped": "2026-11-03T16:21:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -191153,7 +190881,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:05:35",
     "shipped": "2026-11-03T16:21:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -191322,7 +191049,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:06:43",
     "shipped": "2026-11-03T16:21:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.2,
@@ -191403,7 +191129,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:11:53",
     "shipped": "2026-11-03T16:21:23",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -191645,7 +191370,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:12:00",
     "shipped": "2026-11-03T16:21:24",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -191745,7 +191469,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:07:55",
     "shipped": "2026-11-03T16:21:24",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.8,
@@ -191829,7 +191552,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:09:05",
     "shipped": "2026-11-03T16:21:25",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.5,
@@ -192057,7 +191779,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:10:19",
     "shipped": "2026-11-03T16:21:26",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.9,
@@ -192214,7 +191935,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:11:21",
     "shipped": "2026-11-03T16:21:27",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -192421,7 +192141,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:12:13",
     "shipped": "2026-11-03T16:21:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.6,
@@ -192578,7 +192297,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:12:43",
     "shipped": "2026-11-03T16:21:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -192665,7 +192383,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:12:45",
     "shipped": "2026-11-03T16:21:29",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.5,
@@ -192771,7 +192488,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:13:27",
     "shipped": "2026-11-03T16:21:29",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.7,
@@ -193213,7 +192929,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:19:23",
     "shipped": "2026-11-03T16:21:31",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.6,
@@ -193513,7 +193228,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:18:47",
     "shipped": "2026-11-03T16:21:33",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -193612,7 +193326,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:14:17",
     "shipped": "2026-11-03T16:21:33",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.2,
@@ -193698,7 +193411,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:15:17",
     "shipped": "2026-11-03T16:21:33",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.8,
@@ -193862,7 +193574,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:16:03",
     "shipped": "2026-11-03T16:21:34",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.7,
@@ -193949,7 +193660,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:17:11",
     "shipped": "2026-11-03T16:21:35",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.7,
@@ -194064,7 +193774,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:18:10",
     "shipped": "2026-11-03T16:21:35",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.5,
@@ -194143,7 +193852,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:19:48",
     "shipped": "2026-11-03T16:21:35",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -194323,7 +194031,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:19:39",
     "shipped": "2026-11-03T16:21:36",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -194414,7 +194121,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:20:33",
     "shipped": "2026-11-03T16:21:37",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.3,
@@ -194566,7 +194272,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:26:23",
     "shipped": "2026-11-03T16:21:38",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -194729,7 +194434,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:26:06",
     "shipped": "2026-11-03T16:21:38",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -194893,7 +194597,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:21:31",
     "shipped": "2026-11-03T16:21:39",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -195207,7 +194910,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:22:30",
     "shipped": "2026-11-18T06:07:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.7,
@@ -195293,7 +194995,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:24:15",
     "shipped": "2026-11-03T16:21:41",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.4,
@@ -195395,7 +195096,7 @@
    "id": "mhd",
    "name": "Mahad",
    "kind": "zone",
-   "status": "planned",
+   "status": "gated",
    "region": "world",
    "countries": [
     "IND"
@@ -195451,19 +195152,35 @@
    },
    "solve_region": "maharashtra",
    "run": {
-    "run_batch": "20270101-134046",
-    "built": "2026-11-03T09:22:02",
+    "run_batch": "20270102-023758",
+    "built": "2027-01-02T03:11:23",
     "shipped": "2026-11-03T16:21:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
+    "claim": "20270102-023758",
+    "again": "Wikidata refused the count lookups (answers saved since, T-8749); dom and moj hit the gate's 600 s on a busy computer; Bangladesh's units were moved to the zones that hold them",
     "steps": {
-     "build": 30.700000000000003
+     "build": 15.3,
+     "stations": 5.2,
+     "places": 2.3,
+     "routes": 24.3,
+     "merge": 1.2,
+     "everyday": 1.0
     },
-    "failed": {
-     "stage": "build:build",
-     "reason": "build failed: \"json\"}, timeout=120,\n  File \"C:\\Users\\anita\\projects\\maps\\trainworld\\pipeline\\netget.py\", line 62, in request\n    r.raise_for_status()\n  File \"C:\\Users\\anita\\projects\\maps\\venv\\lib\\site-packages\\requests\\models.py\", line 1026, in raise_for_status\n    raise HTTPError(http_error_msg, response=self)\nrequests.exceptions.HTTPError: 403 Client Error: Forbidden for url: https://query.wikidata.org/sparql",
-     "at": "2027-01-02T00:25:51",
-     "ran_on": "b853f3a663edfa2a"
+    "built_sha": {
+     "json_sha256": "9af47614bc42a71f9345dea410b59b5c4826480961869d33005975f22b9793fc",
+     "bin_sha256": "a74ecea6e0fdc3dad1310026610e0b4ec835bea3b448ad82a0f98638d4f1176e"
+    },
+    "built_on": "d753d12694c5c37e",
+    "gated": "2027-01-02T03:20:46",
+    "gate": {
+     "warn": [
+      "top_school_cell_pupils 6204.14794921875",
+      "drive_factor_median 2.0518667734879767"
+     ]
+    },
+    "gate_sha": {
+     "json_sha256": "9af47614bc42a71f9345dea410b59b5c4826480961869d33005975f22b9793fc",
+     "bin_sha256": "a74ecea6e0fdc3dad1310026610e0b4ec835bea3b448ad82a0f98638d4f1176e"
     }
    }
   },
@@ -195519,7 +195236,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:26:53",
     "shipped": "2026-11-03T16:21:42",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -195606,7 +195322,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:26:49",
     "shipped": "2026-11-03T16:21:43",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.8,
@@ -195758,7 +195473,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:27:13",
     "shipped": "2026-11-03T16:21:43",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.6,
@@ -195918,7 +195632,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:27:47",
     "shipped": "2026-11-03T16:21:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.7,
@@ -196073,7 +195786,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:27:37",
     "shipped": "2026-11-03T16:21:45",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.9,
@@ -196154,7 +195866,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:34:31",
     "shipped": "2026-11-03T16:21:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.4,
@@ -196244,7 +195955,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:34:52",
     "shipped": "2026-11-03T16:21:46",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.1,
@@ -196406,7 +196116,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:28:42",
     "shipped": "2026-11-03T16:21:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -196637,7 +196346,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:29:49",
     "shipped": "2026-11-03T16:21:48",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.4,
@@ -196721,7 +196429,6 @@
     "built": "2027-01-02T00:30:58",
     "shipped": "2026-12-19T08:13:01",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 15.2,
      "stations": 2.4,
@@ -196801,7 +196508,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:32:23",
     "shipped": "2026-11-03T16:21:49",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.8,
@@ -196883,7 +196589,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:33:13",
     "shipped": "2026-11-03T16:21:49",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.8,
@@ -196966,7 +196671,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:34:05",
     "shipped": "2026-11-03T16:21:50",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -197175,7 +196879,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:35:08",
     "shipped": "2026-11-03T16:21:50",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.3,
@@ -197263,7 +196966,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:35:48",
     "shipped": "2026-11-03T16:21:51",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -197351,7 +197053,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:41:39",
     "shipped": "2026-11-03T16:21:51",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -197440,7 +197141,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:41:45",
     "shipped": "2026-11-03T16:21:52",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.5,
@@ -197623,7 +197323,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:36:36",
     "shipped": "2026-11-03T16:21:52",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.5,
@@ -197726,7 +197425,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:37:44",
     "shipped": "2026-11-03T16:21:53",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -197890,7 +197588,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:38:52",
     "shipped": "2026-11-03T16:21:54",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.8,
@@ -198056,7 +197753,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:40:35",
     "shipped": "2026-11-03T16:21:54",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.2,
@@ -198139,7 +197835,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:41:52",
     "shipped": "2026-11-03T16:21:55",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.0,
@@ -198216,7 +197911,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:42:23",
     "shipped": "2026-11-03T16:21:55",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -198423,7 +198117,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:42:26",
     "shipped": "2026-11-03T16:21:56",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -198669,7 +198362,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:42:59",
     "shipped": "2026-11-03T16:21:57",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.5,
@@ -198918,7 +198610,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:50:06",
     "shipped": "2026-11-03T16:21:58",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 55.2,
@@ -198995,7 +198686,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:49:48",
     "shipped": "2026-11-03T16:21:59",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.9,
@@ -199143,7 +198833,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:44:05",
     "shipped": "2026-11-03T16:22:00",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -199240,7 +198929,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:45:18",
     "shipped": "2026-11-03T16:22:00",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.2,
@@ -199466,7 +199154,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:46:15",
     "shipped": "2026-11-03T16:22:01",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.2,
@@ -199547,7 +199234,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:47:06",
     "shipped": "2026-11-03T16:22:02",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -199643,7 +199329,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:48:16",
     "shipped": "2026-11-03T16:22:02",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.7,
@@ -199865,7 +199550,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:49:54",
     "shipped": "2026-11-03T16:22:03",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 49.7,
@@ -200147,7 +199831,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:50:39",
     "shipped": "2026-11-18T06:07:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -200235,7 +199918,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:50:46",
     "shipped": "2026-11-03T16:22:05",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.9,
@@ -200597,7 +200279,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:56:38",
     "shipped": "2026-11-03T16:22:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.4,
@@ -200681,7 +200362,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:56:40",
     "shipped": "2026-11-03T16:22:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.5,
@@ -200905,7 +200585,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:52:14",
     "shipped": "2026-11-03T16:22:09",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.6,
@@ -201215,7 +200894,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:53:25",
     "shipped": "2026-12-19T08:13:04",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.2,
@@ -201294,7 +200972,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:54:06",
     "shipped": "2026-11-03T16:22:11",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -201547,7 +201224,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:54:51",
     "shipped": "2026-11-03T16:22:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.4,
@@ -201816,7 +201492,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:56:07",
     "shipped": "2026-11-03T16:22:13",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.3,
@@ -201957,7 +201632,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:57:17",
     "shipped": "2026-11-03T16:22:14",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.8,
@@ -202030,7 +201704,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:57:33",
     "shipped": "2026-11-03T16:22:14",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.3,
@@ -202109,7 +201782,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:57:31",
     "shipped": "2026-11-03T16:22:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 15.9,
@@ -202259,7 +201931,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:05:10",
     "shipped": "2026-11-03T16:22:16",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -202491,7 +202162,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:05:15",
     "shipped": "2026-11-03T16:22:17",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.9,
@@ -202575,7 +202245,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:58:32",
     "shipped": "2026-11-03T16:22:17",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 27.1,
@@ -202649,7 +202318,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T00:59:53",
     "shipped": "2026-11-03T16:22:18",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.4,
@@ -203080,7 +202748,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:00:48",
     "shipped": "2026-11-03T16:22:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -203183,7 +202850,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:01:42",
     "shipped": "2026-11-03T16:22:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.0,
@@ -203261,7 +202927,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:02:31",
     "shipped": "2026-11-03T16:22:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -203352,7 +203017,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:03:46",
     "shipped": "2026-11-03T16:22:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 29.7,
@@ -203433,7 +203097,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:04:52",
     "shipped": "2026-11-03T16:22:23",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.3,
@@ -203646,7 +203309,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:05:43",
     "shipped": "2026-11-03T16:22:24",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.0,
@@ -203720,7 +203382,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:12:24",
     "shipped": "2026-11-03T16:22:24",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.7,
@@ -399147,7 +398808,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:12:12",
     "shipped": "2026-11-20T10:20:11",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.1,
@@ -400207,7 +399867,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:06:49",
     "shipped": "2026-11-20T10:20:23",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.3,
@@ -400383,7 +400042,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:08:23",
     "shipped": "2026-11-20T10:20:25",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.3,
@@ -400668,7 +400326,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:09:19",
     "shipped": "2026-11-20T10:20:27",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 13.4,
@@ -402277,7 +401934,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:10:43",
     "shipped": "2026-11-20T10:20:45",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -402854,7 +402510,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:11:58",
     "shipped": "2026-11-20T10:20:52",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.7,
@@ -403694,7 +403349,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:12:49",
     "shipped": "2026-11-20T10:21:03",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.3,
@@ -403966,7 +403620,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:12:55",
     "shipped": "2026-11-20T10:21:06",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.1,
@@ -404240,7 +403893,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:13:05",
     "shipped": "2026-11-20T10:21:09",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.3,
@@ -404859,7 +404511,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:19:01",
     "shipped": "2026-11-20T10:21:17",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.9,
@@ -404943,7 +404594,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:19:04",
     "shipped": "2026-11-20T10:21:18",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.5,
@@ -405210,7 +404860,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:13:41",
     "shipped": "2026-11-20T10:21:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 10.2,
@@ -405290,7 +404939,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:14:18",
     "shipped": "2026-11-20T10:21:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 9.7,
@@ -405762,7 +405410,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:14:54",
     "shipped": "2026-11-20T10:21:27",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.8,
@@ -406096,7 +405743,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:15:33",
     "shipped": "2026-11-20T10:21:31",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 8.6,
@@ -406243,7 +405889,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:16:09",
     "shipped": "2026-11-20T10:21:33",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -406587,7 +406232,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:16:47",
     "shipped": "2026-11-20T10:21:37",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 10.9,
@@ -406863,7 +406507,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:17:44",
     "shipped": "2026-11-20T10:21:40",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.5,
@@ -407030,7 +406673,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:19:19",
     "shipped": "2026-11-20T10:21:41",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 28.8,
@@ -407185,7 +406827,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:25:39",
     "shipped": "2026-11-20T10:21:43",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 34.0,
@@ -407355,7 +406996,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:25:48",
     "shipped": "2026-11-20T10:21:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 41.7,
@@ -407437,7 +407077,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:20:07",
     "shipped": "2026-11-20T10:21:45",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -407589,7 +407228,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:20:56",
     "shipped": "2026-11-20T10:21:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.9,
@@ -407806,7 +407444,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:21:48",
     "shipped": "2026-12-19T14:54:50",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 10.4,
@@ -408011,7 +407648,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:22:32",
     "shipped": "2026-11-20T10:21:51",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.9,
@@ -409006,7 +408642,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:23:09",
     "shipped": "2026-11-20T10:22:03",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 10.7,
@@ -409146,7 +408781,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:24:14",
     "shipped": "2026-11-20T10:22:05",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.7,
@@ -409290,7 +408924,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:25:21",
     "shipped": "2026-11-20T10:22:07",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.4,
@@ -409519,7 +409152,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:26:26",
     "shipped": "2026-11-20T10:22:09",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 20.6,
@@ -409600,7 +409232,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:31:51",
     "shipped": "2026-11-20T10:22:10",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.5,
@@ -409806,7 +409437,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:31:48",
     "shipped": "2026-11-20T10:22:12",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.2,
@@ -410079,7 +409709,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:26:59",
     "shipped": "2026-11-20T10:22:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 8.8,
@@ -410180,7 +409809,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:29:16",
     "shipped": "2026-11-20T10:22:16",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 37.8,
@@ -410452,7 +410080,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:29:53",
     "shipped": "2026-11-20T10:22:19",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 9.1,
@@ -410527,7 +410154,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:30:44",
     "shipped": "2026-11-20T10:22:20",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.6,
@@ -410605,7 +410231,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:31:39",
     "shipped": "2026-11-20T10:22:21",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.5,
@@ -410804,7 +410429,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:32:19",
     "shipped": "2026-11-20T10:22:23",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -410938,7 +410562,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:32:36",
     "shipped": "2026-11-20T10:22:24",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 12.5,
@@ -411031,7 +410654,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:32:45",
     "shipped": "2026-11-20T10:22:25",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 23.3,
@@ -411319,7 +410941,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:39:32",
     "shipped": "2026-11-20T10:22:27",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 18.7,
@@ -411399,7 +411020,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:39:30",
     "shipped": "2026-11-20T10:22:28",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 26.7,
@@ -411550,7 +411170,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:33:32",
     "shipped": "2026-11-20T10:22:29",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 19.7,
@@ -413601,7 +413220,6 @@
     "built": "2027-01-02T01:45:49",
     "shipped": "2026-12-12T04:27:54",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "cha",
@@ -413637,7 +413255,8 @@
     "gate_sha": {
      "json_sha256": "11eb28478c402ba5f9453ef2628ccdb0a4a65005bd0ab4c0e9562da342acf9d5",
      "bin_sha256": "d2321f2eb2048b2a5698b00f7a8790dbe9f22b5be6152704d1eccc83f0be4eb3"
-    }
+    },
+    "claim": "20270102-023758"
    }
   },
   {
@@ -413964,7 +413583,6 @@
     "built": "2027-01-02T01:40:12",
     "shipped": "2026-12-12T04:27:45",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 15.6,
      "stations": 4.7,
@@ -415048,7 +414666,6 @@
     "built": "2027-01-02T01:40:12",
     "shipped": "2026-12-12T04:27:50",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "gib",
@@ -415218,7 +414835,6 @@
     "built": "2027-01-02T01:41:11",
     "shipped": "2026-12-12T04:27:51",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 21.4,
      "stations": 8.0,
@@ -415755,7 +415371,6 @@
     "built": "2027-01-02T01:41:08",
     "shipped": "2026-12-12T04:27:54",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 19.9,
      "stations": 4.8,
@@ -415927,7 +415542,6 @@
     "built": "2027-01-02T01:41:59",
     "shipped": "2026-12-12T04:27:55",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 22.2,
      "stations": 6.0,
@@ -419268,7 +418882,6 @@
     "built": "2027-01-02T01:41:52",
     "shipped": "2026-12-12T04:28:19",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 18.6,
      "stations": 1.9,
@@ -419430,7 +419043,6 @@
     "built": "2027-01-02T01:47:43",
     "shipped": "2026-12-12T04:28:19",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 21.6,
      "stations": 5.7,
@@ -419952,11 +419564,10 @@
     "rebuilt_for": "T-6033"
    },
    "run": {
-    "run_batch": "20270101-134046",
-    "built": "2027-01-02T01:47:44",
+    "run_batch": "20270102-023758",
+    "built": "2027-01-02T03:01:03",
     "shipped": "2026-12-12T04:28:17",
-    "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
+    "rebuilt_from": "gated",
     "moves": [
      {
       "from": "mdf",
@@ -419967,28 +419578,30 @@
       ]
      }
     ],
+    "claim": "20270102-023758",
+    "again": "Wikidata refused the count lookups (answers saved since, T-8749); dom and moj hit the gate's 600 s on a busy computer; Bangladesh's units were moved to the zones that hold them",
     "steps": {
-     "build": 22.9,
-     "stations": 3.9,
-     "places": 2.4,
-     "routes": 16.2,
-     "merge": 1.3,
-     "everyday": 1.5
+     "build": 21.3,
+     "stations": 3.8,
+     "places": 2.6,
+     "routes": 15.6,
+     "merge": 2.2,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "cc227b6a2d07b829218ed4b42242e412ec8c21620ee40a1d9beeda918991cd99",
-     "bin_sha256": "4f6ad2c830c8bc1eae4cdc05ff6c495551b55902af18771b36269165b1c99391"
+     "json_sha256": "f12bc0ed23de867a568f9f2c3899548fb38523b5bf9a8699b6ffe199a8ff773f",
+     "bin_sha256": "038a6f5fe26df6af4cd0baf3d33fde5961923cfa7f82454efdc1468e0e3a8fe0"
     },
     "built_on": "6fb7bfd3442864ff",
-    "gated": "2027-01-02T01:53:42",
+    "gated": "2027-01-02T03:06:48",
     "gate": {
      "warn": [
-      "top_school_cell_pupils 6042.3447265625"
+      "top_school_cell_pupils 6042.345703125"
      ]
     },
     "gate_sha": {
-     "json_sha256": "cc227b6a2d07b829218ed4b42242e412ec8c21620ee40a1d9beeda918991cd99",
-     "bin_sha256": "4f6ad2c830c8bc1eae4cdc05ff6c495551b55902af18771b36269165b1c99391"
+     "json_sha256": "f12bc0ed23de867a568f9f2c3899548fb38523b5bf9a8699b6ffe199a8ff773f",
+     "bin_sha256": "038a6f5fe26df6af4cd0baf3d33fde5961923cfa7f82454efdc1468e0e3a8fe0"
     }
    }
   },
@@ -420964,7 +420577,6 @@
     "built": "2027-01-02T01:46:57",
     "shipped": "2026-12-12T04:28:35",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "kis",
@@ -421006,7 +420618,8 @@
     "gate_sha": {
      "json_sha256": "ec36c6a65d5ab9baa0763d8f9d0cd57d9ff07d7d2667d03e2e8bfe3b118d90e9",
      "bin_sha256": "968ebc28cf500ee3fc63dd2fb491d3e089ec683134c0318b381b0330e0ee65dc"
-    }
+    },
+    "claim": "20270102-023758"
    }
   },
   {
@@ -421484,7 +421097,6 @@
     "built": "2027-01-02T01:47:32",
     "shipped": "2026-12-12T04:28:25",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 16.2,
      "stations": 2.0,
@@ -422326,7 +421938,6 @@
     "built": "2027-01-02T01:48:09",
     "shipped": "2026-12-12T04:28:30",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 16.2,
      "stations": 2.2,
@@ -423685,7 +423296,6 @@
     "built": "2027-01-02T01:48:21",
     "shipped": "2026-12-12T04:28:39",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 16.0,
      "stations": 2.3,
@@ -423834,7 +423444,6 @@
     "built": "2027-01-02T01:48:39",
     "shipped": "2026-12-12T04:28:40",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "sym",
@@ -424373,7 +423982,6 @@
     "built": "2027-01-02T01:48:50",
     "shipped": "2026-12-12T04:28:46",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 16.4,
      "stations": 5.2,
@@ -424622,7 +424230,6 @@
     "built": "2027-01-02T01:48:59",
     "shipped": "2026-12-12T04:28:51",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 15.6,
      "stations": 4.3,
@@ -424852,7 +424459,6 @@
     "built": "2027-01-02T01:49:12",
     "shipped": "2026-12-12T04:28:47",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 14.3,
      "stations": 2.1,
@@ -424884,7 +424490,7 @@
    "id": "moj",
    "name": "Morrelganj",
    "kind": "zone",
-   "status": "parked",
+   "status": "gated",
    "region": "world",
    "countries": [
     "BGD"
@@ -424995,7 +424601,6 @@
     "built": "2027-01-02T01:55:16",
     "shipped": "2026-12-12T04:28:48",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 24.8,
      "stations": 20.1,
@@ -425009,18 +424614,18 @@
      "bin_sha256": "3b674ae8686585c59e2f2c521c6d85c9aee5a2d9a511d38050d51e56c1280d46"
     },
     "built_on": "b9af907426bf9c7c",
-    "reason": "gate: browser None failed: game took over 600 s\n    at openPage (file:///C:/Users/anita/projects/maps/trainworld/checks/city-browser.mjs:287:25)\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at process.processImmediate (node:internal/timers:452:9)\n    at process.callbackTrampoline (node:internal/async_hooks:130:17)\n    at async file:///C:/Users/anita/projects/maps/trainworld/checks/city-browser.mjs:432:15",
     "gate": {
-     "fail": [
-      "browser None failed: game took over 600 s\n    at openPage (file:///C:/Users/anita/projects/maps/trainworld/checks/city-browser.mjs:287:25)\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at process.processImmediate (node:internal/timers:452:9)\n    at process.callbackTrampoline (node:internal/async_hooks:130:17)\n    at async file:///C:/Users/anita/projects/maps/trainworld/checks/city-browser.mjs:432:15"
-     ],
      "warn": [
       "top_school_cell_pupils 6000.0",
       "drive_factor_median 2.0841789734955687"
      ]
     },
-    "parked": "2027-01-02T02:17:04",
-    "ran_on": "13d43e60edc30fc1"
+    "claim": "20270102-023758",
+    "gated": "2027-01-02T03:06:48",
+    "gate_sha": {
+     "json_sha256": "41baf0e458c719c5acaf0359085df95a8ec555b5c55e96b902fcdd19bee78d4e",
+     "bin_sha256": "3b674ae8686585c59e2f2c521c6d85c9aee5a2d9a511d38050d51e56c1280d46"
+    }
    }
   },
   {
@@ -425376,7 +424981,6 @@
     "built": "2027-01-02T01:55:02",
     "shipped": "2026-12-12T04:28:50",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 19.3,
      "stations": 4.3,
@@ -425851,7 +425455,6 @@
     "built": "2027-01-02T01:49:45",
     "shipped": "2026-12-12T04:29:00",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 14.3,
      "stations": 2.2,
@@ -426513,7 +426116,6 @@
     "built": "2027-01-02T01:50:22",
     "shipped": "2026-12-12T04:28:59",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "gib",
@@ -427304,7 +426906,6 @@
     "built": "2027-01-02T01:51:01",
     "shipped": "2026-12-12T04:29:04",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 15.8,
      "stations": 2.8,
@@ -427421,7 +427022,6 @@
     "built": "2027-01-02T01:52:20",
     "shipped": "2026-12-12T04:29:05",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "moves": [
      {
       "from": "sym",
@@ -427550,7 +427150,6 @@
     "built": "2027-01-02T01:53:04",
     "shipped": "2026-12-12T04:29:06",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 19.2,
      "stations": 3.1,
@@ -427816,7 +427415,6 @@
     "built": "2027-01-02T01:53:51",
     "shipped": "2026-12-12T04:29:07",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 23.3,
      "stations": 4.4,
@@ -428717,7 +428315,6 @@
     "built": "2027-01-02T01:54:35",
     "shipped": "2026-12-12T04:29:14",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 20.1,
      "stations": 4.1,
@@ -429072,7 +428669,6 @@
     "built": "2027-01-02T01:55:30",
     "shipped": "2026-12-12T04:29:18",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 23.1,
      "stations": 9.1,
@@ -429169,11 +428765,10 @@
     }
    },
    "run": {
-    "run_batch": "20270101-134046",
-    "built": "2027-01-02T02:00:18",
+    "run_batch": "20270102-023758",
+    "built": "2027-01-02T03:01:03",
     "shipped": "2026-12-12T04:29:19",
-    "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
+    "rebuilt_from": "gated",
     "moves": [
      {
       "from": "kmg",
@@ -429192,20 +428787,22 @@
       ]
      }
     ],
+    "claim": "20270102-023758",
+    "again": "Wikidata refused the count lookups (answers saved since, T-8749); dom and moj hit the gate's 600 s on a busy computer; Bangladesh's units were moved to the zones that hold them",
     "steps": {
-     "build": 14.9,
-     "stations": 1.9,
+     "build": 14.2,
+     "stations": 2.2,
      "places": 2.3,
-     "routes": 8.3,
-     "merge": 1.1,
-     "everyday": 1.2
+     "routes": 9.5,
+     "merge": 1.6,
+     "everyday": 1.3
     },
     "built_sha": {
-     "json_sha256": "0bd9d5ce7724eb004414248ba893d8a9902c5ea8fb6b3f53bb836ef1c163cf62",
+     "json_sha256": "b87ca7b47f090c37fc127379d9cb8c94d0cca6532f046a4ed5f792feeecebe69",
      "bin_sha256": "0a6bbc685e8d1fc486932144686102dba98215075c5ca5b137cd7e99b7cf1877"
     },
-    "built_on": "a0c97c65cb6a5872",
-    "gated": "2027-01-02T02:16:29",
+    "built_on": "017005223a8ef05a",
+    "gated": "2027-01-02T03:06:48",
     "gate": {
      "warn": [
       "university_rate 0.0",
@@ -429215,7 +428812,7 @@
      ]
     },
     "gate_sha": {
-     "json_sha256": "0bd9d5ce7724eb004414248ba893d8a9902c5ea8fb6b3f53bb836ef1c163cf62",
+     "json_sha256": "b87ca7b47f090c37fc127379d9cb8c94d0cca6532f046a4ed5f792feeecebe69",
      "bin_sha256": "0a6bbc685e8d1fc486932144686102dba98215075c5ca5b137cd7e99b7cf1877"
     }
    }
@@ -429297,7 +428894,6 @@
     "built": "2027-01-02T02:00:17",
     "shipped": "2026-12-12T04:29:20",
     "rebuilt_from": "shipped",
-    "claim": "20270101-134046",
     "steps": {
      "build": 15.6,
      "stations": 2.1,
@@ -432576,7 +432172,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T02:13:13",
     "shipped": "2026-11-22T03:15:47",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.3,
@@ -433068,7 +432663,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T02:13:45",
     "shipped": "2026-11-22T03:15:51",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 11.3,
@@ -433347,7 +432941,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T02:14:24",
     "shipped": "2026-11-22T03:15:53",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.1,
@@ -466374,7 +465967,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:56:46",
     "shipped": "2026-12-24T20:54:11",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 21.0,
@@ -466761,7 +466353,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:57:44",
     "shipped": "2026-12-24T20:54:15",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.4,
@@ -466915,7 +466506,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T01:58:35",
     "shipped": "2026-12-24T20:54:16",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.3,
@@ -467145,7 +466735,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T02:00:18",
     "shipped": "2026-12-24T20:54:18",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -467493,7 +467082,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T02:01:36",
     "shipped": "2026-12-24T20:54:22",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "moves": [
      {
@@ -467678,7 +467266,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T02:01:32",
     "shipped": "2026-12-24T20:54:23",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 24.6,
@@ -467944,7 +467531,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T02:01:11",
     "shipped": "2026-12-24T20:54:29",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 14.0,
@@ -468221,7 +467807,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T02:02:04",
     "shipped": "2026-12-24T20:54:35",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 16.2,
@@ -468648,7 +468233,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T02:04:53",
     "shipped": "2026-12-24T20:54:39",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 17.4,
@@ -469063,7 +468647,6 @@
     "run_batch": "20270101-134046",
     "built": "2027-01-02T02:03:49",
     "shipped": "2026-12-24T20:54:44",
-    "claim": "20270101-134046",
     "rebuilt_from": "shipped",
     "steps": {
      "build": 25.9,
