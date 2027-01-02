@@ -99,6 +99,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
+- T-8775 [P2] {L:small-fixes} Show the lost graphics box above open windows
+  - Context: notes/T-7628-leaderboard.md point 4, certain from the code: with a window open (leaderboard, saves) the box sits behind it, Submit feedback can't be clicked and Esc is blocked. Same task: the kept graphics loss line names the open window or none, so the next report tells chance from cause. No player text.
+  - Goal: When the box comes, open windows close and its button and keys work; reports name the window
 - T-4242 [P2] {L:timetables} {waits:T-8763 and T-8764 on master} Weekend riders follow weekend trains
   - Context: Her yes 01-01 19:33. A setting, off by default, not on phones. Plan notes/T-4242-plan.md: landings 1 (T-8764) and 2 (T-8763) first; 3, weekend riders calculated on weekend trains (Opus, 280 min), and 4, the control in Settings, are this task.
   - Goal: With the setting on, weekend riders follow each line's weekend trains; off, every figure is today's
