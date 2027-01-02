@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8234 [P3] {L:passing-tracks} Trains trap each other on single track (2027-01-02): closed without code: On master since 5:20: trains no longer block each other on single track, a late train turning back partway stands at least a minute. Connor's save 6 vanished trains to 0. The queue over a crossing was counted and isn't worth a rule (T-8783).
+- T-8740 [P3] {L:steam} Real railways packed per country for the download (2027-01-02): offline_layers.py packs a country's real railways from held files, with only OpenStreetMap names and places; 10 tests pass. Hills: T-8791, reading: T-8792. Close check (Neon): done.
 - T-8748 [P3] {L:timetables} A weekend timetable no longer stops weekday waits (2027-01-02): closed without code: On master, 4c7ecc14d: a weekend timetable on one line no longer clears weekday passing waits for slower lines.
 - T-8770 [P2] {L:track-rework} Monorail can go underground (2027-01-02): closed without code: On master, 0e1dfe744: monorail track and stations can go underground at train track's price there.
 - T-8783 [P3] {L:track-rework} Trains in a ring of waits on single track (2027-01-02): closed without code: Counted on three saves with T-8234 in: no ring of trains, and crossings are blocked mostly where a platform lies over them. What makes trains vanish is T-8797. notes/T-8783-signals.md.

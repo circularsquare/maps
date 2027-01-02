@@ -138,3 +138,8 @@ Changelog: "trains no longer block each other on single track where they turn ba
 Estimate: 90 minutes to landed (T-8170 took 150, T-7125 30, same function). Builder: Opus, or Neon with an Opus review: a wrong order here is quiet.
 
 VERDICT: simplest
+
+## Calls made mid-build (orchestrator, 01-01 and 01-02, written down 01-02 after the landing)
+1. **The wider trap rule** (`against` in trainGuard.ts): a train doesn't enter while another on single track, or waiting since before it, needs any of the same track the other way before it can stand clear. Asked by the builder with its figures (Connor's save 6 dropped to 0, 1,000 layouts 420 to 3; the plan's rule 1 and 24), yes given. Expected result of "a branch the other doesn't need": under 30 s to under 120 s.
+2. **The sim sends each run's own passes** (`guard_singles`, `Capacity::single_passes`, `key_ways`; the plan had said no Rust): asked for by Astra's first review, "export each run entry's actual capacity stretch and direction once", since the guard's own working out held trains for single track they weren't on.
+3. **`holdForPlaces`** lets in the trains a waiting train waits for, before those queued for the platform: point 4 of Astra's second review, without it the standoff returns.

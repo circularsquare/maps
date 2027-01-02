@@ -111,29 +111,26 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8532 [P3] {L:steam} {waits:world data's runs after 0.6, which rebuild the same files} Replace data a paid download may not ship
   - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound stays: its original is CC0 (plan, landing 1); only its credit lines change, with T-8531.
   - Goal: Nothing in a paid download has a licence that forbids it
-- T-8740 [P3] {L:steam} Real railways packed per country for the download
-  - Context: notes/T-8740-plan.md, landing 1: tools/offline_layers.py plan, rails and check, from noritetsu's held files, no download. Only OpenStreetMap's names and places go in.
-  - Goal: A country's real railways are packed from held files, with only OpenStreetMap's names and places
 - T-8741 [P3] {L:steam} Free satellite pictures are made for one country
-  - Context: Hong Kong is made and looked at, then Puerto Rico
+  - Context: Hong Kong is made again at the better quality, then Puerto Rico
   - Goal: One country's tiles to zoom 14 look like the samples, with size and time measured
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
 - T-8753 [P3] {L:steam} The downloadable game is packed into an installer for Windows
   - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list. The page put in desktop/dist/ must be without the lines deploy.py puts ahead of the doctype, or the app refuses it. Plan: notes/T-8753-plan.md
   - Goal: One file a player downloads, installs and plays with
-- T-8772 [P3] {L:steam} {after:T-8740} Offline play window picks and downloads places
+- T-8772 [P3] {L:steam} Offline play window picks and downloads places
   - Context: Landing 7 of notes/T-3853-plan.md; pictures and strings in notes/T-8735-design.md, Anita's yes 01-01 ('yes offline play'). Satellite is one tick. Downloads carry on closed and by themselves after a lost connection; one Update for all. Needs a plan, and the land between zones for whole countries.
   - Goal: A player picks cities or a country, sees the size, downloads and plays them offline
 - T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded
   - Context: Landings in notes/T-8773-plan.md: 1 Construct never asks about water (for everyone, can start now), 2a and 2b leave pieces out by zone, 3 no waiting for missing water, 4 shade and messages. Anita 01-01: build the rest, leave out what has a part in a zone that isn't downloaded. Plan: notes/T-8773-plan.md
   - Goal: Blueprint past the edge stays until its place is downloaded, and then it can be constructed
-- T-8791 [P3] {L:steam} {after:T-8740} Hills packed per zone for the download
+- T-8791 [P3] {L:steam} Hills packed per zone for the download
   - Context: notes/T-8740-plan.md, landing 2: hills and their check in tools/offline_layers.py, zoom 0 to 12, one SQLite file a zone. Waits for Anita's yes to fetch 23 MB (Singapore, Toronto), a-2027-01-02-4. Japan and the world are not in it.
   - Goal: Singapore's and Toronto's hills are in one checked file each, exact to an eighth of a metre
 - T-8792 [P3] {L:steam} {after:T-8753} Downloaded game reads packed hills and railways from disk
   - Context: notes/T-8740-plan.md, section 4: one lookup in desktop/files.cjs for the tile files of hills, later the satellite's too. Try Electron's built-in SQLite and the exact heights first. After the hills task and T-8753. Claude builder.
   - Goal: With Toronto on disk and every web host refused, its hills, real track, stations and snapping work
-- T-8793 [P3] {L:steam} {after:T-8740} Street map packed per zone for the download
+- T-8793 [P3] {L:steam} Street map packed per zone for the download
   - Context: notes/T-8772-plan.md. OpenFreeMap's tiles, only the layers the game reads, zoom 0 to 14, in the tile file of T-8740, 40 km around a zone where no other zone lies, a world file to about zoom 6. Singapore first, about 14 MB in 660 tiles: needs Anita's yes. Neon, one Opus review of the layers.
   - Goal: Singapore's streets, water and names are in one checked file, and the game draws and routes as online
 - T-8794 [P3] {L:steam} {after:T-8741} Satellite pictures cut per zone for the download
@@ -220,9 +217,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8205 [P3] {L:other-modes} {waits:T-8687 and T-8684 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
-- T-8234 [P3] {L:passing-tracks} Trains trap each other on single track
-  - Context: Two players: Qiufen at a switchback, Connor at Braintree with a save (Discord 1586381753667428384). Trains stand facing each other for good. Same landing: a late train turning back partway leaves at once, its turnaround cut to nothing. Anita 01-01: clear fixes first. Plan and check (pass, fixes in): notes/T-8234-plan.md
-  - Goal: No two trains wait for each other on single track, and a late train turning back partway stands at least 60 s
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
@@ -492,7 +486,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit (taking, 2027-01-02, agent splitplat)
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8781 [P2] {L:track-rework} {after:T-8234} A train reversing partway stands fully on its platform
+- T-8781 [P2] {L:track-rework} A train reversing partway stands fully on its platform
   - Context: Qiufen, Discord 01-01, picture 1: the train's front stops at the platform's middle and half the train stands outside. Line ends already draw this right. Plan and check: notes/T-8781-plan.md, after T-8234 (same guard function). Anita 01-01: clear fixes first
   - Goal: A train reversing partway stands centred on its platform, as far as built track goes on past the stop
 - T-8782 [P3] {L:track-rework} {waits:a talk with Anita, later (hers 01-01)} Trains wait at a waypoint past their last station
