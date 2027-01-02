@@ -128,7 +128,8 @@ Can be left out of the first version without a player missing it: landing 7, a f
 - `trainworld/tools/deploy.py#main`
 - `trainworld/docs/code-map.md`
 
-Done: `venv/Scripts/python.exe trainworld/tools/test_offline_list.py`. On a made-up staged release of four zones: a neighbour at 4 km comes whole, at 20 km in part, at 40 km not at all; a file changed by one byte changes its SHA-256; a zone missing from a layer stops it; a missing layer is named; two runs give equal files; with `--dry-run` deploy uploads nothing. Then by the orchestrator on the newest staged release: totals for Singapore, Toronto, New York and Japan beside `place_sizes.txt`, every difference explained by the 40 km of ground.
+## Done, landing 1
+`venv/Scripts/python.exe trainworld/tools/test_offline_list.py`. On a made-up staged release of four zones: a neighbour at 4 km comes whole, at 20 km in part, at 40 km not at all; a file changed by one byte changes its SHA-256; a zone missing from a layer stops it; a missing layer is named; two runs give equal files; with `--dry-run` deploy uploads nothing. Then by the orchestrator on the newest staged release: totals for Singapore, Toronto, New York and Japan beside `place_sizes.txt`, every difference explained by the 40 km of ground.
 
 ## Later landings' files
 **2.** `trainworld/desktop/places.cjs` (new), `trainworld/desktop/places.test.mjs` (new; cites docs/code-map.md "## desktop/: the downloadable game"), `trainworld/docs/code-map.md`.
