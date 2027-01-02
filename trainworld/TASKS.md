@@ -573,7 +573,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts
   - Context: Seen 01-01 on ttcm's save in a dev run (T-8733): after bursts of stop edits the T-4214 check logs that the patched rows differ from the state's, line N's paths, with and without the straight-line repair. Not looked into. Start from the code; earlier case T-5155.
   - Goal: The check stays silent after a burst of edits, so a line never draws on an old path until the next full state
-- T-8784 [P2] {L:edit-speed} Trains stay on their drawn line after quick edits
+- T-8784 [P2] {L:edit-speed} Trains stay on their drawn line after quick edits (taking, 2027-01-01, agent bandkeep)
   - Context: Cause found and replayed: how far sideways a train sits on its colored line is kept without checking that its sample places are still the same (since T-6076, in 0.6). Under 1 mm in the replay, maybe more on curves. Plan: notes/T-8784-plan.md. T-4149 is T-8785, T-4460 goes with T-8234.
   - Goal: After a burst of edits the kept values equal a whole new build, so trains sit on their line
 - T-8785 [P3] {L:edit-speed} {after:T-8784} Find why the T-4149 samples check speaks after bursts
