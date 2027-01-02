@@ -99,9 +99,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
-- T-8775 [P2] {L:small-fixes} Show the lost graphics box above open windows
-  - Context: notes/T-7628-leaderboard.md point 4, certain from the code: with a window open (leaderboard, saves) the box sits behind it, Submit feedback can't be clicked and Esc is blocked. The box becomes a modal like every window, open windows stay under it with their text; the kept loss line names them. No player text. Plan: notes/T-8775-plan.md
-  - Goal: When the box comes it is on top and its button and keys work; reports name the open window
 - T-4242 [P2] {L:timetables} {waits:T-8763 on master} Weekend riders follow weekend trains
   - Context: Her yes 01-01 19:33. A setting, off by default, not on phones. Plan notes/T-4242-plan.md: landings 1 (T-8764) and 2 (T-8763) first; 3, weekend riders calculated on weekend trains (Opus, 280 min), and 4, the control in Settings, are this task.
   - Goal: With the setting on, weekend riders follow each line's weekend trains; off, every figure is today's
@@ -121,20 +118,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8532 [P3] {L:steam} {waits:world data's runs after 0.6, which rebuild the same files} Replace data a paid download may not ship
   - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound stays: its original is CC0 (plan, landing 1); only its credit lines change, with T-8531.
   - Goal: Nothing in a paid download has a licence that forbids it
-- T-8736 [P3] {L:steam} The downloadable game's own window opens the game
-  - Context: Landings 2 and 5 of notes/T-3853-plan.md: the street map's address as a page setting, then the Electron app. Windows and Linux first, no Mac (Anita 01-01: 'um. okay'). Her 01-01: pack satellite, hill shading and real railways into each region's download too, ideally in the first release. Plan first: sizes per region and whether each licence allows it.
-  - Goal: A Windows program opens the game, plays with internet, and keeps its saves after closing
-- T-8739 [P3] {L:steam} One page setting for every file address the game uses
-  - Context: From notes/T-8736-plan.md: satellite, hills, railways and the street map each have their own address in the code, so an app can't answer from disk. One setting in the page names them all. 35 to 50 minutes.
-  - Goal: The downloadable game can serve every map layer itself; the website does as today
-- T-8740 [P3] {L:steam} {waits:T-8739, which gives every layer one address} Hills and real railways packed per place for the download
+- T-8740 [P3] {L:steam} Hills and real railways packed per place for the download
   - Context: notes/T-8736-plan.md: hills at zoom 12 (1 MB Singapore, 28 MB New York), railways per country (up to 49 MB). Try the hill packer on Singapore and Toronto first; read the railway sources' terms that are unread. Anita 01-01 wants them in the first release.
   - Goal: A downloaded place has its hills and real railways without internet, within the licences
 - T-8741 [P3] {L:steam} Free satellite pictures are made for one country
   - Context: Rule settled and seams hidden (notes/T-8741.md; Anita 01-01 'yes this is fine. can have the 2 versions'). Left: the program that makes the tiles, tried on one country here, before the whole world on a rented machine (10-15 hours, about 14-32 dollars, her own yes) and after Earth Genome has answered her message.
   - Goal: One country's tiles to zoom 14 look like the samples, with size and time measured
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
-- T-8753 [P3] {L:steam} {after:T-8736} {waits:T-8736 (Anita 01-01 19:10: start unsigned, both packing tools may be downloaded)} The downloadable game is packed into an installer for Windows
+- T-8753 [P3] {L:steam} The downloadable game is packed into an installer for Windows
   - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list. The page put in desktop/dist/ must be without the lines deploy.py puts ahead of the doctype, or the app refuses it. Plan: notes/T-8753-plan.md
   - Goal: One file a player downloads, installs and plays with
 - T-8772 [P3] {L:steam} {after:T-8740} Offline play window picks and downloads places
@@ -247,9 +238,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8721 [P3] {L:community} {waits:T-8719: one server change for both, when friends comes back} Take back a sent friend request
   - Context: From T-8718's builder: the server's DELETE (twFriendDrop, shonei-server trainworld_friends.go) refuses a person you asked, so a request sent by mistake stays 30 days. Goes with the next server deploy.
   - Goal: A Request sent row can be taken back.
-- T-8769 [P2] {L:community} Taking turns covers other games, leaving and signing out
-  - Context: Landing 4 of notes/T-5138-A5-plan.md, after T-8720 (landing 3). Start menu, leaving and closing, map gone, sharing stopped, sign-out, deleted account, second tab, rename and delete. Shared maps stay switched off. Plan: notes/T-8769-plan.md
-  - Goal: However a shared game is left or taken away, every edit is in the newest version or in an own copy
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
   - Context: Counted 12-28 on 0.5.2 and 0.5.2.1 (notes/T-7628-after-0.5.2.md): 201 losses in play in 28,285 plays on computers, 7.1 per 1,000, as before; the lighter settings after a loss did not help. The jump at start is better counting. The next fix is the whole network draw after an edit. Count again two days after the update that carries it.
   - Goal: 12 or fewer losses in 3,000 plays, and no player stuck in a loop
@@ -376,7 +364,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8318 [P3] {L:buses} Double decker buses
   - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Real figures, articulated too: research/bus-types.md; her reference is Mexico City. All bus types at one speed is fine (hers, 12-31). She sees prices and sizes first.
   - Goal: A bus line can run double deckers, better on busy lines with few stops
-- T-8319 [P3] {L:buses} {waits:T-8317, T-8779 and T-8769 on master} Coaches for long bus lines
+- T-8319 [P3] {L:buses} {waits:T-8317 and T-8779 on master} Coaches for long bus lines
   - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
   - Goal: A long line with few stops is faster with coaches than with city buses
 - T-8320 [P3] {L:buses} {waits:T-8318 on master, same files} Laying bus stops and routes feels natural
@@ -502,7 +490,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8760 [P1] {L:track-rework} Tell players why track or stations can't go there
+- T-8760 [P1] {L:track-rework} Tell players why track or stations can't go there (taking, 2027-01-02, agent whynot)
   - Context: Max Xiong, 01-01: maglev and monorail cannot snap to built track. Run on 0.6: both join their own type at ends and middles, so only the silent pass over another type is left. Anita's yes 19:33 for a tag, and the same for stations. Plan and two checks in notes/T-8760-plan.md.
   - Goal: Resting a tool on track it can't use says why, and never where a click would work
 - T-8770 [P2] {L:track-rework} Monorail can go underground

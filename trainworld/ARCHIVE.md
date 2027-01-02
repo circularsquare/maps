@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8739 [P3] {L:steam} One page setting for every file address the game uses (2027-01-02): closed without code: landed 49399c225.
+- T-8736 [P3] {L:steam} The downloadable game's own window opens the game (2027-01-02): closed without code: landed e9db0573d.
+- T-8769 [P2] {L:community} Taking turns covers other games, leaving and signing out (2027-01-02): The turn's end settles edits still on their way before the game is handed on (turnInHand.ts, clock.worker.ts); t988-cloud passes 18 of 18. Sharing stays off. Close check (Neon): done.
+- T-8775 [P2] {L:small-fixes} Show the lost graphics box above open windows (2027-01-02): The failure screen is a modal dialog above any open window, and its form rises above it (LoadingScreen.tsx, Modal.tsx). Close check (Neon): done.
 - T-8607 [P2] {L:track-rework} Some tracks of a bundle can become any type (2027-01-02): closed without code: landed 45ca527d6.
 - T-8665 [P3] {L:passing-tracks} The slowest of three speeds leaves before the middle one (2027-01-02): Waits follow the faster lines' own (timing.rs); full Rust and held saves pass, riders on the big save -0.002%, no line over 0.4%, edit-work big up to 3% more in 6 of 93 steps. Close check (Neon): done.
 - T-8759 [P3] {L:track-rework} A New York save opens with the red I8 banner (2027-01-01): closed without code: Harmless (notes/T-8759-plan.md): a 3 m kink in an old platform's rail; T-8757's run on the save passed with 62 lines and no page errors.
