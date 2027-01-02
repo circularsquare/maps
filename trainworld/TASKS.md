@@ -48,7 +48,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8732 [P2] {L:releases} {waits:T-8720 on master, same file clockClient.ts} Crash counts say why the track model stopped
+- T-8732 [P2] {L:releases} {waits:T-8607 on master, same file clockClient.ts} Crash counts say why the track model stopped
   - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
   - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
 - T-8743 [P3] {L:releases} Each release keeps what its error lines need
@@ -99,7 +99,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8713 [P2] {L:small-fixes} {waits:T-8165 on master, same file runs.rs} Picked Terminal platforms stay held after Exact stops off
   - Context: Release review 0.6, second half, can wait 1: wasm/lines.rs set_line_exact sets every stop back to Auto, so a picked platform stays lit but trains may turn past it later.
   - Goal: A platform the player picked at a terminal is held after Exact stops goes on and off, with a sim test.
-- T-8767 [P3] {L:small-fixes} Build toolbars keep their layout as the modes picked change (taking, 2027-01-01, agent steadybars)
+- T-8767 [P3] {L:small-fixes} Build toolbars keep their layout as the modes picked change
   - Context: Max Xiong, Discord bug-reports 01-01 19:47, on 0.6: the layout of some construction tool bars is not stable when the number of modes selected changes. Modes are picked in the New game window and Modes panel since 0.6. Find which bars: buttons that move, wrap or change width as modes are switched on or off.
   - Goal: A tool stays in the same place whichever modes are in the game
 - T-4242 [P2] {L:timetables} {waits:T-8763 and T-8764 on master} Weekend riders follow weekend trains
@@ -121,7 +121,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8532 [P3] {L:steam} {waits:world data's runs after 0.6, which rebuild the same files} Replace data a paid download may not ship
   - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound stays: its original is CC0 (plan, landing 1); only its credit lines change, with T-8531.
   - Goal: Nothing in a paid download has a licence that forbids it
-- T-8735 [P3] {L:steam} Places window of the downloadable game in pictures
+- T-8735 [P3] {L:steam} {waits:its design agent is drawing the pictures (01-01 21:15), then Anita} Places window of the downloadable game in pictures
   - Context: Anita 01-01: 'we can also continue working on standalone game version maybe'. Landing 1 of notes/T-3853-plan.md: the window to choose places and their sizes, and what the edge of a downloaded place looks like. Needs her yes before it is built.
   - Goal: Anita has seen both in pictures and said yes or what to change
 - T-8736 [P3] {L:steam} The downloadable game's own window opens the game (taking, 2027-01-01, agent desktop)
@@ -244,7 +244,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8721 [P3] {L:community} {waits:T-8719: one server change for both, when friends comes back} Take back a sent friend request
   - Context: From T-8718's builder: the server's DELETE (twFriendDrop, shonei-server trainworld_friends.go) refuses a person you asked, so a request sent by mistake stays 30 days. Goes with the next server deploy.
   - Goal: A Request sent row can be taken back.
-- T-8769 [P2] {L:community} Taking turns covers other games, leaving and signing out
+- T-8769 [P2] {L:community} Taking turns covers other games, leaving and signing out (taking, 2027-01-01, agent turnends)
   - Context: Landing 4 of notes/T-5138-A5-plan.md, after T-8720 (landing 3). Start menu, leaving and closing, map gone, sharing stopped, sign-out, deleted account, second tab, rename and delete. Shared maps stay switched off. Plan: notes/T-8769-plan.md
   - Goal: However a shared game is left or taken away, every edit is in the newest version or in an own copy
 - T-7628 [P1] {L:map-look} {waits:two days after the update that carries the whole network draw fix} Count lost map graphics after the next release
@@ -422,7 +422,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8692 [P2] {L:passing-tracks} {waits:plan written; after T-8651 and the joint plan for T-8652} An express is placed where it meets fewest slow trains
   - Context: T-8676, played 01-01: local every 8 min, express every 12, one passing place. The game's placement gives the express 10.1 to 10.7 min one way, a shift of 3 min gives 8.2 (5.9 with nothing ahead), so every second express runs 4 to 8 min late. Perhaps a line keeps its place unless another is over 10 percent better (track-and-service.md:2507).
   - Goal: The game's own placement comes within 5 percent of the best shift for such a pair.
-- T-8694 [P3] {L:passing-tracks} {waits:T-8720 on master, same file clock.worker.ts} Trips count a changed train length from the sim
+- T-8694 [P3] {L:passing-tracks} {waits:T-8607 on master, same file clock.worker.ts} Trips count a changed train length from the sim
   - Context: Root of T-8681: sim/src/track/service/build.rs about line 991 lists the lines whose service changed for trips and never compares cars; T-8681 mends it in the app's edit table. Needs the Rust tests.
   - Goal: Any edit that changes a line's cars starts a trip calculation, and the app's own mark for it is gone.
 - T-8699 [P2] {L:passing-tracks} {waits:the track lead's plan: the count for part 1 first, then part 1 and part 2} Passing is set per line, not per stop
@@ -487,7 +487,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8729 [P3] {L:track-rework} People change stations along passages, inside the station
   - Context: Anita 01-01: in a station complex, people changing stations move as a grey bubble in a straight line. She wants them to go along the passageways and platforms and never leave the white station area.
   - Goal: Every change inside a complex is drawn along passages and platforms, with no frame rate loss on the big save
-- T-8731 [P2] {L:track-rework} Copying track a planned branch starts from no longer crashes (taking, 2027-01-01, agent copycrash)
+- T-8731 [P2] {L:track-rework} Copying track a planned branch starts from no longer crashes
   - Context: Found 01-01 by random edits on the shipped 0.6 model: ops_for in track/wasm/copy.rs keeps the branch point's old id, then edit.rs:75 is out of bounds. Four copies in a minute stop the track model for good. Repeat: scratch/died06/cliprep.mjs with clip-pre.twt.
   - Goal: Copying such a piece works, without the planned branch, and a test covers it
 - T-8738 [P3] {L:track-rework} {waits:T-8607 on master, which changes the same files} platforms.rs is split in two so new rules fit
@@ -539,10 +539,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-7903 [P2] {L:checks} {waits:2027-01-03, the week's count} Agents play the game with fewer hand-written probes
   - Context: {waits:2027-01-03, a week after landing 4} Landings 1 to 4 are on master (4 as T-8015, 288fb451d). On 2027-01-03 count again with the script notes/T-8015-plan.md names, then judge whether landing 5 (settled includes the lines' lanes) is still worth it.
   - Goal: A later week's count shows fewer failed calls and less hand-written page code
-- T-8766 [P3] {L:checks} Account saves are checked when the start changes
-  - Context: T-8765: account games weren't claimed on master and only a chance t988-cloud run saw it. Weighed with the landing agent: the whole check once per release (in publish.md now), and a --short mode of the same file, under 3 minutes, its first five steps, when a landing touches main.ts, StartMenu.tsx, game/account, or workers' clockClient, slots, cloud.
-  - Goal: A fault in claiming or uploading account games is seen at the landing that makes it
-- T-8768 [P3] {L:checks} {after:T-8766} Two account checks take turns
+- T-8768 [P3] {L:checks} Two account checks take turns (taking, 2027-01-01, agent cloudturns)
   - Context: t988-cloud.mjs starts its server on port 8083, so a second run fails at once with 'a server already answers' (four times on 01-01). The whole run stops and restarts its server, so waiting for the port alone isn't enough. Also time the --short run apart from its wait for cores: under 3 minutes was the promise (T-8766).
   - Goal: A second account check waits for the first and then passes
 - T-7936 [P3] {L:landings} {waits:tree t5900 gone (its old checks still read the bridge)} Drop the bridge for old copies of cores.py
