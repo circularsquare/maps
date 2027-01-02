@@ -1465,7 +1465,8 @@ checks that every id each save stores moves.
   notes/T-1447.md]: Copy here keeps the pick as `clip:<time>:<origin>` in the same store: the game it came from, the
   save level and the network bytes the save writer wrote of it (`TrackApi::clip`: the picked pieces and stations, the
   lines wholly on them and the links between them, put through the checked edit into an empty track model, every piece
-  blueprint, with no build days, fare zones, line groups or imported grade separation (`sep`); a station none of whose
+  blueprint, with no build days, fare zones, line groups or imported grade separation (`sep`); a planned branch is a
+  real junction in the copy where its track is picked and leaves no trace where it is not; a station none of whose
   track is picked is left out; a line keeps the periods and hours it runs by, as its own where the game it is pasted
   into has others). A game of that origin opening in a tab that holds its slot pastes each clip, oldest
   first, as one undoable edit (`pasteClip`, `TrackApi::paste`) once the masks under it are in: what the checks refuse

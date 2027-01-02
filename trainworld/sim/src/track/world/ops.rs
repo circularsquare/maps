@@ -3,17 +3,18 @@ use super::net::{split_parts, StationEdit, Turns};
 
 impl Network {
     pub(crate) fn planned_splits(&self, nodes: impl IntoIterator<Item = u32>) -> Vec<Op> {
+        let at = nodes.into_iter().filter_map(|node| self.blueprint_host(node).map(|(edge, _, b)| (edge, b.chainage(), node))).collect();
+        let mut spare = self.spare_edge_ids();
+        Self::cuts_at(at, |_, _| spare.next().unwrap())
+    }
+
+    /// The cuts that make real the planned junctions `at` (a piece, a planned node's chainage on it, the node), each
+    /// new half's id from `half(piece, node)`.
+    pub(crate) fn cuts_at(mut at: Vec<(u32, f64, u32)>, mut half: impl FnMut(u32, u32) -> u32) -> Vec<Op> {
         // Later cuts leave the earlier ones on the original piece at their original chainage.
-        let cuts: std::collections::BTreeSet<_> = nodes.into_iter().filter_map(|node| {
-            self.blueprint_host(node).map(|(edge, _, b)| (edge, std::cmp::Reverse(b.s), node))
-        }).collect();
-        if cuts.is_empty() {
-            return vec![];
-        }
-        cuts.into_iter().zip(self.spare_edge_ids()).map(|((edge, _, node), new_edge)| {
-            let s = self.blueprint_host(node).unwrap().2.chainage();
-            Op::Split { edge, s, node, new_edge, ends: vec![] }
-        }).collect()
+        at.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+        at.dedup_by_key(|c| c.2);
+        at.into_iter().map(|(edge, s, node)| Op::Split { edge, s, node, new_edge: half(edge, node), ends: vec![] }).collect()
     }
 }
 

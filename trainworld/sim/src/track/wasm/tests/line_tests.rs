@@ -1,5 +1,5 @@
 use super::*;
-use crate::track::wasm::test_util::{live, three_row_line};
+use crate::track::wasm::test_util::{ends as route_ends, free, live, node_near, scenes, three_row_line, tool_station};
 
 #[test]
 fn copy_defaults_are_one_answered_edit() {
@@ -96,6 +96,90 @@ fn copy_defaults_are_one_answered_edit() {
     for (x, l) in [(&a, source), (&a, copy), (&b, 0), (&b, 1)] {
         assert!(x.line_tram(l) && x.line_stops(l).len() == 2 && !x.w.net.line_path(l).is_empty(), "{}", x.w.net.line_name[l as usize]);
     }
+
+    // T-8731: a built piece with two planned branches, and a line over the far one. The copy is all planned, so a
+    // copied branch leaves a real junction and one not copied leaves nothing.
+    let scenes::Straight { mut a, stations } = scenes::straight(1, 3000.0, &[(300.0, "W")]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let host = scenes::piece_near(&a, 1000.0, 0.0);
+    let main = live(&a);
+    let branches: Vec<u32> = [1000.0, 2000.0].into_iter().map(|x| {
+        let before = live(&a);
+        let at = scenes::piece_near(&a, x, 0.0) as f64;
+        let route = route_ends([2.0, at, x, 0.0, 0.0], free(x + 600.0, 600.0));
+        assert_eq!(a.add_route(&route, &[], 1, false), 0, "{}", a.issues());
+        *live(&a).iter().find(|e| !before.contains(e)).expect("the branch is one piece")
+    }).collect();
+    assert_eq!(a.w.net.dedges.bp_hosts.len(), 2, "premise: the host stays whole");
+    let end = node_near(&a, 2600.0, 600.0);
+    let far = tool_station(&mut a, end, 200, "S");
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &[stations[0], far], 2, 1, 0, 0, 0, "Branch".into()), 0, "{}", a.issues());
+    let all = [stations[0], far];
+    // the stations split pieces of their own: the straight's, and the far branch's end
+    let far_end: Vec<u32> = live(&a).into_iter().filter(|e| !main.contains(e) && !branches.contains(e)).collect();
+    let far_branch = [&far_end[..], &branches[1..]].concat();
+    let (m, f) = (main.len(), far_branch.len());
+    for (picked, pieces, lines) in [
+        (vec![host], 1, 0),
+        ([&main[..], &branches[..1]].concat(), m + 2, 0),
+        ([&main[..], &far_branch].concat(), m + f + 1, 1),
+        ([&main[..], &branches[..1], &far_branch].concat(), m + f + 3, 1),
+    ] {
+        let clip = a.clip(&picked, &all);
+        let mut b = api();
+        b.set_cash(1e9);
+        assert_eq!(b.paste(&clip, crate::track::save::LEVEL), 0, "{picked:?} {}", b.issues());
+        assert_eq!((live(&b).len(), b.w.net.dedges.bp_hosts.len()), (pieces, 0), "{picked:?}");
+        assert_eq!(b.last_paste()[0] as usize, pieces, "{picked:?}: every new piece is named");
+        let pasted: Vec<u32> = (0..b.w.net.line_count() as u32).filter(|&l| b.line_exists(l)).collect();
+        assert_eq!(pasted.len(), lines, "{picked:?}");
+        for l in pasted {
+            assert!(!b.line_broken(l) && b.line_stops(l).len() == 2, "{picked:?}");
+        }
+    }
+
+    // A built track widened but not constructed, a line on the held one: the copy carries no built-track marks, which
+    // the reader of a clip takes for a newer build's.
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&route_ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, live(&a)[0], 2000.0, 0.0, 300, "Loop".into()), 0, "{}", a.issues());
+    let loop_station = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n)).expect("the station");
+    let main = a.w.net.anchor_of(loop_station).expect("it stands on the piece").0;
+    assert!(a.w.net.edge_recs[main as usize].any_held(), "premise: the old track is held");
+    let stops = [node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0)].map(|n| tool_station(&mut a, n, 200, "End"));
+    let line = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(line, &stops, 2, 1, 0, 0, 0, "Held".into()), 0, "{}", a.issues());
+    let clip = a.clip(&live(&a), &stops);
+    assert_eq!(TrackApi::clip_check(&clip, crate::track::save::LEVEL), 0);
+    let mut b = api();
+    b.set_cash(1e9);
+    assert_eq!(b.paste(&clip, crate::track::save::LEVEL), 0, "{}", b.issues());
+    assert!(b.line_exists(0) && !b.line_broken(0));
+
+    // A clip's bundle is its own where it is pasted, though the game there has one of the same id.
+    let beside = |y: f64| {
+        let mut a = api();
+        a.set_cash(1e9);
+        a.set_route_tangent(true);
+        assert_eq!(a.add_route(&route_ends(free(0.0, y), free(3000.0, y)), &[], 2, false), 0, "{}", a.issues());
+        let local = live(&a)[0];
+        a.set_route_beside(local, local);
+        assert_eq!(a.add_route(&[0.0, 0.0, 200.0, y + 14.0, 0.0, 0.0, 0.0, 2800.0, y + 14.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        a.set_route_beside(u32::MAX, u32::MAX);
+        a
+    };
+    let ids = |a: &TrackApi, edges: &[u32]| edges.iter().map(|&e| a.w.net.edge_bundle[e as usize].id).collect::<std::collections::BTreeSet<_>>();
+    let mut a = beside(0.0);
+    let mut b = beside(2000.0);
+    let there = live(&b);
+    let clip = a.clip(&live(&a), &[]);
+    assert_eq!(b.paste(&clip, crate::track::save::LEVEL), 0, "{}", b.issues());
+    let pasted: Vec<u32> = live(&b).into_iter().filter(|e| !there.contains(e)).collect();
+    let (old, new) = (ids(&b, &there), ids(&b, &pasted));
+    assert!(old.len() == 1 && new.len() == 1 && old != new && !new.contains(&0), "{old:?} {new:?}");
 }
 
 #[test]

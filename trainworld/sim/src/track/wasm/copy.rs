@@ -3,7 +3,7 @@
 //! what it refuses by name and tries the rest again.
 
 use super::*;
-use crate::track::net::{face_planned, path_edge, with_piece, PathEntry, PlatformAt, RoutedBack};
+use crate::track::net::{face_planned, path_edge, path_span, with_piece, with_span, PathEntry, PlatformAt, RoutedBack};
 use std::collections::{HashMap, HashSet};
 
 /// Most rounds of leaving out what the checks refuse.
@@ -25,6 +25,9 @@ struct Ids {
     node: HashMap<u32, u32>,
     edge: HashMap<u32, u32>,
     line: HashMap<u32, u32>,
+    bundle: HashMap<u32, u32>,
+    /// New node of a planned junction cut real, to its source piece and the new half's id.
+    half: HashMap<u32, (u32, u32)>,
 }
 
 /// The lines wholly on `edges` and stopping only at `stations`: rail and tram lines, never a quad line's hidden twin.
@@ -152,8 +155,10 @@ impl TrackApi {
             return (self.issues.len() as u32).max(1);
         };
         let left = asked - (w.edges.len() + w.stations.len()) as u32;
-        let mut out = vec![w.edges.len() as u32];
-        out.extend(w.edges.iter().map(|e| ids.edge[e]));
+        let mut halves: Vec<u32> = ids.half.values().map(|h| h.1).filter(|&e| self.w.net.edge_ok(e)).collect();
+        halves.sort_unstable();
+        let mut out = vec![(w.edges.len() + halves.len()) as u32];
+        out.extend(w.edges.iter().map(|e| ids.edge[e]).chain(halves));
         out.push(w.stations.len() as u32);
         out.extend(w.stations.iter().map(|n| ids.node[n]));
         out.push(w.lines.len() as u32);
@@ -203,7 +208,7 @@ impl TrackApi {
         // ids no op claimed go back
         let net = &mut self.w.net;
         for &n in ids.node.values() { net.release_node(n); }
-        for &e in ids.edge.values() { net.release_edge(e); }
+        for e in ids.edge.values().copied().chain(ids.half.values().map(|h| h.1)) { net.release_edge(e); }
         placed.map(|w| (w, ids))
     }
 
@@ -219,12 +224,12 @@ impl TrackApi {
             let op = Op::Batch(self.ops_for(src, &want, ids, clear_sep));
             let was = std::mem::replace(&mut self.join, join);
             let r = self.run(op);
-            self.join = was;
-            if r == 0 {
+            self.join = was;            if r == 0 {
                 return Ok(want);
             }
             let rev = |m: &HashMap<u32, u32>| -> HashMap<u32, u32> { m.iter().map(|(&k, &v)| (v, k)).collect() };
-            let (edge_src, node_src, line_src) = (rev(&ids.edge), rev(&ids.node), rev(&ids.line));
+            let (mut edge_src, node_src, line_src) = (rev(&ids.edge), rev(&ids.node), rev(&ids.line));
+            edge_src.extend(ids.half.values().map(|&(source, new)| (new, source)));
             let mut dropped = false;
             let issues = std::mem::take(&mut self.issues);
             // a refusal naming a line names it by this network's id, which the player's game does not share
@@ -261,7 +266,8 @@ impl TrackApi {
         Err((want, last))
     }
 
-    /// The ops adding `want`: nodes, track, stations, lines, then links and kept-apart pairs, every new id from `ids`.
+    /// The ops adding `want`: nodes, track, stations, lines, links and kept-apart pairs, then the planned junctions'
+    /// cuts, every new id from `ids`.
     fn ops_for(&mut self, src: &Network, want: &Want, ids: &mut Ids, clear_sep: bool) -> Vec<Op> {
         let net = &mut self.w.net;
         let mut ops = vec![];
@@ -273,21 +279,39 @@ impl TrackApi {
             ops.push(Op::Node { id, data: src.node_data(n) });
         }
         let mut end_ids: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+        // A planned junction stands only on built track and the copy is all blueprint: one that a copied piece ends at
+        // is cut real once everything is laid, any other is left out.
+        let joined: HashSet<u32> = want.edges.iter().flat_map(|&e| [src.edge_a[e as usize], src.edge_b[e as usize]]).collect();
+        let mut junctions = vec![];
         for &e in &want.edges {
             let id = *ids.edge.entry(e).or_insert_with(|| net.alloc_edge());
             let Some(mut d) = src.edge_data(e) else { continue };
             (d.a, d.b) = (ids.node[&d.a], ids.node[&d.b]);
             d.off &= !d.built;
             d.built = false;
+            // the marks of a track planned or held beside built ones mean nothing on a piece that is all blueprint
+            d.tracks = d.tracks.all_built();
             d.day = 0;
             d.sep &= !clear_sep;
+            // a bundle's id is the source network's, and may name another bundle here
+            if d.bundle.is_some() {
+                d.bundle.id = *ids.bundle.entry(d.bundle.id).or_insert_with(|| net.new_bundle());
+            }
             // T-4826: fresh track end ids (the source's may be in use here), the same one wherever the source names it
-            for r in d.tracks.recs_mut() {
-                for i in r.end.iter_mut().filter(|i| **i != 0) {
+            let mut fresh = |i: &mut u32| {
+                if *i != 0 {
                     let n = end_ids.len() as u32 + net.next_end;
                     *i = *end_ids.entry(*i).or_insert(n);
                 }
+            };
+            d.tracks.recs_mut().iter_mut().flat_map(|r| &mut r.end).for_each(&mut fresh);
+            let mut planned: Vec<_> = d.tracks.blueprint_nodes().iter().filter(|b| joined.contains(&b.node)).cloned().collect();
+            for b in &mut planned {
+                b.node = ids.node[&b.node];
+                b.ends.iter_mut().flat_map(|(_, i)| i).for_each(&mut fresh);
+                junctions.push((id, b.chainage(), b.node, e));
             }
+            d.tracks.set_blueprint_nodes(planned);
             ops.extend(Op::lay(id, d));
         }
         // and each pasted node's pairs of them
@@ -317,7 +341,14 @@ impl TrackApi {
             let Some(mut d) = src.line_data(l) else { continue };
             let node = |n: &u32| ids.node[n];
             d.stops = d.stops.iter().map(node).collect();
-            d.path = d.path.iter().map(|&p| with_piece(p, ids.edge[&path_edge(p)])).collect();
+            // a span counts its piece's planned junctions: those left out drop from the count
+            let path = |p: PathEntry| {
+                let e = path_edge(p);
+                let planned = src.edge_recs[e as usize].blueprint_nodes();
+                let span = path_span(p).map(|i| planned[..i as usize].iter().filter(|b| joined.contains(&b.node)).count() as u32);
+                with_piece(with_span(p, span), ids.edge[&e])
+            };
+            d.path = d.path.iter().map(|&p| path(p)).collect();
             d.only = d.only.into_iter().filter_map(|(n, k)| ids.node.get(&n).map(|&m| (m, k))).collect();
             let stop = |s: &crate::track::net::RunStop| {
                 let &node = ids.node.get(&s.node)?;
@@ -338,8 +369,8 @@ impl TrackApi {
             // its kept return run (a balloon loop's, an exact line's own way back), where the copy holds all of it
             let held = src.line_runs(l)[1].iter().all(|s| want.stations.contains(&s.node));
             d.back = src.line_back.get(l as usize).and_then(|b| b.as_ref()).filter(|_| held).and_then(|b| {
-                let path: Option<Vec<PathEntry>> = b.path.iter().map(|&p| picked.contains(&path_edge(p)).then(|| with_piece(p, ids.edge[&path_edge(p)]))).collect();
-                Some(RoutedBack { path: path? })
+                let back: Option<Vec<PathEntry>> = b.path.iter().map(|&p| picked.contains(&path_edge(p)).then(|| path(p))).collect();
+                Some(RoutedBack { path: back? })
             });
             ops.push(Op::Line { id, data: Some(d) });
         }
@@ -351,6 +382,9 @@ impl TrackApi {
             let (a, b) = (ids.node[&a], ids.node[&b]);
             ops.push(Op::Apart { pair: [a.min(b), a.max(b)], on: true });
         }
+        let source: HashMap<u32, u32> = junctions.iter().map(|j| (j.2, j.3)).collect();
+        let at = junctions.into_iter().map(|(piece, s, node, _)| (piece, s, node)).collect();
+        ops.extend(Network::cuts_at(at, |_, node| ids.half.entry(node).or_insert_with(|| (source[&node], net.alloc_edge())).1));
         ops
     }
 }
@@ -369,6 +403,11 @@ fn parts(src: &Network, want: &Want) -> Vec<Want> {
     for &e in &want.edges {
         let (a, b) = (find(&mut root, src.edge_a[e as usize]), find(&mut root, src.edge_b[e as usize]));
         root.insert(a, b);
+        // a planned junction joins its piece to the branch ending there
+        for j in src.edge_recs[e as usize].blueprint_nodes() {
+            let (n, to) = (find(&mut root, j.node), find(&mut root, b));
+            root.insert(n, to);
+        }
     }
     let mut by: HashMap<u32, Want> = HashMap::new();
     let mut order = vec![];
