@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-8790 [P3] {L:checks} Repair standing check smoke.mjs (2027-01-02): closed without code: no fault of its own: smoke's 34 other checks pass, its text check fails only on tripInspector.noRail, which T-8789 translates together with the 50 English texts added since.
+- T-8729 [P3] {L:track-rework} People change stations along passages, inside the station (2027-01-02): closed without code: landed fd802ed6c; measured against the commit before: map drawing 2.2-3.0 ms a frame in Midtown and 2.0-2.8 over Cairo, the same as before; the walks' load step is at most 6% (typical) and 4% (big) of the last network piece.
 - T-8760 [P1] {L:track-rework} Tell players why track or stations can't go there (2027-01-02): wrongTrack.ts finds the track under the pointer and toolMarks.ts shows the reason, never where a click would work; app suite passes. Close check (Neon): done.
 - T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts (2027-01-02): clockPatchLines.ts compares a partial update's line with the full one and reports a field left behind, in dev only. Close check (Neon): done.
 - T-8318 [P3] {L:buses} Double decker buses (2027-01-02): A Double decker size beside Standard and Articulated, all sizes in one table (bus.rs, app_tables.rs), save level 144; full Rust, held saves and typical riders pass. Close check (Neon): done.

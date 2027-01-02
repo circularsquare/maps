@@ -261,7 +261,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8742 [P3] {L:map-look} {after:T-8733} Track on Adreno phones without spikes, second try
   - Context: Landing 2 of notes/stray-lines-plan.md: spikes and broken track on Adreno 650 and 830 phones, the second on 0.5.2.1, after T-7408's first try. invariant gl_Position in the line shaders; unproven, can't be tested here.
   - Goal: No new report of spikes from an Adreno phone in the two weeks after the update
-- T-8751 [P3] {L:map-look} {after:T-8729} Trip explorer and Random rider follow the passages
+- T-8751 [P3] {L:map-look} Trip explorer and Random rider follow the passages
   - Context: Anita 01-01: 'yea sure'. Both draw a change between stations as a straight dashed line; T-8729 makes riders walk along passages and platforms, and its path is reused here.
   - Goal: The dashed line of a change stays inside the station, along the way riders walk
 - T-8788 [P3] {L:map-look} Stop click check fails on the rateast save
@@ -487,9 +487,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8728 [P4] {L:track-rework} {waits:T-8713 and T-8203 on master, same file runs.rs} Opening a loop keeps each lap's stops
   - Context: From T-8165 (its notes, Opening, left out): opening an exact ring with one-way stops repeats one and loses the other; on an automatic line a one-way stop can change to the other way. Stops vanish or the route gets longer.
   - Goal: Opening a loop gives each way the stops its lap made, as both laps are cut at a place on the path
-- T-8729 [P3] {L:track-rework} People change stations along passages, inside the station
-  - Context: Measure against the commit before it: draw time on the big save and at New York's Penn Station, and the last network piece at load. The landing agent does it tonight.
-  - Goal: Every change inside a complex is drawn along passages and platforms, with no frame rate loss on the big save
 - T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
@@ -670,7 +667,7 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: Anita 01-01: "doesn't matter that much. ideally yeah but is it hard to do this?" So yes if it is small.
   - Context: From T-3077: a click opens a city, and London's figure goes from 4.14M (stored) to 3.45M on the typical save, since outings from unopened neighbours aren't counted. With T-3077's stored figures, before their data run.
   - Goal: An opened city shows the same total as before, and its result gives only the train and walking parts
-- T-8726 [P2] {L:world-rebuild} Country solves settle commutes between zones (taking, 2027-01-02, agent newtonfit)
+- T-8726 [P2] {L:world-rebuild} Country solves settle commutes between zones
   - Context: Cause: each pack's overall factor was off against its fixed neighbors. The correction finds one factor per pack in every step; full solves of Romania come to 0.15 to 0.18 percent off in place of 3.8 to 6.5, in half the steps. Closes T-5848 too. Plan: notes/T-8726-plan.md, patch in scratch/romania/plan.
   - Goal: Solving a country twice gives nearly the same commuters, in no more time
   - Other: notes/T-5848-plan.md
