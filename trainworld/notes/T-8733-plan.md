@@ -86,3 +86,12 @@ Budget row: App logic. The t7650 run is its one game run.
 **Builder:** Astra, with Neon's check after. About 60 minutes: some 50 lines in the app, 50 in the check. **Order:** after T-8732.
 
 VERDICT: simplest
+
+## After the plan check (orchestrator, 01-02 05:00; these win over the text above)
+Check: notes/T-8733-check.md, passed with fixes: the model stays. Its section 6 is the list to work from, with the places.
+- **`forgetDrawn` means everything**: also `this.res` and `this.aheadRes` with their VAO fields, `oneWayTrack` (it skips a network it already has, as the guard does), and in `TrainGuard.forget()` the fields `kept`, `platData`, `baysFor`. The old strokes and lines are taken hold of before `takeNetwork`, so a throw in between can free them too. General rule for the builder: whatever in the renderer remembers "I already have this network" is forgotten there; grep for such skips and name them in the report.
+- **A second throw leaves a clean map, not a frozen one**: with no network the overlay clears its canvas and `mainCache` and hides the bubbles; it is invalidated before the error goes on. `report()` gives its new line with no network too. On a first load the game must still leave its blank state (`gameStateIn`), so that the player can go on.
+- After a double throw an edit that brings no network (service only) draws nothing new: accepted, the next track edit brings all. Say so in the docs line.
+- The signal may sit in crashCount.ts beside `pageFailed` in place of a file of its own, if that is less code.
+- Tests: run `t7650-lost-strokes.mjs` on master first and report its result; the double throw case expects exactly its one page error.
+- The task's Goal is reworded (no `strayJoins`).
