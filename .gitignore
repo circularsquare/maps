@@ -49,6 +49,9 @@ cores-waiting.json*
 /*.gif
 /*.webp
 
+# source maps name every line of a build: kept locally, never published
+*.map
+
 # Personal Claude Code permissions
 .claude/settings.local.json
 
