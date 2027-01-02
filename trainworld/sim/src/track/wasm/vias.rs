@@ -56,19 +56,26 @@ impl TrackApi {
         let s = ((at.clamp(0.0, 1.0) * len * 10.0).round().min((len * 10.0).floor()) / 10.0) as f32;
         let ask = ViaAsk { id, out, by, spot: TrackSpot { piece: edge, key, s }, auto_xo: self.w.net.auto_crossovers };
         let from = net.edit_from(id);
-        let prices = CrossoverPrices::default();
         let untried = self.untried();
-        let kept = self.w.stop_memo.via.take().filter(|(k, _)| untried && *k == ask);
         #[cfg(test)]
-        if let Some((_, slot)) = kept.as_ref().filter(|_| crate::track::net::bound_mode() == crate::track::net::Bound::Check) {
-            assert_eq!(*slot, net.hover.afresh(|| via_slot(net, &d, &ask, prefer, &from, &[], &CrossoverPrices::default())), "stale waypoint pick {ask:?}");
+        let check = crate::track::net::bound_mode() == crate::track::net::Bound::Check;
+        #[cfg(not(test))]
+        let check = false;
+        let kept = self.w.stop_memo.via.take().filter(|k| untried && k.ask == ask);
+        #[cfg(test)]
+        if let Some(k) = kept.as_ref().filter(|_| check) {
+            assert_eq!(k.slot, net.hover.afresh(|| via_slot(net, &d, &ask, prefer, &from, &[], &CrossoverPrices::default())), "stale waypoint pick {ask:?}");
         }
-        let slot = kept.map_or_else(|| via_slot(net, &d, &ask, prefer, &from, &[], &prices), |(_, slot)| slot);
+        let ViaKept { ask, slot, prices, refused } = kept.unwrap_or_else(|| {
+            let prices = CrossoverPrices::default();
+            let slot = via_slot(net, &d, &ask, prefer, &from, &[], &prices);
+            ViaKept { ask, slot, prices, refused: None }
+        });
         if net.hover.paused() {
             return HOVER_PAUSED;
         }
         if untried {
-            self.w.stop_memo.via = Some((ask.clone(), slot.clone()));
+            self.w.stop_memo.via = Some(ViaKept { ask: ask.clone(), slot: slot.clone(), prices: prices.clone(), refused: refused.clone() });
         }
         if self.w.net.hover.waits_before_trial() {
             return HOVER_PAUSED;
@@ -92,16 +99,34 @@ impl TrackApi {
             Some(ViaSlot::Trip(pick)) => pick,
         };
         let more = !net.line_path(id).is_empty();
-        let (pick, res) = self.try_places(first, more, |p| p.place,
-            |a, p| a.try_via(id, with_via(&a.w.net, &d, p.place), p, &from),
-            |a, left_out| match via_slot(&a.w.net, &d, &ask, prefer, &from, left_out, &prices) {
-                Some(ViaSlot::Trip(p)) => Some(p),
-                _ => None,
-            },
-        );
-        if self.w.net.hover.called_off() {
-            return HOVER_PAUSED;
-        }
+        let (pick, res) = match &refused {
+            Some((res, issues)) if !check => (first, self.replay_refused(*res, issues)),
+            _ => {
+                let (pick, res) = self.try_places(first, more, |p| p.place,
+                    |a, p| a.try_via(id, with_via(&a.w.net, &d, p.place), p, &from),
+                    |a, left_out| match via_slot(&a.w.net, &d, &ask, prefer, &from, left_out, &prices) {
+                        Some(ViaSlot::Trip(p)) => Some(p),
+                        _ => None,
+                    },
+                );
+                if self.w.net.hover.called_off() {
+                    return HOVER_PAUSED;
+                }
+                #[cfg(test)]
+                if let Some((was, issues)) = refused.as_ref().filter(|_| self.money_short.is_none()) {
+                    assert_eq!(res, *was, "stale refused waypoint on line {id}");
+                    if res.is_ok() {
+                        assert_eq!(&self.issues, issues, "stale refused waypoint issues on line {id}");
+                    }
+                }
+                if self.dry.is_some() && !self.place_stands(&res) {
+                    if let Some(kept) = &mut self.w.stop_memo.via {
+                        kept.refused = Some((res, self.issues.clone()));
+                    }
+                }
+                (pick, res)
+            }
+        };
         match res {
             Ok(0) => 0,
             _ => self.finish_line_edit(id, with_via(&self.w.net, &d, pick.place), false, false, Add, res),
@@ -217,7 +242,16 @@ fn via_search<T>(mut runs: CycleRuns, search: impl Fn(&CycleRuns) -> Option<T>) 
 /// Trips this close count as equally quick, s.
 const TIE_S: f64 = 0.001;
 
-/// The waypoint click a pick answers (`StopMemo::via`).
+/// What one waypoint click has come to so far (`StopMemo::via`), for the next look at it and the click.
+#[derive(Clone)]
+pub(in crate::track) struct ViaKept {
+    ask: ViaAsk,
+    slot: Option<ViaSlot>,
+    prices: CrossoverPrices,
+    /// A dry run's answer and issues where no place it tried stands.
+    refused: Option<(Result<u32, super::platforms::PlatReach>, Vec<Issue>)>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::track) struct ViaAsk {
     id: u32,
@@ -253,9 +287,10 @@ pub(in crate::track) struct ViaPick {
     runs: Option<[Vec<PathEntry>; 2]>,
 }
 
-/// What each place costs over new crossovers (whether it keeps the return run, and its cost; None for no trip), kept for
-/// one click: that search takes no limit and a place that can't be built leaves the network as it was.
-type CrossoverPrices = std::cell::RefCell<Vec<(ViaPlace, Option<(bool, RouteCost)>)>>;
+/// What each place costs over new crossovers (whether it keeps the return run, and its cost; None for no trip), kept with
+/// `ViaKept`: that search takes no limit and a place that can't be built leaves the network as it was. Shared, as
+/// `try_places` puts back an earlier copy of the memo.
+type CrossoverPrices = std::rc::Rc<std::cell::RefCell<Vec<(ViaPlace, Option<(bool, RouteCost)>)>>>;
 
 /// None where the ask names no place, `left_out` leaves none, or the hover pauses.
 fn via_slot(net: &Network, d: &LineData, ask: &ViaAsk, prefer: Option<(usize, usize)>, from: &EditFrom, left_out: &[ViaPlace], prices: &CrossoverPrices) -> Option<ViaSlot> {

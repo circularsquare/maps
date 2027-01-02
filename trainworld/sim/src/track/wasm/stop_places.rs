@@ -870,6 +870,15 @@ impl TrackApi {
         res.is_ok_and(|r| r == 0 || self.money_short.is_some() || self.issues.iter().any(|i| matches!(i, Issue::NeedCrossovers { .. })))
     }
 
+    /// A dry run's refusal given again, with what its trials would have left behind.
+    pub(super) fn replay_refused(&mut self, res: Result<u32, PlatReach>, issues: &[Issue]) -> Result<u32, PlatReach> {
+        self.money_short = None;
+        self.impact.clear();
+        self.crossover_offer = None;
+        self.issues = issues.to_vec();
+        res
+    }
+
     /// A failed trial leaves no edits behind. Keep the first answer and its memo if no later place works.
     pub(super) fn try_places<T, K>(
         &mut self, first: T, more: bool, key: impl Fn(&T) -> K,

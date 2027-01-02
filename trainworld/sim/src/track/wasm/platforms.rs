@@ -1503,13 +1503,7 @@ impl TrackApi {
         if let Some(hit) = cached.as_ref() {
             if !check {
                 match hit {
-                    CommitOutcome::Refused { res, issues } => {
-                        self.money_short = None;
-                        self.impact.clear();
-                        self.crossover_offer = None;
-                        self.issues = issues.clone();
-                        return *res;
-                    }
+                    CommitOutcome::Refused { res, issues } => return self.replay_refused(*res, issues),
                     CommitOutcome::Accepted { op, placed } => {
                         let r = self.with_detour_offer(id, |a| match a.commit_turnback_op(id, op.clone(), kind) {
                             Ok(0) => {

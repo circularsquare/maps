@@ -395,6 +395,46 @@ fn t7727_a_waypoint_takes_a_place_it_can_build() {
 
     built_track_is_tried_first_unless_a_waypoint_is_off_it();
     a_refused_waypoint_prices_each_place_once();
+    a_click_replays_its_hovers_refused_waypoint();
+}
+
+/// T-8655: after a hover over a waypoint no place for which stands, the click gives what a click without one gives, and
+/// tries no place again. In `Bound::Check` the click tries again and compares.
+fn a_click_replays_its_hovers_refused_waypoint() {
+    use crate::track::net::{with_bound, Bound, Network};
+    use test_util::{edge_at, scenes};
+    for bound in [Bound::On, Bound::Check] {
+        let [plain, hovered] = [false, true].map(|hover| {
+            let scenes::Straight { mut a, stations } = scenes::straight(4, 7000.0, &[(1000.0, "West"), (3000.0, "Mid"), (5000.0, "East")]);
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            a.set_auto_crossovers(true);
+            assert_eq!(a.set_line_with_trains(0, &stations, 4, 2, 0, 0, 0, "L".into()), 0, "{}", a.issues());
+            a.settle_owed();
+            let e = edge_at(&a, 3500.0);
+            let at = a.w.net.project(e, 3500.0, 0.0).0 / a.w.net.edge_len[e as usize];
+            with_bound(bound, || {
+                if hover {
+                    stop_places::REFUSE_PLACES.set(usize::MAX);
+                    a.via_path(0, e, 2, at);
+                }
+                // (a hovered click that tried a place again would lay it, unless it is comparing)
+                stop_places::REFUSE_PLACES.set(if hover && bound == Bound::On { 0 } else { usize::MAX });
+                Network::take_search_counts();
+                let code = a.add_line_via(0, e, 2, at);
+                stop_places::REFUSE_PLACES.set(0);
+                let searches = Network::take_search_counts();
+                if hover && bound == Bound::On {
+                    // The 8 states are the click's own commit routing the unrouted line once (`rederive_ops`), which no
+                    // hover's dry run keeps; a place tried again would count a crossover proposal.
+                    assert_eq!((searches.0, searches.2), (8, 0), "searches in the click after its hover");
+                }
+                a.settle_owed();
+                assert!(a.line_broken(0), "{}", a.issues());
+                (code, a.issues(), a.w.net.line_data(0).unwrap())
+            })
+        });
+        assert_eq!(plain, hovered, "{bound:?}");
+    }
 }
 
 /// The direct piece's track back is planned, so the quickest trip back waits and the built one goes round by X2 and X1.

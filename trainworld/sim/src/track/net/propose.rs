@@ -393,6 +393,15 @@ impl<'a> Pass<'a> {
         let slots = [recs.slot_of(net.track(t1).key)? as usize, recs.slot_of(net.track(t2).key)? as usize];
         let (edge, toward, start_s, slots) = net.past_platform_start(n, e, dir, slots)?;
         let mut host_cand: Option<(Candidate, f64, f64)> = None;
+        // Path entries number a piece's parts by its compiled cuts.
+        let part_before = |e: u32, s: f64| {
+            let part = net.blueprint_part(e, s);
+            #[cfg(test)]
+            if bound_mode() == Bound::Check {
+                assert_eq!(part as usize, net.anchors_by_record(e).iter().filter(|a| a.1 < s).count(), "part of piece {e} before {s}");
+            }
+            part
+        };
         // From its stop, not the platform's end, the train runs out over the S (`s_m` long, `s_s` s), `run` m on, and
         // back along the leaving track.
         let stop_to_start = net.platform_reach(n);
@@ -416,7 +425,7 @@ impl<'a> Pass<'a> {
                 let tight = geom::s_len(gap, geom::curve_speed(net.edge_kind[st.edge as usize].spec().min_radius));
                 if room >= tight && net.xo_fits(st.edge, window, st.slots) {
                     let (s0, s1) = if st.fwd { (st.start_s, st.start_s + tight) } else { (st.start_s - tight, st.start_s) };
-                    let part = net.anchors_by_record(st.edge).iter().filter(|a| a.1 < s0.min(s1) + 1e-6).count() as u32;
+                    let part = part_before(st.edge, s0.min(s1) + 1e-6);
                     let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, place: Place::PastStop(n), short: false };
                     let far = if st.fwd { s1 } else { s0 };
                     if let Some(run) = net.far_turn_run(st.edge, far, toward, st.slots, self.far_turn()) {
@@ -429,7 +438,7 @@ impl<'a> Pass<'a> {
             let stretch = if host_cand.is_none() { net.stretch_spot(&st, window, Fit::Tight, Some(!st.fwd), None) } else { None };
             if let Some((xs, ((o, which, pair), run))) = stretch.and_then(|xs| Some((xs, net.stretch_far_run(&xs, toward as u32, st.slots, self.far_turn())?))) {
                 let [s0, s1] = xs.span;
-                let part = net.anchors_by_record(st.edge).iter().filter(|a| a.1 < s0 + 1e-6).count() as u32;
+                let part = part_before(st.edge, s0 + 1e-6);
                 let cand = Candidate { piece: st.edge, part, a_key, b_key, s0_dm: (s0 * 10.0).round() as i32, s1_dm: (s1 * 10.0).round() as i32, place: Place::PastStop(n), short: false };
                 if !off.disabled.contains(&cand) {
                     let ok2 = net.edge_recs[o as usize].recs()[pair[1]].key;
