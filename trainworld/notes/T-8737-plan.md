@@ -1,5 +1,7 @@
 # T-8737 plan: players adjust their schematic map by hand
 
+**Call made mid-build, 01-02 05:49 (orchestrator, answering schemnames's question 1):** Right: leave the translations alone, noRail is red on master and T-8789 translates all new texts at once. Count it as master's and finish as you planned. Question: "T-8737: extra text-style check node trainworld/checks/i18n.mjs fails on tripInspector.noRail missing noWayBack in all 15 translations. Master has identical English for this key and identical translations, unrelated to my four new diagramButton keys. Should I leave these to localization and report Fate left per the failed test instruction, or count as a master issue and report done if landing checks pass? I recommend leaving translations alone and counting as master issue."
+
 Written 2027-01-01, revised the same day after the check (notes/T-8737-check.md) and after Anita's answers (see "Anita's answers"). Paths are under `trainworld/`. No code was changed. Nothing here differs from what Anita asked for,
 except that nudging water comes after the first version (Questions). Picture: `../artifacts/trainworld/review/schematic-edit.png`.
 
