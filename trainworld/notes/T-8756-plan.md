@@ -1,5 +1,7 @@
 # T-8756 plan: India's zones give back Bangladesh's land, at OpenStreetMap's border
 
+**No builder (2027-01-02): T-8787's stage 2 takes over this plan's line file and `LINES` change (step 2). Its plan rows, its build list and their order stay.**
+
 Planned 2027-01-01 by the planner of T-8745 and T-8755 (agent a87f9643db0d568ea). Nothing was built, and no code or plan row was changed.
 Scripts and outputs: `C:\Users\anita\projects\maps\artifacts\trainworld\scratch\bdline\`. People are GHSL 2020. Zones of batch 5 were measured on their settled outlines of 01-01 evening, all others on their shipped packs.
 Test drawings used today's `osm_units.build` and T-8745's settling (`scratch/gaps50/zone_borders_try.py`), lakes left out.

@@ -20,12 +20,12 @@ The other way, the four neighbors hold 4,100 of Uzbekistan's people. Every other
 
 ## Model and invariant
 **Between two countries on a list, each zone ends where OSM's border runs.** A zone loses the land OSM gives to any other listed country, in the drawing and in the settling.
-- `country_rules.OSM_BORDERS`: one file (`data/raw/worldplan/osm_borders.geojson`, one outline per country) and the set of countries it is used for. Stage 2 adds countries to both. No code changes again.
+- `country_rules.OSM_BORDERS`: one file (`data/raw/worldplan/osm_borders.fgb`, each country's outline cut into cells of one degree) and the set of countries it is used for. Stage 2 adds countries to both.
 - **It only takes foreign land away. It never cuts a zone to its own outline** ("in", as `LINES` does for Bhutan). Two reasons:
   - An outline in OSM can have a gap, where a relation is broken in the map file (Fergana District, Manas District). "In" would drop those people; this leaves them where they are.
   - Kyzyl-Kiya (56,870 people) moves from `kcd` to `llk`, as wanted. batch-ready tried Kyrgyzstan as "in": the town stayed in `kcd`, which also took 15,354 more people from `llk`.
 - **Why not more `LINES` entries**: countries that share a file there count as one side when land is settled. Kyrgyzstan, Tajikistan and Kazakhstan would stop being kept apart from each other.
-- Between a listed and an unlisted country (Russia, China, Afghanistan, Iran) nothing changes: Natural Earth in the settling, no cut in the drawing.
+- Between a listed and an unlisted country (Russia, China, Afghanistan, Iran) nothing changes: Natural Earth in the settling, no cut in the drawing. Tried on 14 zones along those borders (`cmp2.log`: `pvl uln qos smy atu tld wek byr cje blb gkd kcd bkd qab`): against today's code only `kcd`, `cje` and `qab` change, each on a listed border.
 - Between two listed countries, Natural Earth still decides where no outline covers the land.
 - `LINES` stays as it is for Israel, Palestine, India and Bhutan. Stage 2 moves India, Nepal, Bhutan and Bangladesh over; the first two stay for good.
 
@@ -35,36 +35,50 @@ In the first drawing that left 6,600 people outside, 1,600 of them on the edge o
 ## The line file
 - Made by a new tool, `tools/country/osm_borders.py`, from my model `scratch/wline/mkline.py`: each country's level 4 relations, and lower levels where one of those is missing. A relation belongs to the country that has most of its land in Natural Earth.
 - By hand in the tool, each with its reason: Shohimardon (relation 2560214) and Jangail (18606887) are Uzbekistan's, since no whole Uzbek relation holds them; Lotfabad is Iran's, though Natural Earth puts it in Turkmenistan; the gaps left by Fergana District (545 km2, Uzbekistan) and Manas District (1,025 km2, Kyrgyzstan) go to their country.
-- **It is made already:** `scratch/wline/osm_borders.geojson`, 4.2 MB.
-- **Who and when: world data copies it to `data/raw/worldplan/osm_borders.geojson` before the builder is started.** Nothing reads that name today, so this can be done at once, also while batch 5 runs. The builder's tests open it, and a worker can't write under `data/`.
-- After landing, world data runs the tool with `--out` into scratch and compares it with that file (equal outlines).
+- **Format: a map file (.fgb), one row per cell: `iso` and the shape.** Each outline is cut along whole degrees. As one outline per country in JSON, stage 2's 21 countries would be 44 MB, read in 6.4 s by every build.
+  Last step of the tool, model `scratch/wline/mkcells.py`. The tool also joins each country's cells again and stops if that isn't the outline it cut.
+- **It is made already:** `scratch/wline/osm_borders.fgb`, 2.8 MB, 642 cells. Joined again, each country has the same area, parts and holes as before.
+- **Who and when: the orchestrator copies it to `data/raw/worldplan/osm_borders.fgb` and removes the .geojson there, before the builder is started.** Nothing reads that name today, so this can be done at once, also while batch 5 runs. The builder's tests open it, and a worker can't write under `data/`.
+- After landing, world data runs the tool with `--out` into scratch and compares it with that file (the same outlines once each country's cells are joined).
 
 ## Code
 `osm_units.py`:
 ```python
 @cache
 def osm_borders():
-    """{iso: outline} of the countries in country_rules.OSM_BORDERS, as OSM draws them (T-8787)."""
+    """(countries, shapes, index) of the cells of the countries in country_rules.OSM_BORDERS, as OSM draws them (T-8787)."""
     path, listed = country_rules.OSM_BORDERS
-    gj = json.loads(path.read_text(encoding="utf-8"))
-    got = {f["properties"]["iso"]: polygonal(shape(f["geometry"])) for f in gj["features"]}
-    return {c: got[c] for c in listed}          # a listed country missing from the file stops the run
+    d = pyogrio.read_dataframe(path)
+    d = d[d.iso.isin(listed)]
+    if missing := listed - set(d.iso):
+        raise SystemExit(f"{path.name} has no outline for {sorted(missing)}")
+    shapes = d.geometry.to_numpy()
+    return d.iso.to_numpy(), shapes, shapely.STRtree(shapes)
+
+def osm_land(countries, bounds):
+    """OSM's land of those countries within the box. Every cell in reach is joined, so no cell edge is left in it."""
+    isos, shapes, tree = osm_borders()
+    parts = [clip(shapes[k], *bounds) for k in sorted(tree.query(shapely.box(*bounds))) if isos[k] in countries]
+    parts = [p for p in parts if not p.is_empty]
+    return unite(parts) if parts else shapely.Polygon()
 
 def beyond(own, bounds):
     """The land OSM gives to listed countries not in own; none when own holds no listed country."""
+    listed = country_rules.OSM_BORDERS[1]
+    return osm_land(listed - own, bounds) if own & listed else shapely.Polygon()
 ```
 - `foreign_land(own, bounds)`: as today when `own` has no listed country. Otherwise the union of three parts (corrected after the check, `scratch/wline/draw.py`):
   1. Natural Earth's land of every foreign country that isn't listed, whole;
-  2. Natural Earth's land of every foreign listed country, minus all outlines;
+  2. Natural Earth's land of every foreign listed country, minus `osm_land(listed, bounds)`, all outlines within the box;
   3. `beyond(own, bounds)`.
   `zone_borders.own_side` needs no change.
 - `line_cut`: at the end, the outline minus `beyond(set(row["units"]), whole.bounds)`, with a line in the log.
 
-`zone_borders.settle`: `at_home(i, p)` (the part of a gap that is zone i's country's, if it is most of it), and the choice of another owner when that is empty, for gaps of 0.1 km2 or more (`RECLAIM_MIN_KM2`; asking it for every hair-thin gap along a border made settling half as long again). Tried code: `scratch/wline/zb_try.py` against `scratch/gaps50/zone_borders_try.py`, about 10 lines. T-8745 must be on master first.
+`zone_borders.settle`: `at_home(i, p)` (the part of a gap that is zone i's country's, if it is most of it), and the choice of another owner when that is empty, for gaps of 0.1 km2 or more (`RECLAIM_MIN_KM2`; asking it for every hair-thin gap along a border made settling half as long again). Tried code: `scratch/wline/zb_try.py` against master, about 10 lines. T-8745 is on master since 1d708a0e8.
 
 ## Steps, in order
-1. World data copies the line file (above). Now.
-2. Builder: the code, the tool, the tests, the docs. After T-8745 is on master.
+1. The orchestrator copies the line file (above). Now.
+2. Builder: the code, the tool, the tests, the docs. T-8745 is on master.
 3. World data: compare the tool's output with the file. Land it before batch 6 starts.
 4. `scratch/batchready/apply.py 6 --go`, then **`scratch/wline/uz-edit.py --go`** (after `bgdparked/edit.py`; dry run passes): two rows.
    - `llk`: plan people 410,301 -> 510,619. Without it the gate would read about 1.35 (warning from 1.2, stop at 1.5), with it about 1.08.
@@ -117,7 +131,7 @@ Border towns such as Saryagash and the Kyrgyz side of the Fergana valley belong 
 
 ## Production files
 - `trainworld/pipeline/country_rules.py` (`OSM_BORDERS` and its comment)
-- `trainworld/pipeline/osm_units.py` (`osm_borders`, `beyond`, `foreign_land`, `line_cut`)
+- `trainworld/pipeline/osm_units.py` (`osm_borders`, `osm_land`, `beyond`, `foreign_land`, `line_cut`)
 - `trainworld/pipeline/zone_borders.py` (`settle`)
 - `trainworld/pipeline/test_zone_borders.py` (four tests)
 - `trainworld/tools/country/osm_borders.py` (new)
@@ -128,15 +142,16 @@ Border towns such as Saryagash and the Kyrgyz side of the Fergana valley belong 
 
 ## Readers
 Readers of `foreign_land`: `zone_borders.own_side` only. Readers of `line_cut`: `osm_units.build` only. Owner of the list: `country_rules.py`.
-Derived state: `osm_borders.geojson`, made again only when one of its countries' map files is read anew.
+Derived state: `osm_borders.fgb`, made again only when one of its countries' map files is read anew.
 
 ## Deletes
 None in stage 1. After the run passes: `scratch/wline/work/`.
 
 ## Done
-- `venv/Scripts/python.exe -m unittest discover -s trainworld/pipeline -p "test_zone_borders.py"`, and the same for `test_osm_units_cut_packs.py` and `test_osm_units_held.py`. All 47 of today's tests pass with the tried code.
+- `venv/Scripts/python.exe -m unittest discover -s trainworld/pipeline -p "test_zone_borders.py"`, and the same for `test_osm_units_cut_packs.py` and `test_osm_units_held.py`. All 49 of today's tests pass with the tried code.
+- **The cells change nothing** (`scratch/wline/both.py`): the 23 zones drawn and settled both ways come out the same, with the same parts and holes (largest difference 0.00000000005 km2), 184 s of settling against 224 s. The same holds for 649 random boxes along the borders, most of them over a cell edge.
 - Four new tests, written and passing in `scratch/wline/test_try.py`: seven places on the right side and refused to the other (Sokh, Shohimardon, Vorukh, Sarvan, Barak, Saryagash, Uzgen); an unlisted pair still on Natural Earth; a gap on the other side of the line goes to that side's zone (fails without the fix). A fourth: a piece at (78.673, 52.447), which OSM gives to Kazakhstan and Natural Earth to Russia, stays Russia's in the settling, as today.
 - After the run, `exact.py UZB KGZ KAZ TJK TKM` on the new packs: no built zone holds 1,000 people of another listed country, and the exclaves are where the table says.
-- No goal in GOALS.md is touched. Estimate: 1 hour to build and land (Sonnet). In the run: 15 more full builds x 95 s = 24 core-minutes, about 6 minutes at 4 cores. Settling takes about half as long again, because a gap may be offered to several zones: 183 s of one core against 122 s for three zones. `at_home` is cached for that reason; without the cache it is slower still.
+- No goal in GOALS.md is touched. Estimate: 1 hour to build and land (Sonnet). In the run: 15 more full builds x 95 s = 24 core-minutes, about 6 minutes at 4 cores. Settling costs about what it does today: 225 s of one core against 211 s for 14 zones with long borders. `at_home` is cached for that reason.
 
 VERDICT: simplest
