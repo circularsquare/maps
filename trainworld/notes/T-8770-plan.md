@@ -1,5 +1,7 @@
 # T-8770 plan: monorail can go underground
 
+**Call made mid-build, 01-02 02:11 (orchestrator, to monodeep):** I read your diff: good. Opus found one thing (artifacts/trainworld/review/monodeep-T-8770-code-written-20270102020916353186-opus.md, read it whole): the placing tag guesses the hill surcharge from the route's end levels and is wrong from ground to -2 or deeper and between levels. Fix it as it says: ground_metres takes the real track kind and returns the surcharge charged for the class it reports, the tag prints that, and the level test in placementTag goes. For every other kind of track the tag must say exactly what it says today: check that in the test (train, maglev, cable, at 0, +1, -1, -2 and on a ramp), and give any line that changes, old and new. Its tests first, see them fail. Then the whole list: check, the filtered tests, WASM, typecheck, gates, and one game look: a monorail line with a station at -1 in hilly ground, with a picture of the tag and one of the built station. No test --full.
+
 Written 2027-01-01 against master 6f96ada10 and the tree sometracks (T-8607, not landed), by reading only.
 
 Anita, 2027-01-01, about 22:00: "oh also we should probably let monorail go underground oops. turns out they do that a lot irl. can maybe
