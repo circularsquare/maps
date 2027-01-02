@@ -508,9 +508,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8738 [P3] {L:track-rework} {waits:T-8607 on master, which changes the same files} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8759 [P3] {L:track-rework} {waits:T-8757's browser run on that save; then close it, harmless (notes/T-8759-plan.md)} A New York save opens with the red I8 banner
-  - Context: ttcm's save (artifacts/trainworld/scratch/stray-lines/saves/rateast.save) opens on 0.6's code with I8, 2 places, worst node 1112: a platform's pushed rail has a 3 m kink on piece 938. Dev builds show the banner, players only see the kink. Earlier case T-8365, an old platform that fills its piece.
-  - Goal: The save opens without the banner, or the kink is straightened when it loads
 - T-8760 [P1] {L:track-rework} {waits:T-8607 on master (issues and text files)} Tell players why track or stations can't go there
   - Context: Max Xiong, 01-01: maglev and monorail cannot snap to built track. Run on 0.6: both join their own type at ends and middles, so only the silent pass over another type is left. Anita's yes 19:33 for a tag, and the same for stations. Plan and two checks in notes/T-8760-plan.md.
   - Goal: Resting a tool on track it can't use says why, and never where a click would work
@@ -526,6 +523,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8782 [P3] {L:track-rework} {waits:a talk with Anita, later (hers 01-01)} Trains wait at a waypoint past their last station
   - Context: Demi and Qiufen, 01-01: trains turn on tail tracks but wait at the platform, one track only. Anita: 'so like a waypoint thats kinda like a station', then 'can be on multiple tracks seems like a new feature tbh that we can file and talk about later'. Options: notes/T-8782-plan.md
   - Goal: Anita has decided whether trains wait where they turn, and whether a waypoint can cover several tracks
+- T-8783 [P3] {L:track-rework} {after:T-8234} Trains in a ring of waits on single track
+  - Context: Left by T-8234: two branches at each end of a shared middle still trap two trains, and rings of three or more trap more. A pair test for trains already inside was built and made new rings, so it came out (figures on 1,000 random layouts in notes/T-8234.md). Needs a plan that looks at the whole ring.
+  - Goal: No ring of trains, of any length, waits for each other on single track, and no layout gets worse
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
@@ -573,6 +573,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts (taking, 2027-01-01, agent linetail)
   - Context: Seen 01-01 on ttcm's save in a dev run (T-8733): after bursts of stop edits the T-4214 check logs that the patched rows differ from the state's, line N's paths, with and without the straight-line repair. Not looked into. Start from the code; earlier case T-5155.
   - Goal: The check stays silent after a burst of edits, so a line never draws on an old path until the next full state
+- T-8784 [P2] {L:edit-speed} Kept train samples can differ after quick edits
+  - Context: Seen once each in 60 bursts of stop edits on ttcm's save (artifacts/trainworld/scratch/stray-lines/final/run.log): the T-4149 check (kept run samples of lines) and the T-1029 check (sampleBand, sampleCurve). T-4460 too, also on plain 0.6. Not T-8757's cause: both are caches in the worker. Find the cause first, likely one for both, then plan.
+  - Goal: After a burst of edits the kept samples equal a whole new reading, so no train is drawn off its track
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {waits:world data: Eurostat file, size and use, then her yes to download} Eurostat airport passengers for Europe
