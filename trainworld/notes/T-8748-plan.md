@@ -1,5 +1,7 @@
 # T-8748 plan: weekday trains are timed whatever the lines run on weekends
 
+**Call made mid-build, 01-02 01:21 (orchestrator, to weekwaits):** I read the diff: right, go on. Now the counts of steps 1 and 2 of the plan: waiting lines, late trains (missed turns at the ends) and bad_passes on weekday and Saturday, on all five saves, before and after. Your report doesn't say whether step 1's 'before' counts were taken: if not, take them with a WASM of the same code without your change, built the way the plan and worker_copy.py allow, and say how. Then the filtered timing tests, held-saves, edit-work typical and big, gates. Give one table per save in the report, before and after. Stop rules as in the plan: Saturday bad_passes up overall, or edit work over 3%, comes back to me before anything else. No test --full, the landing runs it. Build queue: the cores ledger is full until about 03:30, just wait for it.
+
 Planner: fastfirst, 2027-01-02, on master f98380961. [M] = measured on that build, [R] = read in the code, [E] = estimate.
 **Lands before T-8704's step 0** (its plan says so): it changes which lines wait, so T-8704 must count master with it in. Typical L17, one of the two lines T-8704 can't help, is one of the lines skipped here.
 
