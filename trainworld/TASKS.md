@@ -48,7 +48,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8732 [P2] {L:releases} Crash counts say why the track model stopped
+- T-8732 [P2] {L:releases} Crash counts say why the track model stopped (taking, 2027-01-02, agent whystop)
   - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
   - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
 - T-8743 [P3] {L:releases} Each release keeps what its error lines need
@@ -416,7 +416,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8652 [P3] {L:passing-tracks} {waits:one plan with T-8704 and T-8699 by the track lead: as built, many lines run fewer trips} Busy slow lines show longer waits than their trains make
   - Context: From T-2241's counts (notes/T-2241.md): with even one faster line the figures can be far above the trains. Korea save, Seoul Line 9: 195 min of waits a round trip in the figures, 83 on the trains, so riders see a slower line. Part is the 1 s gap of T-8089, which the figures don't use; the rest is unexplained.
   - Goal: A slow line's round trip in the figures is within a minute or two of what its trains do
-- T-8671 [P3] {L:passing-tracks} {waits:T-8651 and T-8652 on master, same code} A slow train's wait limit counts its earlier waits too
+- T-8671 [P3] {L:passing-tracks} {waits:T-8750's plan covers it with one rule} A slow train's wait limit counts its earlier waits too
   - Context: The limit on letting an express past (headway minus platform time) looks at one station, never at waits added up along the trip. On the Korea save 7 pairs of trains of one line meet, 5 before T-8652. Worst is L18: waits of 432, 92 and 166 s in a row. Cases in notes/T-8652.md.
   - Goal: No train waits so long over its trip that the next train of its own line catches it.
 - T-8692 [P2] {L:passing-tracks} {waits:plan written; after T-8651 and the joint plan for T-8652} An express is placed where it meets fewest slow trains
@@ -517,10 +517,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
   - Context: From T-8684's plan: a well-timed change is hard to set up. Offset moves both directions and every line timed with it, Exact moves one train at a time, about 100 moves for a line every 20 min. Goes in the same update as T-8684, or few players gain from it.
   - Goal: In Exact a player moves all trains of one direction by some minutes in one step, and undo takes it back in one.
-- T-8748 [P3] {L:timetables} Lines without weekend times of their own get timed trains
-  - Context: From T-8665, save 54wwcscq: weekend rates a hair off the weekdays' (9.0630 against 9.0613 trains an hour) seem to count as own weekends, and timing skips such lines. Line 33 gets stuck behind lines 63 and 64 418 times a weekday. First confirm the flag.
-  - Goal: Those lines get timed trains, and the 418 fall
-- T-8750 [P3] {L:timetables} Slower trains count their own later waits when giving way
+- T-8748 [P3] {L:timetables} A weekend timetable no longer stops weekday waits
+  - Context: If one faster line has its own weekend, a slow line loses all its timed waits, weekdays too (save 54wwcscq: lines 2, 3, 25, 33, 62, 63, 64, 67; typical 17, 26). Waits go by both lines' weekday timetables; four skips go. Before T-8704. Plan: notes/T-8748-plan.md
+  - Goal: Those lines get timed trains, and line 33's 418 stuck passes a day fall
+- T-8750 [P3] {L:timetables} {waits:T-8704 landings 1 and 2; its first step then counts again (notes/T-8750-plan.md, covers T-8671)} Slower trains count their own later waits when giving way
   - Context: From T-8665 (notes/T-8665.md): train_waits uses the run time without the train's own later waits, so it thinks it can stay ahead. Explains about 83 of the 886 times a faster train still gets stuck in the test saves (Korea 55, 2zx44bbq 17).
   - Goal: The local lets the middle train by in the 15/15/10 test, and trips stay within 1%
 - T-8763 [P2] {L:timetables} Demand can be told each line's weekend trains
@@ -673,6 +673,10 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Context: Cause: each pack's overall factor was off against its fixed neighbors. The correction finds one factor per pack in every step; full solves of Romania come to 0.15 to 0.18 percent off in place of 3.8 to 6.5, in half the steps. Closes T-5848 too. Plan: notes/T-8726-plan.md, patch in scratch/romania/plan.
   - Goal: Solving a country twice gives nearly the same commuters, in no more time
   - Other: notes/T-5848-plan.md
+- T-8786 [P3] {L:world-rebuild} A solve refuses bad stored factors and explains a stop
+  - Context: From T-8726's review, 01-02: a NaN in a held pack's factors still ends as settled, so a bad pack could spoil its neighbors unseen. And intercity.py:129 suggests more steps when a solve stalls, which no longer helps; docs/orchestrator-world.md:76 names only SOLVE_STEPS. Check script: scratch/romania/plan/factors.py.
+  - Goal: A solve stops before it starts when a stored factor is NaN, infinite or negative, and its message names the real reason
+  - Other: intercity.py, joint_solve.rs, docs/orchestrator-world.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ### Any pack's next rebuild (lands pack by pack)
