@@ -8,6 +8,8 @@
 
 **Call made mid-build, 01-02 03:45 (orchestrator, to nowater):** Opus clears the new drags completely, well done. One finding, on Construct (artifacts/trainworld/review/nowater-T-8773-final-20270102034339364289-opus.md): stuck_at_old_place asks about water too and doesn't know constructing, so a waiting branch that stays put can refuse a Construct as MoveKeepsTrack. Fix as it writes: the three water faults behind one shared test ('is this fault ignored while constructing'), used in new_faults and at the stuck_at_old_place call; every other edit keeps the check. Look by grep whether a third place inside Construct or its quotes validates on its own. Add its test (construct_move_group at the quoted price, construct_all with the branch switched off, a late crossing fault still MoveKeepsTrack), seen to fail first, and correct 'the only reader' in the plan. Then check, the filtered tests, held-saves, edit-work typical, gates, report.
 
+**Call made mid-build, 01-02 03:57 (orchestrator, to nowater):** Stop on the crossing part of test (l): take that third part out. The code is right, both water parts pass, and move_plan_tests.rs (lines 880, 910 and 1185) already want MoveKeepsTrack for faults that aren't water, so run move_plan_tests and let them say it still holds. Since your test command is at its cap, run the whole file instead: agent_cargo.py test bridge_tests, which you need at the end anyway. Then move_plan_tests, edit_table, check, held-saves, edit-work typical, gates, and report.
+
 Written 2027-01-01 from reading master. **Nothing here was run.** Rule and pictures: `T-8735-design.md`. Paths are under `trainworld/`; Rust ones under `sim/src/track/`.
 
 ## Say first
