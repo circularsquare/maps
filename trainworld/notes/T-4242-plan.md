@@ -190,7 +190,7 @@ that is fine). 20 of 40 held
 saves (6 games) have a line with different weekend trains.
 
 ## Edit time
-Nothing is added to an edit with the setting off. On: `line_rest` returns at once for lines without their own weekend and is cached for the rest;
+With the setting off, an edit of weekend trains sends one more snapshot in the background, as an edit of weekday trains does (about 0.26 s of work on the big save, no solve; accepted 01-02), and no other edit gains anything. On: `line_rest` returns at once for lines without their own weekend and is cached for the rest;
 the stage runs only after a whole solve and stops between two populations, where solves already stop. A new edit is sent without waiting for `done`.
 
 ## Derived state
