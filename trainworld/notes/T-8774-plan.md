@@ -82,3 +82,10 @@ Builder: **Astra** (the files and the rule are given, tests prove it), Neon's re
 - `trainworld/docs/architecture.md`
 
 VERDICT: simplest
+
+## After the plan check (orchestrator, 01-02 05:35; these win over the text above)
+Check: notes/T-8774-check.md, passed with fixes.
+- `test_monorail_above_subway` passes `monorail_edges={0}`, so that it still tests a monorail over a subway tunnel; a maglev case stands beside it.
+- The look for the monorail's own track at 150 m takes more than 8 nearest points (`query_ball_point`, or `k=40` as in the trial script).
+- The scratch check on Busan leaves line 4 out of the monorails: in the 12-31 corridors it still has that kind.
+- Tokyo's two stations come along only if Tokyo is made again anyway.

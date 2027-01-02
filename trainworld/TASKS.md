@@ -372,7 +372,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8319 [P3] {L:buses} {waits:T-8317 and T-8779 on master} Coaches for long bus lines
   - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
   - Goal: A long line with few stops is faster with coaches than with city buses
-- T-8320 [P3] {L:buses} Laying bus stops and routes feels natural (taking, 2027-01-02, agent busstops)
+- T-8320 [P3] {L:buses} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
   - Plan: notes/T-8320-plan.md
@@ -486,7 +486,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8738 [P3] {L:track-rework} platforms.rs is split in two so new rules fit
   - Context: sim/src/track/wasm/platforms.rs is at its 2,000 line limit since T-8716, so the next task that adds a line there is stopped by the gates. T-8655, T-8607 and T-8684 touch it next. Split along what it does, moving code only.
   - Goal: No file of the two is over about 1,300 lines and every test gives the same result
-- T-8781 [P2] {L:track-rework} A train reversing partway stands fully on its platform
+- T-8781 [P2] {L:track-rework} A train reversing partway stands fully on its platform (taking, 2027-01-02, agent standfull)
   - Context: Qiufen, Discord 01-01, picture 1: the train's front stops at the platform's middle and half the train stands outside. Line ends already draw this right. Plan and check: notes/T-8781-plan.md, after T-8234 (same guard function). Anita 01-01: clear fixes first
   - Goal: A train reversing partway stands centred on its platform, as far as built track goes on past the stop
 - T-8782 [P3] {L:track-rework} {waits:a talk with Anita, later (hers 01-01)} Trains wait at a waypoint past their last station
