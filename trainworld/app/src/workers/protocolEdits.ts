@@ -7,7 +7,7 @@ import type { EdgeId, Level, NodeId } from "../game/types";
 import type { LineShape } from "../game/lineShape";
 import type { FareArea } from "../game/fareCurve";
 import type { Achieved, GuideSave, NewGameSpec, NewHeadways, Pending } from "./saveFile";
-import type { CloudContext } from "./cloud";
+import type { CloudContext, TurnCheck } from "./cloud";
 import type { PackedOutlines } from "../map/coarseOutlines";
 import type { LineWidths } from "../map/trafficHold";
 import type { DemandFeed } from "./protocolWorked";
@@ -549,6 +549,12 @@ export type ToClock =
   /** T-988: the account the slots sync with (null: signed out, or no server); `settle` asks the
    * worker to settle every slot again (after the sign-in question's Add) */
   | { kind: "account"; ctx: CloudContext | null; settle?: boolean }
+  /** the answer to the check sent for `TurnAsk` `n` of shared map `map` (null: none came), and the line being edited */
+  | { kind: "turnAnswer"; map: string; n: number; got: TurnCheck | null; line?: number }
+  /** the player asks for the turn on the shared map in hand, stops asking, or gives it back */
+  | { kind: "turnAct"; act: "ask" | "stop" | "give"; line?: number }
+  /** the account's `game` is shared map `map` */
+  | { kind: "turnShared"; game: string; map: string }
   /** T-1007, dev server only: make the track model panic, now (`now` holds its borrow, `read`
    * does not), on the next track preview or on the next edit once it is applied; `memory` runs it out of memory */
   | { kind: "debugPanic"; when: "now" | "read" | "afterEdit" | "preview" | "memory" }

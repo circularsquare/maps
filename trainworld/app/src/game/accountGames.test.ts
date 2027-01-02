@@ -94,24 +94,32 @@ pictured[0].answer();
 await tick();
 if (pictured.length !== 1) throw new Error(`Expected no picture asked for after the change, got ${pictured.length - 1}`);
 
-// an answer to a change of sharing is dropped once a newer change was asked, or another account signed in
+// changes of sharing go one after another, so the last answer is the newest and one that fails drops none; an answer is
+// dropped once another account signed in
 pictureRev = 0;
-const answers: ((map: string) => void)[] = [];
-const change = () => api.changeShared(() => new Promise((done) =>
-  answers.push((map) => done({ mine: [{ map, game: "g", people: [] }], withMe: [] }))));
+const answers: ((map: string | null) => void)[] = [];
+const change = () => api.changeShared(() => new Promise((done, fail) =>
+  answers.push((map) => map ? done({ mine: [{ map, game: "g", people: [] }], withMe: [] }) : fail(new Error("refused")))));
 const map = () => api.accountList.value?.shared?.mine[0].map;
 void api.refreshAccountGames();
 await answer("fourth");
-const older = change(), newer = change();
-answers[1]("newer");
-await newer;
+const older = change(), newer = change(), refused = change().catch(() => "refused");
+await tick();
+if (answers.length !== 1) throw new Error(`Expected one change at a time, got ${answers.length}`);
 answers[0]("older");
 await older;
+await tick();
+answers[1]("newer");
+await newer;
+await tick();
+answers[2](null);
+if (await refused !== "refused") throw new Error("Expected the refusal to be told");
 if (map() !== "newer") throw new Error(`Expected the newer answer, got ${map()}`);
 const before = change();
+await tick();
 signIn("fifth");
 void api.refreshAccountGames();
 await answer("fifth");
-answers[2]("of the account before");
+answers[3]("of the account before");
 await before;
 if (map() !== undefined) throw new Error(`Expected nothing shared for the new account, got ${map()}`);

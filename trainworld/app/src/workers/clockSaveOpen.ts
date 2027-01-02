@@ -57,12 +57,13 @@ function header(m: typeof kept = null): SaveHeader {
 /** The inactive cities a save made now opens with. */
 const savedInactive = () => saves.nextInactive?.ids ?? inactiveCities();
 
-/** The game as file bytes. The network and header are taken at once, before anything awaits. */
-export async function saveBytes(): Promise<Uint8Array> {
+/** The game as file bytes. The network and header are taken at once, and `taken` called with them, before anything awaits. */
+export async function saveBytes(taken?: () => void): Promise<Uint8Array> {
   await afterRebuild(); // an autosave's retry for want of memory can come while a recovery is half made (T-4764)
   settle();
   settleOwedNow();
   const h = header(), track = cs.api!.save();
+  taken?.();
   // (with other inactive cities picked, the trips on screen aren't those of the network this save opens with)
   if (!saves.nextInactive) void sendNetKey(track, h, true);
   return encodeSave(h, track);

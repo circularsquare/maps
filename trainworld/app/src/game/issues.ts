@@ -8,7 +8,8 @@ import type { LineInput } from "./types";
 import { rebuildSpec, specOf, TRACK_SPECS, type TrackSpec } from "./trackKinds";
 import type { EditOp } from "../workers/protocol";
 import { edgeOf } from "./worldDiff";
-import { trackSettings, stationOnTram, stationTrack, tool, tramTrack } from "./ui";
+import { trackSettings, stationOnTram, stationTrack, tool, tramTrack, turnWhy } from "./ui";
+import { workerText } from "./loadText";
 import { SMALL_WATER_M } from "./trackSpecs";
 import { CAR_M } from "./boarding";
 import { linesByNum, world } from "./world";
@@ -139,7 +140,7 @@ const TEXT: Record<string, (spec?: TrackSpec) => string> = {
   TerrainMissing: () => t("issues.terrainMissing"),
   RoadsMissing: () => t("issues.roadsMissing"),
   Internal: () => t("issues.internal"),
-  NotYourTurn: () => t("clockWorker.watching"),
+  NotYourTurn: () => workerText(turnWhy.peek()),
   BuildingCorners: () => t("issues.buildingCorners"),
   BuildingEdgesCross: () => t("issues.buildingEdgesCross"),
   BuildingTooWide: () => t("issues.buildingTooWide", { distance: roughDistance(1000) }),

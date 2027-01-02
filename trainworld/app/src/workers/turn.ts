@@ -36,6 +36,9 @@ export interface Facts {
    * the request would go on waiting for a page that no longer asks */
   spent: boolean;
   memory: MapCopy;
+  /** the last change in memory that is another tab's to settle, as the slot had it when that tab took the slot's lock. What is
+   * confirmed says nothing of this: a tab that gets the lock back settles all that is unsent */
+  theirs?: number;
   /** the slot's bytes, when another tab wrote them (their write id isn't the memory's). Only for the tab with the slot's lock:
    * without it they are the other tab's to settle. */
   slot?: MapCopy;
@@ -77,6 +80,8 @@ export interface Decision {
 
 /** Whether this isn't the state the server has. Never "later than": the computer's clock can be set back. */
 export const unsent = (c: MapCopy) => c.edit !== c.savedEdit;
+/** Whether this page has to settle what is unsent in its memory (`theirs`: `Facts.theirs`). */
+export const owed = (c: MapCopy, theirs: number | undefined) => unsent(c) && c.edit !== theirs;
 const ahead = (c: MapCopy) => c.at !== c.savedAt;
 
 /** `c` once the server is known to have version `rev`, made by upload `upload`. One of this copy's own moves it on and confirms
@@ -87,11 +92,9 @@ export function confirmed(c: MapCopy, { rev, upload }: { rev: number; upload: st
 }
 
 /** A slot's bytes as its record has them. Bytes without the record's write id came from a tab that knows nothing of sharing:
- * what they are built on isn't known, so they count as unsent, on no version. For a tab without the slot's lock nothing in them
- * is unsent: that is the other tab's to send, or this one's once it has the lock and reads the record again. */
-export function copyOf(stored: Pick<StoredSave, "at" | "edit" | "write">, rec: SyncRecord, locked: boolean): MapCopy {
+ * what they are built on isn't known, so they count as unsent, on no version. */
+export function copyOf(stored: Pick<StoredSave, "at" | "edit" | "write">, rec: SyncRecord): MapCopy {
   const c = { edit: editOf(stored), at: stored.at };
-  if (!locked) return { ...c, rev: stored.write === rec.shared?.write ? rec.rev : 0, savedEdit: c.edit, savedAt: c.at, sent: [] };
   if (!rec.shared || stored.write !== rec.shared.write) return { ...c, rev: 0, savedEdit: 0, savedAt: 0, sent: [] };
   return { ...c, rev: rec.rev, savedEdit: syncedEditOf(rec), savedAt: rec.syncedAt, sent: rec.shared.sent };
 }
@@ -111,23 +114,23 @@ export function decide(f: Facts, answer: TurnAnswer | null): Decision {
   if (answer.n !== f.n) return { ...is({ do: "again", fresh: false }), memory: f.memory, slot: f.slot };
   if (answer.state === "used") return is({ do: "again", fresh: true });
 
-  const lost = (c: MapCopy) => unsent(c) && (!same(c) || others);
+  const mine = owed(memory, f.theirs), slots = !!slot && unsent(slot), lost = (c: MapCopy) => !same(c) || others;
   // a change in memory has no slot to go to once another tab wrote the slot
-  if (lost(memory) || (slot && (unsent(memory) || lost(slot)))) {
+  if ((mine && (slot || lost(memory))) || (slots && lost(slot))) {
     const sides: Side[] = [];
-    if (unsent(memory)) sides.push("memory");
-    if (slot && unsent(slot)) sides.push("slot");
+    if (mine) sides.push("memory");
+    if (slots) sides.push("slot");
     return is({ do: "copy", sides }, "own", true, "no");
   }
   if (answer.state === "yours") {
     if (f.wanting === "no") {
       const last = slot ?? memory;
-      return is(f.busy === "save" ? { do: "wait" } : { do: "give", save: same(last) && (unsent(last) || ahead(last)) }, "watching", false);
+      return is(f.busy === "save" ? { do: "wait" } : { do: "give", save: same(last) && ((slot ? slots : mine) || ahead(last)) }, "watching", false);
     }
     if (slot || !same(memory)) return is(f.busy === "load" ? { do: "wait" } : { do: "load", from: slot && same(slot) ? "slot" : "server" }, "coming", false);
-    return is({ do: "build", send: unsent(memory) && f.busy !== "save" }, "mine", true, "free");
+    return is({ do: "build", send: mine && f.busy !== "save" }, "mine", true, "free");
   }
-  if (answer.state === "free" && (f.wanting !== "no" || unsent(memory) || (slot && unsent(slot))))
+  if (answer.state === "free" && (f.wanting !== "no" || mine || slots))
     return is({ do: "want", soon: false, fresh: f.spent }, "coming", false);
   if (others && f.wanting === "asked") return is({ do: "want", soon: true, fresh: f.spent }, answer.state === "coming" ? "coming" : "asked", false);
   // a `want` sent while the turn was free can find someone first: left waiting, an owner's would take the turn from them. No

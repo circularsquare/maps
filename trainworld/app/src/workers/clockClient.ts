@@ -28,7 +28,7 @@ import { forgetMoneyWorld, lastSaved, liveMoney, setMoneyState } from "../game/m
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandCovered, demandEdit, demandUpdating } from "../game/demand";
-import { display, gameCurrency, setDisplay, autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, loadFrom04, marketSlot, selection, tool, typesPromptPending } from "../game/ui";
+import { display, gameCurrency, setDisplay, autoCrossovers, quadByDirection, reshapeSettings, guideFinished, legacyPromptPending, levelReach, lineDraft, loadBought, loadChanges, loadFrom04, marketSlot, ownCopyNote, selection, tool, turnWhy, typesPromptPending } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, busRightHand, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
@@ -55,7 +55,7 @@ import { channel } from "../game/trackBuild";
 import { published } from "../game/localExtras";
 import { INVARIANTS_ON, clearInvariants, noteInvariants } from "../game/runtimeInvariants";
 import { writePending, type GuideSave } from "./saveFile";
-import type { CloudContext } from "./cloud";
+import { whySentence, type CloudContext } from "./cloud";
 import { DATA_BASE, dataUrl, TERRAIN_BASE } from "../game/dataBase";
 import { serveDataFiles } from "../game/dataFiles";
 import { onOutlinesUpdate, outlinesUnavailable, packedOutlinesNow, type PackedOutlines } from "../map/coarseOutlines";
@@ -153,6 +153,13 @@ export function postAccount(ctx: CloudContext | null, settle = false) {
 let accountGone: (token: string) => void = () => {};
 /** T-988: what to do when the worker's upload finds the session's token dead */
 export function onAccountGone(f: (token: string) => void) { accountGone = f; }
+type TurnMsg = Extract<FromClock, { kind: "turn" }>;
+/** The worker's last word on the turn on the shared map in hand (game/turnCheck.ts). */
+export const turnNews = signal<TurnMsg | null>(null);
+export const postTurn = (msg: Extract<ToClock, { kind: "turnAnswer" | "turnAct" | "turnShared" }>) =>
+  current?.post(msg.kind === "turnShared" ? msg : { ...msg, line: openLine() });
+/** the line being edited, whose temporary crossovers the save on leaving, hiding or handing over finishes */
+const openLine = () => tool.peek() === "line" ? lineDraft.peek().line ?? undefined : undefined;
 /** A game has been picked, including while the worker's files download. */
 export const clockRunning = () => !!current?.running;
 
@@ -319,7 +326,8 @@ export function retryPrice(refresh: () => void) {
   current?.priceRetry.skipped(current.unansweredEdits, refresh);
 }
 
-/** T-3297: every train, tram and bus to the other side; the sites the flip fixed and left (`ToClock` "flipSide"). */
+/** T-3297: every train, tram and bus to the other side; the sites the flip fixed and left (`ToClock` "flipSide"), null
+ * when it didn't happen. */
 export function flipSide(): Promise<Float64Array | null> {
   return current ? current.flipSide() : Promise.resolve(null);
 }
@@ -663,8 +671,7 @@ export class ClockClient {
     // Hidden or closing: write the autosave now (T-029).
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && this.post({ kind: "flush" }));
     addEventListener("pagehide", () => {
-      const line = tool.peek() === "line" ? lineDraft.peek().line : null;
-      this.post({ kind: "flush", ...(line !== null ? { finalizeLine: line } : {}) });
+      this.post({ kind: "flush", finalizeLine: openLine() });
     });
   }
 
@@ -672,9 +679,8 @@ export class ClockClient {
   async saveBeforeReload(): Promise<void> {
     // T-3731: the stop clicks still being sent first
     await afterStopEdits();
-    const line = tool.peek() === "line" ? lineDraft.peek().line : null;
     const from = saveSlotsState.peek().at;
-    this.post({ kind: "flush", ...(line !== null ? { finalizeLine: line } : {}) });
+    this.post({ kind: "flush", finalizeLine: openLine() });
     return new Promise((done) => {
       const stop = effect(() => { if (saveSlotsState.value.at !== from) { stop(); done(); } });
       setTimeout(() => { stop(); done(); }, 1500);
@@ -758,8 +764,7 @@ export class ClockClient {
     if (stopsQueued.peek() > 0) await afterStopEdits();
     if (this.leaving !== next) return;
     next.save = "posted";
-    const line = tool.peek() === "line" ? lineDraft.peek().line : null;
-    this.post(next.instead ?? { kind: "leave", ...(line !== null ? { finalizeLine: line } : {}), ...(next.inactive ? { inactive: next.inactive } : {}) });
+    this.post(next.instead ?? { kind: "leave", finalizeLine: openLine(), ...(next.inactive ? { inactive: next.inactive } : {}) });
   }
 
   get running() { return this.startState === "started"; }
@@ -1354,7 +1359,7 @@ export class ClockClient {
         break;
       case "saveSlots": {
         const before = saveSlotsState.value;
-        saveSlotsState.value = { slots: msg.slots, active: msg.active, game: msg.game, writable: msg.writable, at: msg.at, reason: workerText(msg.reason), error: workerText(msg.error), backups: msg.backups, viewing: msg.viewing };
+        saveSlotsState.value = { slots: msg.slots, active: msg.active, game: msg.game, writable: msg.writable, at: msg.at, block: msg.block, reason: workerText(msg.reason), error: workerText(msg.error), backups: msg.backups, viewing: msg.viewing };
         lastSaved.value = msg.at;
         openingSlots(saveSlotsState.peek());
         // T-3933, T-7121: the slot a tab death reopens: the active slot once written (never a test page or viewed network)
@@ -1374,6 +1379,13 @@ export class ClockClient {
         break;
       case "accountGone":
         accountGone(msg.token);
+        break;
+      case "turn":
+        if (msg.why !== undefined) turnWhy.value = msg.why;
+        // its own copy is told in the bar, where it stays until closed: the page may be hidden now
+        if (msg.shows === "own") ownCopyNote.value = msg.tell ?? [];
+        else for (const text of msg.tell ?? []) say(whySentence(text), true);
+        turnNews.value = msg;
         break;
       case "savedByHand":
         // a refusal is said with the saveSlots message that follows it
@@ -1621,10 +1633,10 @@ export class ClockClient {
   }
 
   /** T-3297: `flipSide` above. */
-  flipSide(): Promise<Float64Array> {
+  flipSide(): Promise<Float64Array | null> {
     const seq = ++this.seq;
     this.post({ kind: "flipSide", seq });
-    return new Promise<Float64Array>((res) => this.queries.set(seq, res));
+    return new Promise((res) => this.queries.set(seq, (out) => res(out === FAILED_QUERY ? null : out)));
   }
 
   /** Send an edit; the promise resolves with the worker's answer. `early` "rows": a stop click's (T-2766), answered

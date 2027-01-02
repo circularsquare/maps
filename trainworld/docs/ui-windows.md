@@ -538,8 +538,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   A card of a game on the account has a button (a person and a plus, pink once shared, its hover who has it). Its
   window asks for the games as it opens: two lines on what friends get, up to 5 friends to tick, Share or Save, Stop
   sharing. With friends off or none yet it holds the Friends tab's content. Taking someone off, stopping and leaving
-  each ask first. **Shared with me** (Saved games and the start menu) lists friends' games with Leave and no Open yet,
-  this build's channel only. A dot on the Saved games button and on the row marks one newly shared, per account in this
+  each ask first. **Shared with me** (Saved games and the start menu) lists friends' games with Leave and Open,
+  this build's channel only. Open makes a slot for the game in this browser the first time and opens that slot after
+  (turns: `architecture.md` "Taking turns on a shared map"). A dot on the Saved games button and on the row marks one newly shared, per account in this
   browser. Deleting a shared game adds a line to the question, and a shared game never says it is open on another
   device.
 - **Share again from Community**: an opened share of the player's own has Share again. For the game being played

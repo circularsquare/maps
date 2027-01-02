@@ -22,7 +22,8 @@ import { tripsOff } from "../game/loading";
 import { useMySettings } from "../game/oomRetry";
 import { countryName, groupHolidays, holidaysNear, loadHolidays, rushNear, runToday, superDays, supersNear, type HolidaySpan, type RushSpan } from "../game/holidays";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { display, setDisplay, shownDay, shownDayOn } from "../game/ui";
+import { display, ownCopyNote, setDisplay, shownDay, shownDayOn } from "../game/ui";
+import { workerText } from "../game/loadText";
 import { splitTable, splitTip } from "../game/splitTip";
 import { lengthsOf, wantLengths } from "../game/zoneLengths";
 import { t, tList, tNumber, tSpaced } from "../i18n";
@@ -316,6 +317,15 @@ function worldShareTip(tot: ReturnType<typeof worldTotals>, day: string, note: s
 /** The phrase after "Trips per day" in the split's hovers, or empty. */
 const joinWhere = (place: string, day: string) => tSpaced(place && day ? t("topBar.placeDay", { place, day }) : place || day);
 
+function OwnCopyNotice() {
+  const why = ownCopyNote.value;
+  if (!why.length) return null;
+  return <div class="save-notice" role="status">
+    {why.map((text) => <span key={text}>{workerText(text)}</span>)}
+    <button class="btn icon" aria-label={t("modal.close")} onClick={() => { ownCopyNote.value = []; }}><Icon.cross /></button>
+  </div>;
+}
+
 function SaveNotice() {
   const state = saveSlotsState.value, light = tripsOff.value, { step, cores } = lighter();
   let text: string, action: ComponentChildren;
@@ -402,6 +412,6 @@ export function TopBar() {
       <i class="bar-rule" />
       <Clock />
       <Speed />
-    </header><SaveNotice /></>
+    </header><OwnCopyNotice /><SaveNotice /></>
   );
 }

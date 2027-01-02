@@ -6,9 +6,11 @@
 // write and claims the game it opens (slots.ts); the main thread settles every slot on the
 // start menu before the worker starts, and downloads or deletes the account's other games.
 
-import { t, tNumber } from "../i18n";
+import { t, tNumber, type MessageKey } from "../i18n";
+import { workerText } from "../game/loadText";
 import { confirmed, copyOf, type Sent, type TurnAnswer, type TurnState } from "./turn";
-import { backupBeforeReplace, changeCloudDeletes, changeShared, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readShared, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type SharedTie, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
+import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, StorageReadError, withRoom, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type SharedTie, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
+import { changeShared, readShared } from "./sharedSlot";
 export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, tieOf, withoutForkTime } from "./versions";
 import { patientFetch, CLOUD_STALL_MS, SAVE_UPLOAD_STALL_MS } from "./patientFetch";
@@ -89,7 +91,7 @@ export const WHY_DAMAGED = "This copy is damaged, so your account kept the last 
 /** T-4014: the account's copy was saved by a newer build, so this one does not write over it */
 export const WHY_NEWER = "The account has this game from a newer version"; // i18n-ignore: stored with the slot; shown through whyText
 
-/** A stored upload failure (one of the WHY_ texts above, or any other) as the page shows it. */
+/** A stored upload failure (one of the WHY_ texts above, a worker's message key, or any other) as the page shows it. */
 export function whyText(why: string): string {
   switch (why) {
     case WHY_OFFLINE: return t("cloud.offline");
@@ -98,7 +100,7 @@ export function whyText(why: string): string {
     case WHY_TOO_BIG: return t("cloud.tooBigLimit", { limit: t("accountPanel.megabytes", { size: tNumber(MAX_SAVE / 1048576) }) });
     case WHY_DAMAGED: return t("cloud.damaged");
     case WHY_NEWER: return t("clockWorker.newer");
-    default: return why;
+    default: return workerText(why);
   }
 }
 
@@ -418,14 +420,15 @@ export async function claim(ctx: CloudContext, rec: SyncRecord): Promise<"ok" | 
 // ---------------------------------------------------------------- a shared map (T-8659)
 //
 // What `decide` (turn.ts) asks for, as calls: the check, the save, and the newest version fetched and then written. The own
-// copy is saveFile.ts `ownCopy`. None of them decides anything about the turn. The routes: shonei-server's
-// docs/trainworld-api.md "Shared maps". Nothing calls these yet: no slot has a `shared` record.
+// copy is sharedSlot.ts `ownCopy`. None of them decides anything about the turn. The routes: shonei-server's
+// docs/trainworld-api.md "Shared maps". The game in hand calls them from turnInHand.ts.
 
 /** The map is closed to this account, whoever has the turn. */
 export type SharedEnd = "gone" | "off" | "banned";
 const sharedEnd = (a: Answer): SharedEnd | null => a.json?.code === "gone" || a.json?.code === "off" || a.json?.code === "banned" ? a.json.code : null;
 
-export interface SharedPlayer { id: string; name: string }
+/** `me`: the account asking, perhaps on another device. `id` is for friends, never an account's, and empty for a stranger. */
+export interface SharedPlayer { id: string; name: string; me?: boolean }
 /** `wanted`: who waits for this page's turn; `now`: it goes to them in 40 s. */
 export interface TurnNews { savedAt: number; by: SharedPlayer; who?: SharedPlayer; since?: number; wanted?: { who: SharedPlayer; now: boolean } }
 export type TurnCheck = { answer: Unnumbered<TurnAnswer>; news?: TurnNews } | { end: SharedEnd };
@@ -453,8 +456,22 @@ export async function newTurn(key: string): Promise<string | null> {
 
 /** `ok`: the slot's record has it too (`confirmed`, for the game in hand, takes `rev` and `upload`). `check`: refused for the
  * turn or the version, or not answered: nothing follows from it but a check. `skip`: nothing that can be sent from here. Else why
- * this save can't be sent now. */
-export type SharedSave = { is: "ok"; rev: number; upload: string } | { is: "check" | "skip" | "full" | "tooBig" | "daily" | "newer" | "damaged" | "marked" | "failed" } | { end: SharedEnd };
+ * this save can't be sent now; a refusal has its text too, as `whyText` reads it, which the record's `error` keeps. */
+export type SharedSave = { is: "ok"; rev: number; upload: string } | { is: "check" | "skip" | "failed" } | { is: Refusal; text: string } | { is: "marked"; why?: string } | { end: SharedEnd };
+type Refusal = "full" | "tooBig" | "daily" | "newer" | "damaged";
+/** `lent`: on a friend's map, which their account keeps. The uploads of a day are counted for whoever sends them. */
+const REFUSAL_TEXT: Record<Refusal, { own: string; lent: string }> = {
+  full: { own: WHY_FULL, lent: "clockWorker.turnFullFriend" satisfies MessageKey },
+  tooBig: { own: WHY_TOO_BIG, lent: "clockWorker.turnTooBigFriend" satisfies MessageKey },
+  daily: { own: "clockWorker.turnDaily" satisfies MessageKey, lent: "clockWorker.turnDaily" satisfies MessageKey },
+  newer: { own: WHY_NEWER, lent: WHY_NEWER },
+  damaged: { own: WHY_DAMAGED, lent: "clockWorker.saveDamaged" satisfies MessageKey },
+};
+async function refusedShared(key: string, is: Refusal): Promise<SharedSave> {
+  const text = REFUSAL_TEXT[is][(await readSync(key))?.local ? "lent" : "own"];
+  await changeShared(key, (rec) => rec.error === text ? null : { ...rec, error: text });
+  return { is, text };
+}
 const SAVE_REFUSED = {
   elsewhere: "check", moved: "check", full: "full", "server-full": "full", "too-big": "tooBig", daily: "daily", newer: "newer", damaged: "damaged", marked: "marked",
 } as const;
@@ -464,15 +481,15 @@ const SAVE_REFUSED = {
 export async function saveShared(ctx: CloudContext, key: string, begun: (sent: Sent) => void, done = false): Promise<SharedSave> {
   const at = ctx.on ? await readShared(key) : null;
   if (!at) return { is: "skip" };
-  const { stored, rec } = at, { shared } = rec, { rev, edit } = copyOf(stored, rec, true);
+  const { stored, rec } = at, { shared } = rec, { rev, edit } = copyOf(stored, rec);
   if (shared.acct !== ctx.acct || !shared.turn || !rev) return { is: "skip" }; // no version known: never sent as built on one
-  if (stored.bytes.length > MAX_SAVE) return { is: "tooBig" };
+  if (stored.bytes.length > MAX_SAVE) return refusedShared(key, "tooBig");
   const check = stored.damaged ? "damaged" : await checkCopy(key, stored);
   if (check === "unchecked") return { is: "failed" };
   if (check === "damaged") {
     await markDamaged(key, stored.at);
     await rescueGood(key);
-    return { is: "damaged" };
+    return refusedShared(key, "damaged");
   }
   const upload = newGameId(), sent: Sent = { id: upload, edit, at: stored.at };
   if (!await changeShared(key, (r, t) => t.write === shared.write && r.rev === rev ? { ...r, shared: { ...t, sent: [...t.sent, sent] } } : null)) return { is: "failed" };
@@ -484,7 +501,9 @@ export async function saveShared(ctx: CloudContext, key: string, begun: (sent: S
   }
   // refused, it can be stored all the same, as the browser sends a request again when its connection drops: the id stays
   const end = sharedEnd(a), why = SAVE_REFUSED[a.json?.code as keyof typeof SAVE_REFUSED] as (typeof SAVE_REFUSED)[keyof typeof SAVE_REFUSED] | undefined;
-  return end ? { end } : { is: why ?? "check" };
+  if (end) return { end };
+  if (why === "marked") return { is: why, why: a.json?.why };
+  return !why || why === "check" ? { is: "check" } : refusedShared(key, why);
 }
 
 /** What an answer says the server has, into slot `key`'s record (`confirmed`, as `decide` has done for the copies). */

@@ -6,8 +6,9 @@ import { accountConfig, accountId, api, ApiError, cloudContext, friendsState, lo
 import { accountList, changeShared, mineOf, refreshAccountGames } from "./accountGames";
 import { friendError, friendsOn, loadFriends } from "./friends";
 import { choosing } from "./loading";
-import { isOtherChannelGame, tiedTo, type SharedLists, type SharedWithMe } from "../workers/cloud";
-import type { Copy } from "../workers/versions";
+import { fetchShared, isOtherChannelGame, newGameId, stampAll, writeShared, type GameFacts, type SharedLists, type SharedWithMe } from "../workers/cloud";
+import { slotOfMap, withMap } from "../workers/sharedSlot";
+import { tieOf, type Copy } from "../workers/versions";
 import { t, tList } from "../i18n";
 
 /** Only against a test server until friends can take turns (T-5138-A5 to A7): a page that shares but cannot save a
@@ -17,7 +18,11 @@ export const sharingOn = () => localServer && friendsOn() && accountConfig.value
 /** The account games these copies of a game are. */
 export function gameIds(copies: Copy[]): string[] {
   const ctx = cloudContext();
-  return copies.flatMap((c) => c.kind === "account" ? [c.game.id] : ctx && tiedTo(c.slot.cloud, ctx) ? [c.slot.cloud.id] : []);
+  return copies.flatMap((c) => {
+    if (c.kind === "account") return [c.game.id];
+    const tie = tieOf(c.slot.cloud);
+    return tie && tie.acct === ctx?.acct ? [tie.id] : [];
+  });
 }
 
 /** The sharing of whichever of these games is shared. */
@@ -27,14 +32,14 @@ export const nameList = (people: { name: string }[]) => tList(people.map((p) => 
 
 // ---------------------------------------------------------------- games shared with me
 
-export interface SharedRow { map: string; name: string; from: string; at: number; day?: number; cities: string[]; lines?: number; cash?: number }
+export interface SharedRow { map: string; name: string; from: string; at: number; day?: number; cities: string[]; lines?: number; stations?: number; sandbox: boolean; cash?: number }
 
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : undefined;
 
 function row(g: SharedWithMe): SharedRow {
   const f = g.facts ?? {};
   return {
-    map: g.map, name: g.name, from: g.owner.name, at: g.at, day: num(f.day), lines: num(f.lines),
+    map: g.map, name: g.name, from: g.owner.name, at: g.at, day: num(f.day), lines: num(f.lines), stations: num(f.stations), sandbox: f.mode === "sandbox",
     cities: Array.isArray(f.cities) ? f.cities.filter((c) => typeof c === "string") : [],
     cash: f.mode === "sandbox" ? undefined : num(f.cash),
   };
@@ -71,6 +76,32 @@ effect(() => {
   askedFor = key;
   void refreshAccountGames();
 });
+
+/** The slot of a game shared with me, if this browser has one. */
+export async function slotOfShared(r: SharedRow): Promise<string | undefined> {
+  return accountId.peek() ? slotOfMap(r.map, accountId.peek()) : undefined;
+}
+/** The newest version of a game shared with me, for a slot of its own; or a reason to show. */
+export async function fetchSharedGame(r: SharedRow) {
+  const ctx = cloudContext();
+  if (!ctx?.on) return t("startMenu.downloadFailed");
+  const facts: Partial<GameFacts> = { day: r.day, cities: r.cities, lines: r.lines, stations: r.stations, cash: r.cash, mode: r.sandbox ? "sandbox" : undefined };
+  const got = await fetchShared(ctx, r.map, { name: r.name, facts });
+  if ("end" in got) return t("clockWorker.mapClosed");
+  if ("failed" in got) return t(got.failed === "damaged" ? "clockWorker.saveDamaged" : got.failed === "newer" ? "clockWorker.newer" : "startMenu.downloadFailed");
+  return { got, acct: ctx.acct };
+}
+/** Its slot, found or made: another tab may have opened it meanwhile. */
+export function writeSharedGame(map: string, { got, acct }: Exclude<Awaited<ReturnType<typeof fetchSharedGame>>, string>): Promise<string> {
+  return withMap(map, async () => {
+    const there = await slotOfMap(map, acct);
+    if (there) return there;
+    const key = "slot-" + crypto.randomUUID();
+    await writeShared(key, got, null, { id: newGameId(), local: true }, { map, acct });
+    await stampAll(accountList.peek());
+    return key;
+  });
+}
 
 // ---------------------------------------------------------------- changes
 

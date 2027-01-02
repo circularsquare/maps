@@ -134,7 +134,7 @@ export function keep(edit?: { op: EditOp; n: number; at: number }) {
 
 /** Saves, drawn checks and demand snapshots can block a click, so wait out queued edits and their follow-ups. */
 export function quiet(ms = QUIET_MS): boolean {
-  return !!cs.api && !saves.rebuilding && !cs.editsQueued && !followUp && !cs.api.owed_left() && Date.now() - saves.editAt >= ms;
+  return !!cs.api && !saves.rebuilding && !cs.editsQueued && !followUp && !cs.api.owed_left() && Date.now() - saves.changedAt >= ms;
 }
 /** The whole copy the journal waits for, when the worker is quiet. */
 export function keepIfDue() {

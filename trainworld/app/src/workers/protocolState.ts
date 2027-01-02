@@ -16,6 +16,10 @@ import type { ValuePatch } from "./valuePatch";
 import type { LedgerChanges } from "./ledgerStore";
 import type { NetworkSnapshot } from "./protocolDemand";
 import type { WorkedFigures } from "./protocolWorked";
+import type { TurnShown } from "./turn";
+
+/** T-3734: why the game in hand isn't written to its slot (slots.ts `writeBlock`) */
+export type WriteBlock = "watching" | "failed" | "storage" | "otherDevice" | "viewing" | "testPage" | "otherTab" | "noLease" | "switching";
 
 export type { DayLedger, HourLedger };
 
@@ -811,6 +815,8 @@ export type ClockDelivery = Extract<FromClock, { kind: "state" }> | (Exclude<Fro
 
 export interface VehiclePurchase { cost: number; vehicle: Vehicle }
 
+/** A check to send in `inMs` and then every `everyMs`, by account `acct` only. */
+export interface TurnAsk { map: string; acct: string; n: number; inMs: number; everyMs: number; turn: string; want: boolean; done: boolean }
 export type FromClock =
   | { kind: "ready"; initMs: number; drawParams?: number[] }
   | WorkedFigures
@@ -1046,10 +1052,14 @@ export type FromClock =
   /** `viewing` (T-3257): the game in hand is a network viewed from Community, in no slot: its card, `key` "" */
   /** `game` (T-3734): the game `active` holds, as `loaded`'s `game`; during a load into another slot still the game
    * being left */
-  | { kind: "saveSlots"; slots: SaveSlot[]; active: string; game: number; writable: boolean; at: number; reason?: string; error?: string; backups: SlotBackup[]; viewing?: SaveSlot }
+  | { kind: "saveSlots"; slots: SaveSlot[]; active: string; game: number; writable: boolean; at: number; block?: WriteBlock; reason?: string; error?: string; backups: SlotBackup[]; viewing?: SaveSlot }
   | { kind: "error"; message: string }
   /** T-988: the server refused the session's token (the main thread signs out) */
   | { kind: "accountGone"; token: string }
+  /** the turn on the shared map in hand: what the page shows, `why` the map can't be changed, and the check it sends until
+   * the next of these (`ask` null: none; absent: as before). `last`: a turn to give back in one check of its own. `tell`: notices, as
+   * `whyText` reads them; `why`, and what an own copy tells, as `workerText` does */
+  | { kind: "turn"; shows?: TurnShown; why?: string; tell?: string[]; ask?: TurnAsk | null; last?: { map: string; acct: string; turn: string } }
   /** T-1007: the track model panicked and was rebuilt from the game's last edit (or, `down`, could
    * not be: the player is asked to reload). `detail` is for the console, `notice` for the player. */
   | { kind: "recovered"; detail: string; notice: string; down?: boolean }

@@ -248,7 +248,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `dataBase.ts`: pack/terrain URL prefixes (`dataUrl`)
 - `home.ts`: player's home city signal
 - `account.ts`, `accountGames.ts`: anita.garden account, leaderboards, cloud saves
-- `withFriends.ts`: sharing a game with friends, and the games they share with the player (`ui/WithFriends.tsx`)
+- `withFriends.ts`: sharing a game with friends, and the games they share with the player (`ui/WithFriends.tsx`). `turnCheck.ts`: the checks a page sends about the turn on a shared map
 - `community.ts`, `dailyShare.ts`, `friends.ts`, `sharedSave.ts`, `feedbackImages.ts`: sharing, the daily update of a share, friends, bookmarks, shared saves, feedback shots
 - `flags.ts`, `flags.json`, `tzCountry.json`: player country flags and timezone map
 - `achievements.ts`, `achievementCounts.ts`, `placeFeats.ts`: achievement tiers, progress and station counts
@@ -418,7 +418,7 @@ See [panels](ui-panels.md) and [windows](ui-windows.md) for the rules.
 - `stopSign.ts`: how the page calls off a question the worker is busy with, or the settle of an edit's train work
 - `clockGround.ts`, `roadFeed.ts`: on-demand water, terrain, streets, zoom-14 roads
 - `clockInactive.ts`: the inactive cities a game opens with (`app/src/game/inactiveCities.ts` holds the list, `sim/src/track/inactive.rs` asks it)
-- For saves start at `clockSaves.ts` on the page and `clockSaveOpen.ts` in the worker. `realJoin.ts` makes several real networks one. Follow slots and leases through `slots.ts` and `saveFile.ts`, sync through `cloud.ts` and versions through `versions.ts`. `turn.ts` decides what a page does about the turn on a shared map (test: `turn.test.ts`).
+- For saves start at `clockSaves.ts` on the page and `clockSaveOpen.ts` in the worker. `realJoin.ts` makes several real networks one. Follow slots and leases through `slots.ts` and `saveFile.ts`, sync through `cloud.ts` and versions through `versions.ts`. `turn.ts` decides what a page does about the turn on a shared map (test: `turn.test.ts`), `turnInHand.ts` does it for the map being played (test: `turnInHand.test.ts`), and `sharedSlot.ts` stores that map's slot and record.
 - `stateRows.ts`, `stateRowsParts.ts`, `stateRowsPhases.ts`, `rowLog.ts`, `infoRows.ts`, `valuePatch.ts`: incremental row caching and patches
 - `linePlaces.ts`, `linePlaces.worker.ts`: the whole network's line layout in a worker of its own, and which result may show
 - `regions.ts`, `platformLines.ts`, `ledgerStore.ts`, `ledgerFold.ts`, `lineProfile.ts`: dirty regions, platform lines, money ledger store and folding, line cross-sections

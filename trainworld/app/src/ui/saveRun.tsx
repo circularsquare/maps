@@ -3,6 +3,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { t } from "../i18n";
 import { session } from "../game/account";
 import { accountBackupFile, downloadFailure, exportAccountGame, fetchAccountGame, pinnedFile, writeAccountGame } from "../game/accountGames";
+import { fetchSharedGame, slotOfShared, writeSharedGame, type SharedRow } from "../game/withFriends";
 import { choosing } from "../game/loading";
 import { overBudget } from "../game/memoryEstimate";
 import { saveRefusal } from "../game/memoryCheck";
@@ -111,7 +112,7 @@ export function download(id: string, slot: SaveSlot, account?: AccountGame) {
   });
 }
 
-export type Source = File | { group: GameGroup; version: Version } | { slot: SaveSlot } | { other: OtherSlot } | { game: AccountGame };
+export type Source = File | { group: GameGroup; version: Version } | { slot: SaveSlot } | { other: OtherSlot } | { game: AccountGame } | { shared: SharedRow };
 type Ready = { warn?: string; slot?: string; pending?: Pending; write?: () => Promise<string> };
 
 async function prepareSave(source: Source, menu: boolean): Promise<Ready | string> {
@@ -131,13 +132,24 @@ async function prepareSave(source: Source, menu: boolean): Promise<Ready | strin
     const why = await saveRefusal(fetched.got.stored, menu);
     return why && !why.soft ? why.text : { warn: why?.text, write: () => writeAccountGame(fetched) };
   }
+  if ("shared" in source) {
+    const here = await slotOfShared(source.shared);
+    if (here) return slotHere(here, menu);
+    const fetched = await fetchSharedGame(source.shared);
+    if (typeof fetched === "string") return fetched;
+    const why = await saveRefusal(fetched.got.stored, menu);
+    return why && !why.soft ? why.text : { warn: why?.text, write: () => writeSharedGame(source.shared.map, fetched) };
+  }
   if ("other" in source) {
     const stored = await readOtherSlot(source.other);
     if (!stored) return readFailed(menu);
     const why = await saveRefusal(stored, menu);
     return why && !why.soft ? why.text : { warn: why?.text, write: () => writeClonedSlot(slotName(source.other.key, stored), stored, session.peek()?.account.id) };
   }
-  const key = source.slot.key, ready = await slotReady(key, menu);
+  return slotHere(source.slot.key, menu);
+}
+async function slotHere(key: string, menu: boolean): Promise<Ready | string> {
+  const ready = await slotReady(key, menu);
   return typeof ready === "string" ? ready : { ...ready, slot: key };
 }
 

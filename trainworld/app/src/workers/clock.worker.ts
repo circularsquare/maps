@@ -51,7 +51,8 @@ import { afterLoadPanic, EDIT_UNDONE, failOpen, kept, keepIfDue, noteApplied, no
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, namePatch, patchMiss, sendOutside } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
-import { nameArrived, nameOwed, nameOwedStations, placedNameless, savedMark, withName } from "./clockNames";
+import { mapOpened, openMap, turnMessage } from "./turnInHand";
+import { nameArrived, nameOwed, nameOwedStations, namesOwed, placedNameless, savedMark, withName } from "./clockNames";
 import { postCfg, postDiagram, posted, postWhole } from "./clockPost";
 import { AUTOSAVE_MS, cs, editWaitsBehind, lapped, lappedAsync, waitedFor, wallNow, freezeCheckpoint, heldCharges, loadHolidays, loanOp, mode, outlinesGot, outlinesIn, packLocal, peakC, placeLineCountries, pricesOf, queueStop, send, setMode, type StopClick, syncHolidays, withModded } from "./clockState";
 import { loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setThumbShade, slotSummary, whole } from "./clockSaveOpen";
@@ -67,7 +68,10 @@ function queueError(err: unknown, what: string) {
 // T-3734: the save slot (slots.ts) and what it needs of the game in hand
 bindSlots({ api: () => cs.api, drawings: () => cs.drawings, game: () => game, send, gameNow, saveBytes, slotSummary, roomFor, outOfRoom, loadGame, inQueue: (f) => (cs.messages = cs.messages.then(() => cs.api ? f() : undefined).catch((err) => queueError(err, "slot"))), isPanic, panicLater, openFailed: (err, name) => {
   if (failOpen(err, "slot", name, { slot: saves.activeSlot }) === null) console.error("account copy did not load:", err);
-} });
+}, finishEdits: async (line) => {
+  await guardedFollowUp("slot"); // i18n-ignore
+  finishCrossovers(line);
+}, nameOwed: () => namesOwed(game), modded: () => cs.pageModded.length > 0 });
 
 addEventListener("error", (e) => {
   if (!isPanic(e.error)) return;
@@ -182,6 +186,7 @@ onmessage = (e: MessageEvent<ToClock>) => {
     if (msg.ctx?.on && (msg.settle || !before?.on || before.acct !== msg.ctx.acct)) void cloudKick();
     return;
   }
+  if (msg.kind === "turnAnswer" || msg.kind === "turnAct" || msg.kind === "turnShared") return turnMessage(msg);
   // T-2802, T-984: at once, not behind init's queue, which a save's summary can wait on; updated as new realms load
   if (msg.kind === "outlines") {
     latestOutlines = msg.packed;
@@ -362,7 +367,7 @@ async function dispatch(msg: ToClock) {
       }
       if (!msg.fresh && !msg.newSlot) await stampAll(null).catch(() => {}); // T-2037
       send({ kind: "loadStep", step: "reading the save" }); // i18n-ignore
-      const stored = msg.fresh || msg.newSlot ? null : await readStored(saves.activeSlot);
+      const stored = msg.fresh || msg.newSlot ? null : (saves.testPage ? null : await openMap(saves.activeSlot)) ?? await readStored(saves.activeSlot);
       if (stored) {
         heldFrom(stored);
         try {
@@ -414,7 +419,7 @@ async function dispatch(msg: ToClock) {
       send({ kind: "failed", error, detail: panic ? stopModel(isMemoryFailure(error) ? error : "startup",panicDetail(err, "init")) : undefined });
     });
     // T-988: the game in hand claimed on the account, the other slots settled
-    void ready.then(() => { saves.initDone = true; void cloudKick(); });
+    void ready.then(() => { saves.initDone = true; mapOpened(); void cloudKick(); });
     addEventListener("online", () => { void cloudKick(); if (saves.cloudRetryAt) void cloudUp(saves.activeSlot); });
     setInterval(() => lapped("tick", tick), 1000);
     setInterval(() => { if (cs.api && cs.clk.rate > 0 && !clockAsked) { clockAsked = true; send({ kind: "clockAsk" }); } }, LIVE_MONEY_MS);
@@ -506,7 +511,7 @@ function failAnswer(msg: ToClock, issues: string[] = ["Internal"]) { // i18n-ign
   if (msg.kind === "previewStation") send({ kind: "stationCheck", seq: msg.seq, ok: false, issues, cost: 0 }); // i18n-ignore
   if (isPreview(msg)) send({ kind: "preview", seq: msg.seq, ok: false, cost: 0, lengthM: 0, mult: 0, issues, verts: new Float64Array(0), pts: new Float32Array(0) });
   if (msg.kind === "query") send({ kind: "answer", seq: msg.seq, data: new Float64Array(0), failed: true });
-  if (msg.kind === "flipSide") send({ kind: "answer", seq: msg.seq, data: new Float64Array(0) });
+  if (msg.kind === "flipSide") send({ kind: "answer", seq: msg.seq, data: new Float64Array(0), failed: true });
 }
 
 /** A change to a shared map while someone else has the turn. What the page has drawn already is sent back as it was. */
@@ -667,7 +672,10 @@ function settingEdit(seq: number, op: EditOp) {
 
 /** T-5049: finalize temporary auto-placed blueprint crossovers on `line` before writing a save on leave/reload/close. */
 function finalizeBeforeSave(line: number | undefined) {
-  if (line === undefined || !cs.api || panicState.modelDown || gateShut()) return;
+  if (!gateShut()) finishCrossovers(line);
+}
+function finishCrossovers(line: number | undefined) {
+  if (line === undefined || !cs.api || panicState.modelDown) return;
   cs.edited = true;
   const res = cs.api.finalize_line_crossovers(line);
   bookTrains(cs.api.take_trains_bought());
@@ -1141,7 +1149,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     cs.edited = true;
     const data = cs.api!.flip_right_hand();
     restart(gameNow(), "autosave", "sideSwitched");
-    saves.dirty = true;
+    markEdited();
     send({ kind: "answer", seq: msg.seq, data }, [data.buffer]);
   },
   query: handleQuery,

@@ -276,7 +276,7 @@ function Menu({ initial, listing, pick, settling }: { initial?: Listing; listing
           })}
         </ul>
       </>}
-      <SharedWithMe start />
+      <SharedWithMe start open={open} label={t("savesPanel.open")} />
       {(otherSlots.length > 0 || otherAccount.length > 0) && <>
         <h2 class="start-head">{t("beta.copyFrom04")}</h2>
         <ul class="start-saves start-other-saves">

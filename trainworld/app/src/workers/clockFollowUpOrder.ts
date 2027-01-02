@@ -42,6 +42,9 @@ export const CLOCK_MSG_CLASS: { readonly [K in ToClock["kind"]]: MsgClassifier<K
   roomMade: "preQueue",
   roadTiles: "preQueue",
   account: "preQueue",
+  turnAnswer: "preQueue",
+  turnAct: "preQueue",
+  turnShared: "preQueue",
   outlines: "preQueue",
   moneyFrozen: "preQueue",
   previewStale: "preQueue",
@@ -129,6 +132,7 @@ const MAP_CHANGE: { readonly [K in ToClock["kind"]]: MapChange | ((m: Extract<To
   achieve: "free", lineNotes: "free", chargeShares: "free", stationName: "free", busStopNames: "free",
   preview: "free", previewEdge: "free", previewNode: "free", previewNodes: "free", previewStation: "free", previewStale: "free", query: "free",
   init: "free", stay: "free", flush: "free", saveSlot: "free", import: "free", export: "free", copyTo: "free", account: "free",
+  turnAnswer: "free", turnAct: "free", turnShared: "free",
   clock: "free", epoch: "free", anchor: "free", view: "free", shade: "free", wholeState: "free", outlines: "free", roadTiles: "free",
   retryGround: "free", roomMade: "free", moneyFrozen: "free", modded: "free", freezeTrace: "free", debugPanic: "free", debugCash: "free",
 };

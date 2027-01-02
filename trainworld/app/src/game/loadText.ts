@@ -11,12 +11,13 @@ const outOfMemoryKey = (): MessageKey =>
 /** The two sentences, read when needed so they follow the language. */
 export const outOfMemoryText = () => t(outOfMemoryKey());
 
-/** Text from a worker, or stored from one: it sends message keys (docs/localization.md "Workers"), worded here; anything
- * else as it is. */
+/** Text from a worker, or stored from one: it sends message keys (docs/localization.md "Workers"), worded here, one that
+ * names a player with the name after a bar; anything else as it is. */
 export function workerText(s: string): string;
 export function workerText(s: string | undefined): string | undefined;
 export function workerText(s: string | undefined): string | undefined {
-  return s && /^(clockWorker|issues|loadText)\.[A-Za-z0-9]+$/.test(s) ? t(s as MessageKey) : s;
+  const key = s?.match(/^((?:clockWorker|issues|loadText)\.[A-Za-z0-9]+)(?:\|(.*))?$/s);
+  return key ? t(key[1] as MessageKey, { name: key[2] }) : s;
 }
 
 /** Whether an error's text is a failed allocation: ours (`allocFailed`), V8's "could not

@@ -46,6 +46,8 @@ export function placedNameless(api: TrackApi, op: EditOp, game: number) {
 
 /** Whether a name for `ticket` has stations to name in game `game`. */
 export const nameOwed = (ticket: number, game: number) => owed.get(ticket)?.game === game;
+/** whether any station of `game` still waits for its name */
+export const namesOwed = (game: number) => [...owed.values()].some((o) => o.game === game && o.nodes.length > 0);
 
 /** Name the stations placed for `ticket` before its name came; return the ticket's nodes if any took it. */
 export function nameOwedStations(api: TrackApi, ticket: number, name: string, game: number): number[] {

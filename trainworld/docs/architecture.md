@@ -1671,7 +1671,8 @@ checks that every id each save stores moves.
 
 ### Taking turns on a shared map
 
-`workers/turn.ts`; the server's `docs/trainworld-api.md` "Shared maps". Nothing calls it yet, as no slot has a `shared` record.
+`workers/turn.ts` (the rule), `workers/turnInHand.ts` (the map being played) and `workers/sharedSlot.ts` (its slot); the server's `docs/trainworld-api.md` "Shared
+maps". Asking for the turn and handing over have no buttons yet: `askForTurn` and `handOver` in `game/turnCheck.ts`.
 
 A page changes a shared map only while it has the turn, on the newest version, and a change that isn't on the server when the
 turn is gone becomes a game of that player's own before anything replaces it. `decide` takes the facts (what the page wants, and
@@ -1686,7 +1687,29 @@ remembers nothing, so a page that reloads decides the same.
   Its upload id is kept all the same, as the browser may have sent the save twice and the first is in.
 - **A turn id that is over goes with `done` in every check** until a new one is picked: a single `done` can be lost, and the
   request would wait on for a page that no longer asks.
-- **Unsent means "not the time the server has"**, never "later", as a computer's clock can be set back.
+- **Unsent means "not the time the server has"**, never "later", as a computer's clock can be set back. So an edit's time never
+  repeats or goes back (`editTime` in `slots.ts`), every message that changes the map takes one (`markEdited`), and a save's record has the time of the last edit in its bytes, read at the moment
+  the network is, as edits go on while the card's picture is drawn.
+- **The record says only what the server is known to have.** Which tab settles the rest follows from the slot's lock: a tab without
+  it leaves the slot's changes to the one that has it (`Facts.theirs`), and a tab that gets it reads the record again.
 - **The own copy** (`ownCopy`) and the settled old record are written in one transaction.
+- **`saves.turn` is what the rest of the game reads**: null (this page may change the map), "handing" (its last save is on the way)
+  or "watching". The edit gate, autosave, uploads and the texts go by it, and nothing else says whose turn it is.
+- **The main thread sends the checks** (`game/turnCheck.ts`), every 20 s and every 5 s while the turn is asked for, as a long edit
+  blocks the worker. The worker says what the next one carries. A hidden tab's timers slow to one a minute; the server gives a
+  silent page's turn away after 3 minutes, so a check must never wait on the worker.
+- **Opening a shared map** shows the slot's game at once and changes nothing in it until the first answer. The checks start before the
+  game has loaded, so the turn this page had isn't given away while a big save loads.
+- **Giving the turn back is one way** (`giveBack`): no more edits, what is half done is finished, the slot is written, and the save
+  takes the turn with it. It is used when the player hands over, when the server says someone gets the turn in 40 s, and when
+  someone waits and nothing was changed for 10 minutes.
+- **The account's own game becomes the shared map in place** (`becomeShared`) when the account's list says it is shared, in the
+  account's upload queue, so no upload of it as an ordinary game is under way.
+- **The page moves into its own copy** (`copyOut`) inside the game's edit queue, so no change falls between the copy's bytes and the
+  move. If storage refuses the copy, the slot stays as it is and it is tried again after 5 s. The notice says why, in the bar under the
+  top bar, until the player closes it: the page may be hidden when it happens.
+- **A save that didn't go through is tried again** after 20 s, or 2 minutes if the server refused it, and after 5 s only while the
+  latest answer says that someone gets the turn in 40 s (`againAt`). Once nobody does, the player builds on. Why the server refused
+  it stands in the record's `error`, and the player is told on a refused hand-over and on each manual save while it stands.
 - **Two players' clocks don't agree**: a fetched version's `edit` is by this browser's clock at the latest, and `editedThere` is always
   true of a newer copy that a friend saved or that was shared until now.

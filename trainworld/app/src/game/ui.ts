@@ -495,6 +495,10 @@ export function dismissAsk(force = false) {
 export const legacyPromptPending = signal(false);
 /** T-7985: a loaded pre-0.6 save has not yet had its train-type notice/offer checked. */
 export const typesPromptPending = signal(false);
+/** Why the shared map in hand can't be changed now, as `workerText` reads it (workers/turnInHand.ts `turnReason`). */
+export const turnWhy = signal("clockWorker.watching");
+/** Why this page is in the player's own copy of a shared map now, as `workerText` reads it; until the player closes it. */
+export const ownCopyNote = signal<string[]>([]);
 export const loadChanges = signal<number[]>([]);
 /** The open game's save is from v0.4 or older. */
 export const loadFrom04 = signal(false);

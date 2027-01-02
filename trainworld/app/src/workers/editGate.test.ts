@@ -220,10 +220,11 @@ await scene("a leave that comes ahead of the queue", async () => {
 
 await scene("with the gate open the same messages change the map", async () => {
   const change = async (what: string, run: () => Promise<unknown>) => {
-    const was = await bytes();
+    const was = await bytes(), at = saves.editAt;
     await run();
     await nothingThere();
     assert(await bytes() !== was, `${what} changes the save`);
+    assert(saves.editAt > at, `${what} is a change of its own time, by which a shared map tells what is unsent`);
   };
   for (const op of edits) await change(op.op, () => edit(op));
   await change("a stop click", () => post(stop({ seq: 8003 })));

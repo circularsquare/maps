@@ -19,6 +19,7 @@ import { Confirm, Friends, type Question } from "./Friends";
 import { Modal } from "./Modal";
 import { Money } from "./MoneyText";
 import { cityList } from "./SavesPanel";
+import { loadingSave, SaveSays, type Source } from "./saveRun";
 import { Icon } from "./widgets";
 
 const MAX_FRIENDS = 5;
@@ -142,13 +143,14 @@ function ShareWith({ ids }: { ids: string[] }) {
   </>;
 }
 
+type OpenRow = { open: (id: string, source: Source, stations?: number) => unknown; label: string };
 /** The games friends share with the player; nothing at all when there are none. */
-export function SharedWithMe({ start }: { start?: boolean }) {
+export function SharedWithMe(props: OpenRow & { start?: boolean }) {
   // keyed by account: what was new is taken as the list is first shown, and stays marked while it is open
-  return <SharedList key={accountId.value} start={start} />;
+  return <SharedList key={accountId.value} {...props} />;
 }
 
-function SharedList({ start }: { start?: boolean }) {
+function SharedList({ start, open, label }: OpenRow & { start?: boolean }) {
   const rows = sharedRows(), newest = newestShared();
   const [before] = useState(seenAt);
   const [question, confirm] = useState<Question | null>(null);
@@ -174,7 +176,7 @@ function SharedList({ start }: { start?: boolean }) {
     {error && <p class="acct-msg bad" role="alert">{error}</p>}
     <ul class="shared-list">
       {rows.map((r) => {
-        const cities = cityList(r.cities);
+        const cities = cityList(r.cities), id = `shared:${r.map}`;
         return <li key={r.map} data-shared={r.map}>
           <div class="save-info">
             <div><strong>{r.name}</strong>{r.at > before && <span class="fb-dot inline" role="img" aria-label={t("withFriends.dot")} data-tip={t("withFriends.dot")} />}</div>
@@ -183,6 +185,8 @@ function SharedList({ start }: { start?: boolean }) {
             <div class="small muted num">{r.lines !== undefined && t("savesPanel.lines", { count: r.lines })}{r.lines !== undefined && r.cash !== undefined && " · "}{r.cash !== undefined && <span data-tip={t("savesPanel.cash", { amount: money(r.cash * 1e6) })}><Money dollars={r.cash * 1e6} /></span>}</div>
           </div>
           <button type="button" class="btn text shared-leave" disabled={busy} onClick={() => leave(r)}>{t("withFriends.leave")}</button>
+          <button type="button" class="btn text save-open" disabled={busy || loadingSave(id)} onClick={() => void open(id, { shared: r }, r.stations)}>{label}</button>
+          <SaveSays id={id} />
         </li>;
       })}
     </ul>

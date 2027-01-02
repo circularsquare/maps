@@ -120,16 +120,21 @@ function putList(list: AccountList, asked: number) {
   const had = accountList.peek();
   accountList.value = asked === shareChanges || !had ? list : { ...list, shared: had.shared };
 }
-let changesAsked = 0;
-/** Asks for a change of sharing; its answer is the lists as they are now, dropped if another account has signed in or a
- * newer change was asked meanwhile. */
-export async function changeShared(ask: () => Promise<SharedLists>) {
-  const acct = accountId.peek(), mine = ++changesAsked;
-  const shared = await ask();
-  if (acct !== accountId.peek() || mine !== changesAsked) return;
-  shareChanges++;
-  const list = accountList.peek();
-  if (list) accountList.value = { ...list, shared };
+let changing: Promise<unknown> = Promise.resolve();
+/** Asks for a change of sharing, one after another, so the last answer is the newest; it is the lists as they are now,
+ * dropped if another account has signed in. */
+export function changeShared(ask: () => Promise<SharedLists>): Promise<void> {
+  const acct = accountId.peek();
+  const mine = changing.then(async () => {
+    if (acct !== accountId.peek()) return;
+    const shared = await ask();
+    if (acct !== accountId.peek()) return;
+    shareChanges++;
+    const list = accountList.peek();
+    if (list) accountList.value = { ...list, shared };
+  });
+  changing = mine.catch(() => {});
+  return mine;
 }
 
 let listing: Promise<boolean> | null = null;

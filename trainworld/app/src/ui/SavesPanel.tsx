@@ -121,7 +121,7 @@ export function SlotFacts({ slot, now, autosaved, mark, unsaved }: { slot: SaveS
       </>}
     </div>}
     {!!slot.stations && <div class={"small num " + (overBudget(slot.stations) ? "memory-bad" : "muted")} data-tip={t("savesPanel.memoryTip", { gb: gbText(estimateGB(slot.stations)) })}>{t("savesPanel.memory", { gb: gbText(estimateGB(slot.stations)) })}</div>}
-    {slot.cloud?.error === WHY_DAMAGED || slot.cloud?.error === WHY_NEWER || slot.cloud?.error === WHY_TOO_BIG ? <div class="small bad save-damaged">{whyText(slot.cloud.error)}</div>
+    {slot.cloud?.error === WHY_DAMAGED || slot.cloud?.error === WHY_NEWER || slot.cloud?.error === WHY_TOO_BIG || (slot.cloud?.shared && slot.cloud.error) ? <div class="small bad save-damaged">{whyText(slot.cloud.error)}</div>
       : slot.damaged ? <div class="small bad save-damaged">{t("clockWorker.saveDamaged")}</div>
       : failed ? <div class="small bad save-damaged save-open-failed">{failed}</div> : null}
   </>;
@@ -207,8 +207,10 @@ function panelOpen(id: string, source: Source, stations?: number) {
 const openLabel = () => t(!choosing.value && saveSlotsState.value.writable ? "savesPanel.saveAndOpen" : "savesPanel.open");
 
 /** A saved game's buttons, the foot of its card at the right (in line with its other versions). */
-function SlotActions({ group, slot, playing, writable, copying, onCopy, onDelete }: { group: GameGroup; slot: SaveSlot; playing: boolean; writable: boolean; copying: boolean; onCopy: () => void; onDelete: () => void }) {
-  const saveTip = writable ? t("savesPanel.saveTip") : /another device/.test(saveSlotsState.value.reason ?? "") ? t("savesPanel.saveOtherDevice") : t("savesPanel.saveOtherTab");
+function SlotActions({ group, slot, playing, copying, onCopy, onDelete }: { group: GameGroup; slot: SaveSlot; playing: boolean; copying: boolean; onCopy: () => void; onDelete: () => void }) {
+  const { block, reason } = saveSlotsState.value;
+  const saveTip = block === "watching" && reason ? reason
+    : t(block === "otherDevice" ? "savesPanel.saveOtherDevice" : block === "otherTab" || block === "noLease" ? "savesPanel.saveOtherTab" : "savesPanel.saveTip");
   return (
     <div class="save-actions">
       {playing ? <>
@@ -554,7 +556,7 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
             {playing && <ActiveMods />}
             <VersionsLine group={g} now={shownNow} act={actions(g)}>
               {top.kind === "slot"
-                ? <SlotActions group={g} slot={slot} playing={playing} writable={saves.writable} copying={copyFrom !== null} onCopy={copy} onDelete={() => setRemoving(g.origin)} />
+                ? <SlotActions group={g} slot={slot} playing={playing} copying={copyFrom !== null} onCopy={copy} onDelete={() => setRemoving(g.origin)} />
                 : <AccountActions group={g} game={top.game} slot={slot} onDelete={() => setRemoving(g.origin)} />}
             </VersionsLine>
             <SaveSays id={slot.key} />
@@ -564,7 +566,7 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
           </li>;
         })}
       </ul>
-      <SharedWithMe />
+      <SharedWithMe open={panelOpen} label={openLabel()} />
       {(otherSlots.length > 0 || otherAccount.length > 0) && <>
         <h3 class="save-other-head">{t("beta.copyFrom04")}</h3>
         <ul class="save-slots save-other-slots">

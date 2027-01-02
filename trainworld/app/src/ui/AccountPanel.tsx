@@ -12,6 +12,7 @@ import { shade } from "../game/ui";
 import { accountList, answerMergeAsk, gamesOn, mergeAsk, refreshAccountGames, watchMerge } from "../game/accountGames";
 import { t, tRich, tNumber } from "../i18n";
 import { playedText } from "../game/gameTime";
+import { startTurnChecks } from "../game/turnCheck";
 import { Leaderboard } from "./Leaderboard";
 import { Community, ShareDialog } from "./Community";
 import { FlagSetting } from "./Flag";
@@ -252,6 +253,7 @@ let mounted = false;
 export function startAccountUi() {
   startAccount();
   watchMerge(); // T-988
+  startTurnChecks();
   if (mounted || accountState.peek() === "off") return;
   mounted = true;
   const root = document.createElement("div");

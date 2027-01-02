@@ -4,7 +4,7 @@
 // lost, late, twice and out of order. What the pages do with
 // each decision is the least a page has to do.
 // Run with: npm run test:ts --prefix trainworld/app src/workers/turn.test.ts
-import { confirmed, copyOf, decide, unsent, type Facts, type MapCopy, type Sent, type TurnAnswer, type TurnState, type Wanting } from "./turn";
+import { confirmed, copyOf, decide, owed, unsent, type Facts, type MapCopy, type Sent, type TurnAnswer, type TurnState, type Wanting } from "./turn";
 import type { SharedTie, SyncRecord } from "./saveFile";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -49,10 +49,10 @@ function assert(cond: unknown, msg: string): asserts cond {
 }
 {
   const rec: SyncRecord = { id: "g", rev: 7, syncedAt: 50, edit: 40, shared: { map: "m", acct: "a", write: "w", sent: [] } };
-  const mine = copyOf({ at: 60, edit: 45, write: "w" }, rec, true), old = copyOf({ at: 60, edit: 40 }, rec, true), other = copyOf({ at: 60, edit: 45, write: "w" }, rec, false);
+  const mine = copyOf({ at: 60, edit: 45, write: "w" }, rec), old = copyOf({ at: 60, edit: 40 }, rec);
   assert(mine.rev === 7 && unsent(mine), "a change since the last save is unsent");
   assert(old.rev === 0 && unsent(old), "bytes without the record's write id are unsent, on no version");
-  assert(other.rev === 7 && !unsent(other), "without the lock the slot's changes are the other tab's");
+  assert(!owed(mine, 45) && owed({ ...mine, edit: 46 }, 45), "without the lock the slot's changes are the other tab's, and only those");
 }
 
 // ---------------------------------------------------------------- the server
@@ -156,7 +156,7 @@ class Player {
     this.slot.write = write;
     this.slot.rec = { ...this.slot.rec, rev: 0, edit: this.slot.edit, syncedAt: this.slot.at, shared: { map: "m", acct: this.who, write, sent: [] } };
   }
-  /** saveFile.ts `adoptShared` */
+  /** sharedSlot.ts `adoptShared` */
   adopt() {
     const { slot } = this;
     if (slot.write === slot.rec.shared.write) return;
@@ -176,6 +176,8 @@ class Player {
 class Tab {
   open = true; locked: boolean; gate = false;
   memory: MapCopy; edits: Set<number>; hours: number; write?: string;
+  /** the slot's last change as this page last read or wrote it */
+  read: number;
   wanting: Wanting; spent = ""; n = 0; last?: Facts["last"];
   check: { at: number } | null = null; save: { at: number } | null = null; load: { from: "slot" | "server"; seen?: string } | null = null;
   nextCheck = 0; askAt: number | null = null; shows = "";
@@ -185,11 +187,13 @@ class Tab {
     this.locked = !p.lock;
     if (this.locked) { p.lock = this; p.adopt(); }
     this.wanting = this.locked ? wanting : "no";
-    this.memory = copyOf(p.slot, p.slot.rec, this.locked);
+    this.memory = copyOf(p.slot, p.slot.rec); this.read = p.slot.edit;
     this.edits = new Set(p.slot.edits); this.hours = p.slot.hours; this.write = p.slot.write;
     this.ask();
   }
   get w() { return this.p.w; }
+  get theirs() { return this.locked && !this.foreign ? undefined : this.read; }
+  get owes() { return owed(this.memory, this.theirs); }
   get foreign() { return this.p.slot.write !== this.write; }
   private tie(f: (s: SharedTie) => Partial<SharedTie>) { const { rec } = this.p.slot; this.p.slot.rec = { ...rec, shared: { ...rec.shared, ...f(rec.shared) } }; }
 
@@ -207,7 +211,7 @@ class Tab {
     this.memory = { ...this.memory, at: this.p.now };
     Object.assign(slot, { edits: new Set(this.edits), hours: this.hours, edit: this.memory.edit, at: this.memory.at, write });
     this.tie(() => ({ write }));
-    this.write = write;
+    this.write = write; this.read = slot.edit;
     return true;
   }
   private get turn() { return this.locked ? this.p.slot.rec.shared.turn ?? "" : ""; }
@@ -233,7 +237,7 @@ class Tab {
   private endTurn() { this.spent = this.turn; this.n++; this.ask(); }
   take(answer: TurnAnswer | null) {
     const { slot } = this.p;
-    const d = decide({ n: this.n, wanting: this.wanting, spent: this.over, memory: this.memory, slot: this.locked && this.foreign ? copyOf(slot, slot.rec, true) : undefined,
+    const d = decide({ n: this.n, wanting: this.wanting, spent: this.over, memory: this.memory, theirs: this.theirs, slot: this.locked && this.foreign ? copyOf(slot, slot.rec) : undefined,
       busy: this.save ? "save" : this.load ? "load" : undefined, last: this.last }, answer);
     if (answer && answer.state !== "used" && answer.n === this.n) this.last = answer;
     // also without an answer: `decide` confirms by the last one then, as for a tab that got the lock since
@@ -255,7 +259,7 @@ class Tab {
   private confirm(now: { rev: number; upload: string }) {
     const { slot } = this.p, { rec } = slot;
     if (!this.locked || !rec.shared.sent.some((s) => s.id === now.upload)) return;
-    const c = confirmed({ ...copyOf(slot, rec, true), rev: rec.rev, savedEdit: rec.edit!, savedAt: rec.syncedAt, sent: rec.shared.sent }, now);
+    const c = confirmed({ ...copyOf(slot, rec), rev: rec.rev, savedEdit: rec.edit!, savedAt: rec.syncedAt, sent: rec.shared.sent }, now);
     slot.rec = { ...rec, rev: c.rev, edit: c.savedEdit, syncedAt: c.savedAt, shared: { ...rec.shared, sent: c.sent } };
   }
   private own(sides: ("memory" | "slot")[]) {
@@ -269,11 +273,11 @@ class Tab {
   away() { this.open = false; if (this.p.lock === this) this.p.lock = null; this.locked = false; }
   loseLock() {
     this.locked = false; this.p.lock = null; this.gate = false; this.wanting = "no"; this.n++;
-    if (unsent(this.memory)) this.own(["memory"]);
+    if (this.owes) this.own(["memory"]);
   }
   /** cloud.ts `saveShared`, up to the request */
   private saveShared(turn: string, begun: (sent: Sent) => void, done: boolean, got: (r: ReturnType<Server["save"]>, upload: string) => void) {
-    const { slot } = this.p, c = copyOf(slot, slot.rec, true), sent = { id: newId(), edit: c.edit, at: c.at };
+    const { slot } = this.p, c = copyOf(slot, slot.rec), sent = { id: newId(), edit: c.edit, at: c.at };
     this.tie((s) => ({ sent: [...s.sent, sent] }));
     begun(sent);
     const body: Save = { turn, upload: sent.id, base: c.rev, edits: new Set(slot.edits), hours: slot.hours, done };
@@ -282,7 +286,7 @@ class Tab {
   send(done: boolean) {
     const { slot } = this.p, { turn } = slot.rec.shared;
     if (this.save) return;
-    if (!copyOf(slot, slot.rec, true).rev || !turn) return this.ask();
+    if (!copyOf(slot, slot.rec).rev || !turn) return this.ask();
     const save = this.save = { at: this.w.server.t };
     // another tab's bytes are no part of the memory
     const begun = (sent: Sent) => { if (!this.foreign) this.memory = { ...this.memory, sent: [...this.memory.sent, sent] }; };
@@ -313,13 +317,13 @@ class Tab {
     if (slot.write !== load.seen) return this.ask(); // `writeShared` throws: another tab wrote the slot meanwhile
     if (!ok) { this.wanting = "no"; return this.ask(); }
     if (load.from === "slot") {
-      this.memory = copyOf(slot, slot.rec, true); this.edits = new Set(slot.edits); this.hours = slot.hours; this.write = slot.write;
+      this.memory = copyOf(slot, slot.rec); this.edits = new Set(slot.edits); this.hours = slot.hours; this.write = slot.write; this.read = slot.edit;
     } else if (this.locked) {
-      assert(!unsent(copyOf(slot, slot.rec, true)), "a load is about to replace a slot with an unsent change");
+      assert(!unsent(copyOf(slot, slot.rec)), "a load is about to replace a slot with an unsent change");
       const at = Math.min(p.now, Math.round((server.savedAt + 1e6) * 1000)), write = newId();
-      this.edits = new Set(server.edits); this.hours = server.hours; this.write = write;
+      this.edits = new Set(server.edits); this.hours = server.hours; this.write = write; this.read = at;
       p.slot = { edits: new Set(server.edits), hours: server.hours, edit: at, at, write, rec: { ...slot.rec, rev: server.rev, syncedAt: at, edit: at, shared: { ...slot.rec.shared, write, sent: [] } } };
-      this.memory = copyOf(p.slot, p.slot.rec, true);
+      this.memory = copyOf(p.slot, p.slot.rec);
     }
     this.n++;
     this.ask();
@@ -329,7 +333,7 @@ class Tab {
     if (!this.locked && wanting === "asked" && !this.p.lock) {
       this.locked = true; this.p.lock = this; this.n++;
       this.p.adopt();
-      if (!this.foreign) this.memory = copyOf(this.p.slot, this.p.slot.rec, true);
+      if (!this.foreign) this.memory = copyOf(this.p.slot, this.p.slot.rec);
     }
     if (!this.locked) return;
     this.wanting = wanting;
@@ -345,7 +349,7 @@ class Tab {
   }
   /** the page closed: its slot written and one save tried. Not with changes the slot can't take: the rule settles those. */
   close() {
-    if (!this.open || (unsent(this.memory) && !this.autosave())) return;
+    if (!this.open || (this.owes && !this.autosave())) return;
     if (this.locked && !this.foreign) { this.autosave(); if (this.p.slot.rec.shared.turn && !this.save && this.last?.state === "yours") this.send(true); }
     this.away();
   }
@@ -392,9 +396,9 @@ class World {
     this.lose = this.twice = () => false;
     for (const p of this.players) { p.online = true; p.asleep = false; for (const tab of p.live) { tab.check = null; tab.ask(); } }
     this.calm(300);
-    for (const p of this.players) for (const tab of p.live) { assert(!unsent(tab.memory), `${p.who} has a change unsent after five calm minutes (${tab.shows})`); tab.close(); }
+    for (const p of this.players) for (const tab of p.live) { assert(!tab.owes, `${p.who} has a change unsent after five calm minutes (${tab.shows})`); tab.close(); }
     for (const p of this.players) { p.open("no"); this.calm(260); for (const tab of p.live) tab.close(); this.calm(5); }
-    for (const p of this.players) assert(!unsent(copyOf(p.slot, p.slot.rec, true)), `${p.who}'s slot has a change nobody settled`);
+    for (const p of this.players) assert(!unsent(copyOf(p.slot, p.slot.rec)), `${p.who}'s slot has a change nobody settled`);
     for (let e = 1; e <= this.edits; e++) assert(this.died.has(e) || this.where(e) !== "lost", `edit ${e} is lost`);
     for (const p of this.players) {
       const tab = p.open();
