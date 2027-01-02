@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5848 [P2] {L:world-rebuild} Joint solve warm-starts from the previous solve (2027-01-02): closed without code: Not landed: T-8726 settles commutes inside the solve in half the steps, which was the saving this was for. The warm start is written and kept as a patch (notes/T-5848.md, scratch/orchestrator/t5848-warmsolve.patch).
+- T-8726 [P2] {L:world-rebuild} Country solves settle commutes between zones (2027-01-02): closed without code: On master, 0b4bff8d8: country solves settle commutes between zones; pairs off by 0.2% in place of 4 to 6 on Romania, in half the steps.
+- T-8563 [P3] {L:help-tutorial} One country's regions by tourism and income (2027-01-02): closed without code: On master, 2903fc657: the Demand window has a map of one country with its regions by visitors on holiday and hotel towns as dots.
+- T-8776 [P2] {L:buses} One function gives a drive's minutes everywhere (2027-01-02): All demand code takes a drive's minutes from one function (kernel.rs, drive_min); riders on both saves are identical. Close check (Neon): done.
 - T-8653 [P4] {L:real-networks} Rings mapped one way run one way (2027-01-02): closed without code: On master, 4631f623b: in a rebuilt starting network a ring mapped one way runs one way. Berlin's trains at 14.7 and 16.0 accepted.
 - T-8745 [P2] {L:borders} Land between zones over 50 km2 is in no zone (2027-01-02): zone_borders.py gives land with zones and sea around 90% of it to the zone whose units hold most of it, also over 50 km2; tests pass. Close check (Neon): done.
 - T-8749 [P2] {L:world-tooling} Zone builds ask QLever for Wikidata's figures (2027-01-02): Every pipeline question goes through netget.wikidata, which asks QLever; the proof in notes/T-8749.md compares both services. Close check (Neon): done.

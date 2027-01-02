@@ -44,7 +44,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8295 [P3] {L:solve-speed} {waits:a player's save or diagnostics, or the error in crash counts} Figures vanish and panel error after a trip update
   - Context: Was T-7127, closed 12-27 as two single reports with no save. Missing figures may be fixed by T-7606; the 'panel cannot be shown' error (12-17) is unexplained.
   - Goal: Figures and panels keep showing after a trip update
-- T-8732 [P2] {L:releases} Crash counts say why the track model stopped (taking, 2027-01-02, agent whystop)
+- T-8732 [P2] {L:releases} Crash counts say why the track model stopped
   - Context: 01-01: 6 computers and 4 phones in 3 hours of 0.6, and nothing tells memory from panics. workers/clockClient.ts keeps the panic's first two lines, game/crashCount.ts sends the reason first (lines are cut at 120 characters, numbers stripped). Recovered panics count too.
   - Goal: Each stopped model on the server names its reason and the call that failed, within what the privacy page promises
 - T-8758 [P1] {L:releases} {waits:Anita 01-01 19:50: a refresh clears it, so it waits for the next update (0.6.1); tree rel601fix stays ready} Repair 0.6.0.1 is ready to go out
@@ -114,7 +114,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8740 [P3] {L:steam} Real railways packed per country for the download
   - Context: notes/T-8740-plan.md, landing 1: tools/offline_layers.py plan, rails and check, from noritetsu's held files, no download. Only OpenStreetMap's names and places go in.
   - Goal: A country's real railways are packed from held files, with only OpenStreetMap's names and places
-- T-8741 [P3] {L:steam} Free satellite pictures are made for one country
+- T-8741 [P3] {L:steam} Free satellite pictures are made for one country (taking, 2027-01-02, agent satfix)
   - Context: Hong Kong is made and looked at, then Puerto Rico
   - Goal: One country's tiles to zoom 14 look like the samples, with size and time measured
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
@@ -124,7 +124,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8772 [P3] {L:steam} {after:T-8740} Offline play window picks and downloads places
   - Context: Landing 7 of notes/T-3853-plan.md; pictures and strings in notes/T-8735-design.md, Anita's yes 01-01 ('yes offline play'). Satellite is one tick. Downloads carry on closed and by themselves after a lost connection; one Update for all. Needs a plan, and the land between zones for whole countries.
   - Goal: A player picks cities or a country, sees the size, downloads and plays them offline
-- T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded (taking, 2027-01-02, agent nowater)
+- T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded
   - Context: Landings in notes/T-8773-plan.md: 1 Construct never asks about water (for everyone, can start now), 2a and 2b leave pieces out by zone, 3 no waiting for missing water, 4 shade and messages. Anita 01-01: build the rest, leave out what has a part in a zone that isn't downloaded. Plan: notes/T-8773-plan.md
   - Goal: Blueprint past the edge stays until its place is downloaded, and then it can be constructed
 - T-8791 [P3] {L:steam} {after:T-8740} Hills packed per zone for the download
@@ -275,9 +275,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8788 [P3] {L:map-look} {waits:being planned anew: the first diagnosis was wrong (notes/T-8788.md)} Stop click check fails on the rateast save
   - Context: On master, t4153-net.mjs 2 12 rateast.save fails at once: after a stop click line 0's run 1 matches no drawn stroke (-1), run 0 ends on piece 1499 but matches a stroke of piece 4024. Not known if a player sees it. T-6974 mended this fault once. Both lines are in notes/T-8784.md.
   - Goal: The cause is known, trains keep to their track after a stop click on that save, and the check passes
-- T-8563 [P3] {L:help-tutorial} {waits:T-8614 on master, same file freeze.py (built and reviewed, tree regionsmap)} One country's regions by tourism and income
-  - Context: Hers, 12-31, on artifacts/trainworld/review/country-japan.png: "yes we can do the domestic trip mult thing with dots. it looks nice." Dots for hotel towns, so Kyoto shows. To think about first: a multiplier of 9 on Okinawa reads as nine times the trips, "which isnt really correct"; it counts only visitors from the rest of the country. Maybe trips a day, or words, in its place.
-  - Goal: A player sees which regions of a country draw visitors and why
 - T-8614 [P2] {L:attractions} Visitors to an attraction near a zone border count once
   - Context: The code is in. Left for the next freeze: the shares themselves, the game run with the hover, demand_mem with and without shares on both saves, and the changelog item.
   - Goal: Two open neighbors together give a sight its stated visitors, and the riders tool agrees.
@@ -395,13 +392,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 01-01, in her words file: draw a depot like a station box, its size is its capacity. Lines ending nearby keep buses there overnight by themselves and cost slightly less. While placing you see which lines could use it, then how full it is. The line isn't drawn to it. Part of the bus update.
   - Goal: A player places one depot, sees which lines use it and how full it is, and those buses cost less
   - Plan: notes/bus-depots-plan.md
-- T-8776 [P2] {L:buses} One function gives a drive's minutes everywhere
-  - Context: First step of the bus update that can start before the double decker (notes/bus-update-plan.md landing 5, for T-7723's hills): a car's speed at each end of a trip comes from one place, no figure changes. Plan: notes/T-8776-plan.md
-  - Goal: Hills can be added to driving in one place; every trip figure stays equal to the bit
 - T-8777 [P2] {L:buses} {after:T-8317} Hills slow buses by the map's ground classes
   - Context: Landing 7 of notes/bus-update-plan.md, Anita's 1.5 and 2.5 from T-7723: inside the one bus speed function. Goes out in the same update as the speed rule and the cars. Plan: notes/T-8777-plan.md
   - Goal: A bus in high hills or mountains takes about as long as it really does
-- T-8778 [P2] {L:buses} {after:T-8776} Hills slow cars by the map's ground classes
+- T-8778 [P2] {L:buses} Hills slow cars by the map's ground classes
   - Context: Landing 8 of notes/bus-update-plan.md, Anita's 1.5 and 2.5 from T-7723: in the demand model, so transit gets more riders there. Goes out in the same update as the speed rule and the buses. Plan: notes/T-8778-plan.md
   - Goal: A drive in hilly country takes about as long as it really does
 - T-8779 [P2] {L:buses} {after:T-8778} Each vehicle type has its own number of seats
@@ -647,9 +641,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: notes/someday.md
 
 ### The next data batch on every pack
-- T-5848 [P2] {L:world-rebuild} {waits:world data tries the correction inside the solve after 21:30, then one plan for T-8726 and T-5848} Joint solve warm-starts from the previous solve
-  - Context: Planned 01-01 (notes/T-5848-plan.md): each zone starts from the factors its pack already holds, about 10 lines in joint_solve.rs. Saves about 5 of the 22 to 30 hours of batches 5 to 8 if it lands before batch 5. Waits for Anita's yes; the trainworld orchestrator builds it, world data checks Romania with the real program.
-  - Goal: Recalculating a country after a small change takes about a third of the time, within the same half percent
 - T-6712 [P4] {L:world-rebuild} Far cities get about half their real long trips
   - Context: US trips past 500 km are about half of real on counted pairs, 300-500 km 1.2-1.4x, because nearby trips fall too slowly with distance (notes/T-7600-bands.md, T-6712-trial.md). Best trial: nearby steeper past 150 km, faraway x1.15; New York - Miami only 18 to 20 thousand. Needs all rows again. Anita 12-27: "yeah maybe later. its a known issue i guess."
   - Goal: Trips by distance band near real in the US and Japan with country totals kept, shown to Anita before any change; after 0.6.
@@ -665,10 +656,6 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: Anita 01-01: "doesn't matter that much. ideally yeah but is it hard to do this?" So yes if it is small.
   - Context: From T-3077: a click opens a city, and London's figure goes from 4.14M (stored) to 3.45M on the typical save, since outings from unopened neighbours aren't counted. With T-3077's stored figures, before their data run.
   - Goal: An opened city shows the same total as before, and its result gives only the train and walking parts
-- T-8726 [P2] {L:world-rebuild} Country solves settle commutes between zones
-  - Context: Cause: each pack's overall factor was off against its fixed neighbors. The correction finds one factor per pack in every step; full solves of Romania come to 0.15 to 0.18 percent off in place of 3.8 to 6.5, in half the steps. Closes T-5848 too. Plan: notes/T-8726-plan.md, patch in scratch/romania/plan.
-  - Goal: Solving a country twice gives nearly the same commuters, in no more time
-  - Other: notes/T-5848-plan.md
 - T-8786 [P3] {L:world-rebuild} A solve refuses bad stored factors and explains a stop
   - Context: From T-8726's review, 01-02: a NaN in a held pack's factors still ends as settled, so a bad pack could spoil its neighbors unseen. And intercity.py:129 suggests more steps when a solve stalls, which no longer helps; docs/orchestrator-world.md:76 names only SOLVE_STEPS. Check script: scratch/romania/plan/factors.py.
   - Goal: A solve stops before it starts when a stored factor is NaN, infinite or negative, and its message names the real reason
