@@ -118,14 +118,14 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8532 [P3] {L:steam} {waits:world data's runs after 0.6, which rebuild the same files} Replace data a paid download may not ship
   - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound stays: its original is CC0 (plan, landing 1); only its credit lines change, with T-8531.
   - Goal: Nothing in a paid download has a licence that forbids it
-- T-8740 [P3] {L:steam} Hills and real railways packed per place for the download
-  - Context: notes/T-8736-plan.md: hills at zoom 12 (1 MB Singapore, 28 MB New York), railways per country (up to 49 MB). Try the hill packer on Singapore and Toronto first; read the railway sources' terms that are unread. Anita 01-01 wants them in the first release.
-  - Goal: A downloaded place has its hills and real railways without internet, within the licences
+- T-8740 [P3] {L:steam} Real railways packed per country for the download
+  - Context: notes/T-8740-plan.md, landing 1: tools/offline_layers.py plan, rails and check, from noritetsu's held files, no download. Only OpenStreetMap's names and places go in.
+  - Goal: A country's real railways are packed from held files, with only OpenStreetMap's names and places
 - T-8741 [P3] {L:steam} Free satellite pictures are made for one country (taking, 2027-01-02, agent satellite)
   - Context: Hong Kong first (at most 442 MB from Earth Genome, polite pace), then Puerto Rico. A worker builds the program and downloads nothing; the orchestrator runs it after landing. The whole world needs a rented machine (her own yes, 14-32 dollars) and Earth Genome's answer. Plan: notes/T-8741-plan.md
   - Goal: One country's tiles to zoom 14 look like the samples, with size and time measured
   - Other: Anita 01-01: "ok download." (120 MB of Earth Genome samples, 40 cities). Renting a machine needs its own yes.
-- T-8753 [P3] {L:steam} The downloadable game is packed into an installer for Windows
+- T-8753 [P3] {L:steam} The downloadable game is packed into an installer for Windows (taking, 2027-01-02, agent winpack)
   - Context: After T-8736's window works in a trial. Windows first, Linux next, no Mac (Anita 01-01). The packing refuses any .map file (T-8743) and anything not in the licence list. The page put in desktop/dist/ must be without the lines deploy.py puts ahead of the doctype, or the app refuses it. Plan: notes/T-8753-plan.md
   - Goal: One file a player downloads, installs and plays with
 - T-8772 [P3] {L:steam} {after:T-8740} Offline play window picks and downloads places
@@ -134,6 +134,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded (taking, 2027-01-02, agent nowater)
   - Context: Landings in notes/T-8773-plan.md: 1 Construct never asks about water (for everyone, can start now), 2a and 2b leave pieces out by zone, 3 no waiting for missing water, 4 shade and messages. Anita 01-01: build the rest, leave out what has a part in a zone that isn't downloaded. Plan: notes/T-8773-plan.md
   - Goal: Blueprint past the edge stays until its place is downloaded, and then it can be constructed
+- T-8791 [P3] {L:steam} {after:T-8740} Hills packed per zone for the download
+  - Context: notes/T-8740-plan.md, landing 2: hills and their check in tools/offline_layers.py, zoom 0 to 12, one SQLite file a zone. Waits for Anita's yes to fetch 23 MB (Singapore, Toronto), a-2027-01-02-4. Japan and the world are not in it.
+  - Goal: Singapore's and Toronto's hills are in one checked file each, exact to an eighth of a metre
+- T-8792 [P3] {L:steam} {after:T-8753} Downloaded game reads packed hills and railways from disk
+  - Context: notes/T-8740-plan.md, section 4: one lookup in desktop/files.cjs for the tile files of hills, later the satellite's too. Try Electron's built-in SQLite and the exact heights first. After the hills task and T-8753. Claude builder.
+  - Goal: With Toronto on disk and every web host refused, its hills, real track, stations and snapping work
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
 - T-2714 [P3] {L:census-totals} {waits:the world data orchestrator} Census check for the countries still on GHSL
   - Context: Configs, units and plan_edit specs landed for PE, CL, SA, OM, EG (notes/T-2714.md); Korea done in T-6793. Left: rebuild-queue jobs applying the specs and rebuilding the rows, Egypt on its replan (T-2969), then pop_vs_plan on sa fas and om wik.
@@ -493,9 +499,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8770 [P2] {L:track-rework} Monorail can go underground (taking, 2027-01-02, agent monodeep)
   - Context: Anita 01-01 ~22:00: 'we should probably let monorail go underground oops. turns out they do that a lot irl', then 'actually maybe same cost as normal trains would be fine'. A player asked too (Discord 21:16). Levels as trains, full train price and hill surcharge below ground. Plan: notes/T-8770-plan.md
   - Goal: Monorail track and stations can be built below ground at the price of normal train track there
-- T-8771 [P2] {L:track-rework} The greyed Tram button names a wrong list
-  - Context: Since T-8607 some tracks can also become rubber-tired, monorail or maglev, but the greyed Tram button's hover still says regular or high speed only. The line goes. The platform that is never charged is left: six exact clicks, no report, and the repair could charge saves twice (notes/T-8771-plan.md, Left out).
-  - Goal: The hover says only to select all tracks, in every language
 - T-8781 [P2] {L:track-rework} {after:T-8234} A train reversing partway stands fully on its platform
   - Context: Qiufen, Discord 01-01, picture 1: the train's front stops at the platform's middle and half the train stands outside. Line ends already draw this right. Plan and check: notes/T-8781-plan.md, after T-8234 (same guard function). Anita 01-01: clear fixes first
   - Goal: A train reversing partway stands centred on its platform, as far as built track goes on past the stop
@@ -549,10 +552,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
-- T-8784 [P2] {L:edit-speed} Trains stay on their drawn line after quick edits
-  - Context: Cause found and replayed: how far sideways a train sits on its colored line is kept without checking that its sample places are still the same (since T-6076, in 0.6). Under 1 mm in the replay, maybe more on curves. Plan: notes/T-8784-plan.md. T-4149 is T-8785, T-4460 goes with T-8234.
-  - Goal: After a burst of edits the kept values equal a whole new build, so trains sit on their line
-- T-8785 [P3] {L:edit-speed} {after:T-8784} Find why the T-4149 samples check speaks after bursts
+- T-8785 [P3] {L:edit-speed} Find why the T-4149 samples check speaks after bursts
   - Context: Split from T-8784 (notes/T-8784-plan.md): 5 times in 60 bursts on ttcm's save, never in the replay, seems to pass by itself. The old explanation, asking too early, no longer fits since T-8348. T-8784 makes its message name the distance in metres and whether services are owed; start from that.
   - Goal: The cause is known, and mended if a train can be drawn off its track
 
