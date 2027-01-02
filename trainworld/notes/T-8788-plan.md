@@ -192,3 +192,6 @@ Commands from the maps root, through the cores ledger. SAVE is `C:/Users/anita/p
 Estimate: about 90 minutes (T-8784, the same function and the same check, added 41 lines; this adds the two scenes). Builder: Gemini Neon, started with `--game`.
 
 VERDICT: simplest
+
+## After the second check (orchestrator, 01-02 06:00)
+Check: notes/T-8788-check2.md, passed. One note for the builder: `LineSpeeds` compares its key at both places in `buildSpeeds`, the early skip and `same`, since at the settle the length comparison is skipped.
