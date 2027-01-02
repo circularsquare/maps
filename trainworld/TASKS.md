@@ -20,7 +20,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-7201 [P3] {L:world-tooling} Attractions list misses landmarks and keeps closed places
   - Context: The data run, after 0.6's release branch, together with T-8634's and T-8642's. Every download is approved and the map reading tool is installed. Then attractions.json, the doc counts and the changelog item.
   - Goal: Tottori Sand Dunes, Amanohashidate and Wat Arun draw visits like Senso-ji does, by class rules; places marked closed, demolished or private drop out.
-- T-7723 [P3] {L:world-tooling} {waits:the bus update (notes/bus-update-plan.md), 1.5 and 2.5 as settled} Driving in the hills inside a zone is too fast
+- T-7723 [P3] {L:world-tooling} {waits:the bus planner's own plan for the first step, asked 01-01 22:10} Driving in the hills inside a zone is too fast
   - Context: Settled by Anita 01-01: main roads and highways take 1.5 times as long in high hills and 2.5 times in mountains, by the map's classes round both ends, buses too. Goes with the bus update after 0.6, its data as the last data pass. Plan checked: notes/T-7723-plan.md. Pipeline part world data's, sim halves the trainworld orchestrator's.
   - Goal: A drive in hilly country takes about as long as it really does
   - Other: notes/T-7723.md (rule, files, data). Before building: a fresh look at hills between two flat ends (the rule gives them nothing). Sim half is the trainworld orchestrator's
@@ -367,16 +367,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
 
 ## Held features
-- T-8317 [P3] {L:buses} {waits:0.6 released, then the bus update with her} A clearer rule for how fast buses run
+- T-8317 [P3] {L:buses} {waits:T-8318 on master, its table of bus types} A clearer rule for how fast buses run
   - Context: Anita 12-29, for a bus update after 0.6: 'look at making a better / more transparent system for bus speed'. Today: 85% of a car's speed on that road, never under 25 km/h, 28 s a stop, local streets near stops and line ends (wiki/buses.md, sim/src/track/streets.rs).
   - Goal: A player can see why a bus line is as fast as it is and what would make it faster
-- T-8318 [P3] {L:buses} {waits:T-8607 and T-8769 on master, same files (brief line in scratch/orchestrator/b8318b.txt)} Double decker buses
+- T-8318 [P3] {L:buses} {waits:T-8607 and T-8769 on master, same files} Double decker buses
   - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Real figures, articulated too: research/bus-types.md; her reference is Mexico City. All bus types at one speed is fine (hers, 12-31). She sees prices and sizes first.
   - Goal: A bus line can run double deckers, better on busy lines with few stops
-- T-8319 [P3] {L:buses} {waits:0.6 released, then the bus update with her} Coaches for long bus lines
+- T-8319 [P3] {L:buses} {waits:T-8317 on master, the speed rule} Coaches for long bus lines
   - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
   - Goal: A long line with few stops is faster with coaches than with city buses
-- T-8320 [P3] {L:buses} {waits:plan check; then after T-8318, same files} Laying bus stops and routes feels natural
+- T-8320 [P3] {L:buses} {waits:T-8318 on master, same files} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
   - Plan: notes/T-8320-plan.md
