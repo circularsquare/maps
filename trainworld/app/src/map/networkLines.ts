@@ -517,6 +517,8 @@ export interface LineSamples {
   /** Empty when none of the line's strokes has a stored place. */
   band: Float32Array;
   curve: Float32Array;
+  /** 53-bit hash of the run's sample places (`r.samples`) its `band` and `curve` were made from; 0 when `band` is empty. */
+  xyHash: number;
   /** T-4153: per entry of `path` its first sample, and `count` past the last (`entrySamples`) */
   ks: Int32Array;
   /** T-4669: per entry of `path`, whether its samples are on more than one stroke (a cut entry) */
@@ -567,10 +569,24 @@ function entrySamples(lens: readonly number[], count: number, step: number): Int
 /** Whether a line's strokes can be drawn off its track, so its trains are read off them. */
 const movesTrains = (c: LineEntry) => !!c.strokes.places?.length;
 
+/** 53-bit hash of a run's sample places (`r.samples` viewed as `Uint32Array`, 4 words per sample). */
+function samplePlacesHash(u: Uint32Array, first: number, count: number): number {
+  let h1 = 0xdeadbeef ^ count, h2 = 0x41c6ce57 ^ count;
+  const end = Math.min(u.length, (first + count) * 4);
+  for (let i = first * 4; i < end; i++) {
+    const w = u[i];
+    h1 = Math.imul(h1 ^ w, 2654435761);
+    h2 = Math.imul(h2 ^ w, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
 /** T-4153: a run's samples made entry by entry: on an entry whose lane is one value all along filled with it (what each
  * sample there works out to, bit for bit), the rest sample by sample. T-6076: each sample's band is read off the stroke
  * it is on (`sampleOnStroke`, `xy` the samples' places from `first`), as the Traffic view's is. */
-function makeSamples(c: LineEntry, path: readonly number[], lens: number[], count: number, step: number, strokeOf: readonly EntryStroke[], bus: boolean, drawn: ReadonlyMap<number, LanePoints<Float64Array>>, xy: Float64Array, first: number, wins: readonly number[], cuts: readonly (EntryCuts | null)[]): LineSamples {
+function makeSamples(c: LineEntry, path: readonly number[], lens: number[], count: number, step: number, strokeOf: readonly EntryStroke[], bus: boolean, drawn: ReadonlyMap<number, LanePoints<Float64Array>>, xy: Float64Array, first: number, wins: readonly number[], cuts: readonly (EntryCuts | null)[], xyHash: number): LineSamples {
   const n = path.length, ks = entrySamples(lens, count, step);
   const rel = new Int32Array(count), lane = new Float32Array(count).fill(bus ? 0 : 1), band = new Float32Array(movesTrains(c) ? count : 0);
   const curve = new Float32Array(band.length * 2);
@@ -628,7 +644,7 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
       if (band.length && stroke) sampleOnStroke(c.strokes, walk, stroke, pieceShare(j, t), (path[j] & 1) === 1, xy[q], xy[q + 1], step, band, curve, k, WORLD_ANCHOR);
     }
   }
-  return { c, path, count, step, lens, rel, lane, band, curve, ks, mixed };
+  return { c, path, count, step, lens, rel, lane, band, curve, xyHash, ks, mixed };
 }
 
 /** T-4153: one of the train samples' tables as a build makes it: new (`kept` false), or the last finished build's, written
@@ -806,6 +822,7 @@ export function buildLines(
   }
   lap("lines.setup");
   const nSamples = r.samples.length / 2;
+  const samplesU32 = new Uint32Array(r.samples.buffer, r.samples.byteOffset, r.samples.byteLength >>> 2);
   // T-4153 stage 10: laid out as the last finished build's (each slot's first sample and count as then), the samples' tables
   // are that build's, written in place where a slot's values differ (stage 12), and the slots written then and not now put
   // back to the fill values after the lines
@@ -1033,14 +1050,16 @@ export function buildLines(
     const runSamples = (slot: number, key: number, path: readonly number[], strokeOf: readonly EntryStroke[], back: boolean, wins: readonly number[]) => {
       const first = r.lineTable[slot * 4], count = r.lineTable[slot * 4 + 1], step = r.lineTable[slot * 4 + 3];
       let sm = cache.samples.get(key);
+      const xyHash = movesTrains(c!) ? samplePlacesHash(samplesU32, first, count) : 0;
+      const samePlaces = fault === "samples" || sm?.xyHash === xyHash;
       // (T-4153: the same path over the same edges has the same lengths)
-      const kept = !!sm && sm.c === c && sm.count === count && sm.step === step && sm.path === path && (edgesSame || untouched || path.every((p) => sameEdge(p >> 1)));
+      const kept = !!sm && sm.c === c && sm.count === count && sm.step === step && sm.path === path && samePlaces && (edgesSame || untouched || path.every((p) => sameEdge(p >> 1)));
       const lens = kept ? sm!.lens : path.map((p, j) => (edgeLen.get(p >> 1) ?? 0) * (winTo(wins, j) - winFrom(wins, j)));
-      if (sm && !kept && sm.c === c && sm.count === count && sm.step === step && sameNumbers(sm.lens, lens)) sm = { ...sm, path };
+      if (sm && !kept && sm.c === c && sm.count === count && sm.step === step && samePlaces && sameNumbers(sm.lens, lens)) sm = { ...sm, path };
       else if (!kept) {
         netWork.samples++;
         const was = sm;
-        sm = makeSamples(c!, path, lens, count, step, strokeOf, !!l.bus, drawn, r.samples, first, wins, back ? c!.backCut : c!.cuts);
+        sm = makeSamples(c!, path, lens, count, step, strokeOf, !!l.bus, drawn, r.samples, first, wins, back ? c!.backCut : c!.cuts, xyHash);
         // T-4280: named for the renderer where the values it draws with differ (most made again are the same)
         const differ = was ? sampleValuesDiffer(was, sm) : 3;
         if (differ & 1) stretchesNew.add(l.id);

@@ -288,6 +288,7 @@ export function pathsPosted() { pathsMoved.clear(); pathsAllMoved = false; dropp
  * whose samples were kept anyway draws its trains off its track. */
 function checkSamples(a: TrackApi, lines: readonly Pick<ClockLine, "id" | "ok" | "runRows">[]) {
   const bad: number[] = [];
+  let maxM = 0, lenDiff = false;
   const same = (x: ArrayLike<number> | undefined, y: ArrayLike<number>) => !!x && x.length === y.length && Array.prototype.every.call(y, (v: number, k: number) => Object.is(v, x[k]));
   // T-4281: samples kept past a stretch sampled again lie within the run's drift (ground m) of a whole resample; T-4149:
   // those before `from`, and the bends between them, are a whole resample's bit for bit
@@ -304,8 +305,18 @@ function checkSamples(a: TrackApi, lines: readonly Pick<ClockLine, "id" | "ok" |
   };
   const kept = (id: number, run: number, m: Float64Array, b: Float32Array | undefined) => {
     const f = readRun(a, id, run), d = drift.get(runKey(id, run));
-    if (!d) return same(m, f.m) && same(b, f.bends);
-    return !!b && near(m, f.m, d.m, d.from) && same(bendsBefore(b, d.from), bendsBefore(f.bends, d.from));
+    const ok = !d
+      ? same(m, f.m) && same(b, f.bends)
+      : !!b && near(m, f.m, d.m, d.from) && same(bendsBefore(b, d.from), bendsBefore(f.bends, d.from));
+    if (!ok) {
+      if (m.length !== f.m.length) lenDiff = true;
+      const n = Math.min(m.length, f.m.length);
+      for (let k = 0; k + 2 < n; k += 3) {
+        const ground = Math.hypot(m[k] - f.m[k], m[k + 1] - f.m[k + 1]) / kAtY(f.m[k + 1], WORLD_ANCHOR);
+        maxM = Math.max(maxM, ground, Math.abs(m[k + 2] - f.m[k + 2]));
+      }
+    }
+    return ok;
   };
   for (const l of lines) {
     if (!l.ok) continue;
@@ -313,7 +324,10 @@ function checkSamples(a: TrackApi, lines: readonly Pick<ClockLine, "id" | "ok" |
     if (m && !kept(l.id, 0, m, lineBends.get(l.id))) bad.push(l.id);
     if (b && l.runRows?.back.length && !kept(l.id, 1, b.merc, b.bends)) bad.push(l.id);
   }
-  if (bad.length) console.error(`T-4149 check: the kept run samples of lines ${bad.slice(0, 8).join(", ")} differ from the model's`);
+  if (bad.length) {
+    const dist = `${maxM.toFixed(3)} m${lenDiff ? " (length differs)" : ""}`;
+    console.error(`T-4149 check: the kept run samples of lines ${bad.slice(0, 8).join(", ")} differ from the model's (max ${dist}, owes=${a.owes()})`);
+  }
 }
 
 /** `TrackApi.markers_in`'s rows (`flat_loads_in`'s too), their places in local units. */

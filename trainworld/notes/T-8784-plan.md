@@ -32,7 +32,7 @@ In the replay 4 samples on 2 runs were off, by under 1 mm. The size in the long 
 
 **Invariant: a run's kept `band` and `curve` belong to the very sample places they were worked out from.**
 
-- `LineSamples` carries those places for a run with a `band`, and both keep branches of `runSamples` compare them with the places of now.
+- `LineSamples` carries a 53-bit hash (`xyHash`) of those places for a run with a `band` (0 when `band` is empty), worked out when the samples are made (instead of copying the coordinates, which would take 12–14 MB on the biggest saves), and both keep branches of `runSamples` compare it with the hash of now.
 - Nothing simpler works. Never keeping them makes every bundled line's samples again on each build. Dropping them by the worker's list of moved
   lines (`pathsMoved`) adds a second list to keep true across files, and that list isn't emptied by a state that kept its trains.
 - Not chosen: giving the first state new samples. It would undo T-8348 (trains vanished during a stop edit).
@@ -41,9 +41,9 @@ In the replay 4 samples on 2 runs were off, by under 1 mm. The size in the long 
 ## What changes
 
 1. `app/src/map/networkLines.ts`
-   - `LineSamples`: new field, the places its `band` and `curve` were made from. Empty where `band` is empty.
-   - `makeSamples`: fills it with a copy of the run's own places.
-   - `buildLines` (`runSamples`): the keep test and the "same lengths, other path array" branch both also need the places to be equal, bit for bit.
+   - `LineSamples`: new field `xyHash`, a 53-bit hash of the sample places its `band` and `curve` were made from (0 where `band` is empty).
+   - `makeSamples`: stores `xyHash` on `LineSamples`.
+   - `buildLines` (`runSamples`): the keep test and the "same lengths, other path array" branch both also need `sm.xyHash` to equal the hash of `r.samples` for that run (skipped when `fault === "samples"`).
      Otherwise the samples are made again by the code already there, which names the line for the renderer only if its values differ.
 2. `app/src/workers/clockMain.ts#checkSamples`: its message also says the largest distance in metres and whether services are owed (`owes`).
    Diagnostics only. Without it the next T-4149 message can't be told apart from a harmless one.
@@ -87,9 +87,7 @@ Nothing.
 
 ## Edit time
 
-One comparison of numbers per bundled run per network build, stopping at the first difference. No scan over the world. Only runs whose
-samples moved are made again, which they should have been. Memory: one more copy of the sample places of bundled lines in the worker, two 8-byte
-numbers each.
+One 53-bit hash of the sample coordinates per bundled run per network build (zero allocations, 8 bytes per run in `LineSamples` instead of 12–14 MB of coordinate copies). No scan over the world. Only runs whose samples moved are made again, which they should have been.
 
 ## Derived state
 
