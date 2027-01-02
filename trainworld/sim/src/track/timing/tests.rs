@@ -2,7 +2,7 @@ use super::super::overtake::tests::{set_passing, shinkansen, shinkansen_joined};
 use super::super::overtake::PASS_CLEAR_S;
 use super::super::profile;
 use super::super::service::Trip;
-use super::super::tests::set_headway;
+use super::super::tests::{headway_line, set_headway};
 use super::super::world::{Op, TrackWorld};
 use super::*;
 
@@ -87,6 +87,44 @@ fn every_local_waits_for_its_express() {
         let trips = w.svc.line_trips(&w.net, local as usize, t0, t0 + 3600.0);
         assert!(trips.iter().any(|t| t.var > 0));
     }
+    // T-8665: a third line of a speed between them waits for the express itself, so the local has to wait for its trains as
+    // they run, not on its average waits
+    let (mut w, n, local, express) = shinkansen();
+    let middle = headway_line(&mut w, &[n[0], n[2], n[3], n[4], n[6]], [5.0, 5.0, 0.0]);
+    let mut d = w.net.line_data(middle).unwrap();
+    d.pick = TrainType::HighSpeed;
+    w.apply(Op::Line { id: middle, data: Some(d) }).unwrap();
+    for (id, h) in [(local, 15.0f32), (middle, 15.0), (express, 10.0)] {
+        set_headway(&mut w, id, [60.0 / h, 60.0 / h, 0.0]);
+    }
+    set_passing(&mut w, &n[1..6], true);
+    let t0 = 86400.0 + 8.0 * 3600.0;
+    let (bad, good) = bad_passes(&w, local, express, &n, &n[1..6], t0, t0 + 4.0 * 3600.0, false);
+    assert!(good >= 8, "three speeds: the expresses pass the locals");
+    assert!(bad.is_empty(), "three speeds: {} bad passes, first {:?}", bad.len(), &bad[..bad.len().min(6)]);
+    // Worked out again from the trains as they run, the local's waits give the timetables it has; worked out before the
+    // middle line has its own waits, they don't. (The middle line can still catch the local where the local's own later
+    // waits hold it up: T-8750)
+    let lines = [local, middle, express];
+    let on: Vec<bool> = (0..w.svc.lines.len() as u32).map(|l| lines.contains(&l)).collect();
+    let lats = weekday_lats(&w.net, &w.svc, &on);
+    let res: Vec<usize> = (0..w.svc.cap.res.len()).collect();
+    let by = wait_resources_of(&w.svc.cap, res.iter().copied());
+    let built = || Built { old: HashMap::new(), new: HashMap::new(), moves: w.svc.moves.clone(), around: HashMap::new(), pairs: HashMap::new(), trial: false, days: HashMap::new(), lost: HashMap::new(), plans: HashMap::new(), plan_memos: HashMap::new() };
+    let same = |svc: &Service| {
+        [0u8, 1].map(|r| {
+            let (again, run) = (passing_waits(&w.net, svc, &lats, &mut built(), (local, r), &by[&(local, r)]), &w.svc.lines[local as usize].runs[r as usize]);
+            assert!(!again.is_empty(), "the local waits, run {r}");
+            again.iter().all(|t| t.vars == *run.vars[t.lev] && t.pattern == run.pattern[t.lev])
+        })
+    };
+    let mut early = w.svc.clone();
+    clear(&mut early, &on);
+    let lead = lead_in(&w.net, &early, &lats, &mut built(), &res);
+    install(&mut early, lead, &lats);
+    floor(&w.net, &mut early, &lines, 0..2, &lats, &[], &built());
+    assert_eq!(same(&w.svc), [true; 2], "three speeds: the local's waits read the trains as they run");
+    assert_eq!(same(&early), [false; 2], "three speeds: the middle line's own waits change the local's");
 }
 
 /// T-3929: a count or headway line's return run leaves where its round trip leaves it

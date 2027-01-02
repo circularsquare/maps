@@ -1622,7 +1622,9 @@ changed, so a new color or name moves no train), each slower train's waits
 come from the faster trains as they really run (both lines' placed departures, each direction at the
 phase it gets, `overtake::train_waits`, which takes the two lines' departures as lists), by the same
 rule and caps, so a local waits for exactly the expresses that would catch it and leaves 60 s after
-the last of them (sooner where its line is short of time: the floor below). Before the first passing point there is nowhere to step aside: a faster train that
+the last of them (sooner where its line is short of time: the floor below). Its time to the next passing station leaves out
+its own waits for other faster lines on the way, so a train those waits hold up can still be caught before it. Lines are timed fastest first (`timing::faster_first`), so
+a third, slower line sees the waits the middle one really has; of two that wait for each other, one reads the other's average waits. Before the first passing point there is nowhere to step aside: a faster train that
 would get there less than 10 s after the slower one it caught on the way (`timing::LEAD_IN_CLEAR_S`) is
 timed behind it to there, standing at the stretch's start or running slower, no more than its stand at
 the far end allows (`timing::lead_in`: across multiple slower lines sharing a trunk), and the slower

@@ -24,14 +24,14 @@ average waits, or on `lead_in`'s times, which the install then replaces. `floor`
 - The mean wait a trip stays the same (within 1 s on all four).
 - The sim file I ran was built at 07:33, before the last review's mends. Big and Korea keep their size, not their exact numbers.
 
-**What is left: rings.** Two runs can each wait for the other on different stretches (10 of the big save's 81 waiting runs, 15 of Korea's 72). One of them has to go first and reads
-the other on its averages, as today. Timing the rings again made the big save worse (169 -> 725) and Korea a little better (257 -> 198), so: one pass. The goal's "no train" holds outside rings.
+**What is left: rings**, and trains whose own later waits aren't counted in their time to the next passing station (found when built; the script counts them out too, so it missed them). Two runs can each wait for the other on different stretches (10 of the big save's 81 waiting runs, 15 of Korea's 72). One of them has to go first and reads
+the other on its averages, as today. Timing the rings again made the big save worse (169 -> 725) and Korea a little better (257 -> 198), so: one pass. The goal's "no train" holds outside rings and later waits.
 ## What changes (timing.rs)
 1. New `faster_first(cap, by)`: the keys of `wait_resources_of` in the order to time them. Depth first from each key in map order: first the runs it waits for
    (`plans_of(w).first().fast`), then itself; one already visited is skipped, which also ends a ring. By run, not line: by line there are far more rings.
 2. `passing_waits` takes one run and its resources instead of looping over all. `fit` loops over `faster_first`: time the run, `install`, `floor` its line.
-3. `floor` takes the lines to check, and `owed` in place of `found` (it only asks whether the line is being searched). `fit` calls it once for all redone lines right after
-   `lead_in`'s install, then per run as in 2. Calling it again for a line changes nothing. `search_end_k` comes after the loop and then reads faster lines as they run too.
+3. `floor` takes the lines and the runs to check, and `owed` in place of `found` (it only asks whether the line is being searched). `fit` calls it once for both runs of all redone lines right after
+   `lead_in`'s install, then for the one run as in 2. Each new timetable is checked once: after single trains are dropped, a second check averages over the rest and could clear the run. `search_end_k` comes after the loop and then reads faster lines as they run too.
 4. Unchanged: `train_waits`, `behind_gap`, `following`, `tail_follow`, the figures (`Plan::sweep`), capacity.
 5. `docs/track-and-service.md`, same paragraph, one sentence: lines are timed fastest first; of two that wait for each other, one reads the other's average waits.
 
@@ -47,6 +47,9 @@ the other on its averages, as today. Timing the rings again made the big save wo
 ## Tests
 - Part of `every_local_waits_for_its_express` (no unnamed test may be added): the Shinkansen world with a third line stopping at A, C, D, E and G, passing tracks at B to F, headways local 10, middle 12,
   express 8 min. `bad_passes(local, middle)` and `bad_passes(local, express)` are empty. Show it failing in today's order first; if it doesn't, change the headways, not the assert.
+  **Corrected when built (notes/T-8665.md):** order alone isn't enough for this shape. The local's own later waits for the express still let the middle catch it, and the track can't carry
+  10 / 12 / 8. As built: headways 15 / 15 / 10, the test asserts `bad_passes(local, express)`, and the rule itself: the local's waits worked out again from the trains as they
+  run give the timetables it has, and worked out before the middle line's waits (the old order) they don't. The `bad_passes(local, middle)` goes to the task on later waits (T-8750).
 - No changed expected results foreseen. One that moves is listed, old and new.
 - `agent_cargo.py test --full`, `edit-work.mjs` typical, then big.
 ## Done when
