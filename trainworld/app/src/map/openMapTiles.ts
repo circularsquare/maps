@@ -5,11 +5,12 @@
 // Unblocked players stay on the first route, the one OpenFreeMap's cache holds.
 
 import { signal } from "@preact/signals";
+import { fileUrl } from "../game/dataBase";
 
 export const OPENFREEMAP = "https://tiles.openfreemap.org/";
 /** The same files by other addresses, in the order tried. "//planet" is served as "/planet" but is outside a rule
  * written for "/planet"; a proxy on a host of ours would go after it (notes/T-4275.md). */
-const ROUTES = [OPENFREEMAP, OPENFREEMAP + "/"];
+const ROUTES = [OPENFREEMAP, OPENFREEMAP + "/"].map(fileUrl);
 /** A vector source's TileJSON address under this protocol is answered by `openMapTiles` (basemap.ts adds it). */
 export const TILEJSON_PROTOCOL = "twtiles";
 const PREFIX = `${TILEJSON_PROTOCOL}://`;

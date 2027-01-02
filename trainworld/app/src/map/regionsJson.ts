@@ -1,7 +1,7 @@
 // regions.json (about 1.5 MB, the outlines of noritetsu's regions), fetched once for the page and the
 // real-route worker, which gets the outlines in a message (T-2575).
 import { noritetsuBases } from "../game/rings";
-import { PUBLISHED } from "../game/dataBase";
+import { fileUrl, PUBLISHED } from "../game/dataBase";
 import { keepUnlessRejected, patientFetch } from "../workers/patientFetch";
 
 export interface RegionsJson {
@@ -31,7 +31,7 @@ export function realExtraManifest(base: string): Promise<Record<string, unknown>
 export function regionsJson(): Promise<RegionsJson | null> {
   // T-4724: a failed load rejects and is forgotten, so the next caller asks again
   return keepUnlessRejected(regionsCache, 0, async () => {
-    for (const base of noritetsuBases(document.baseURI, PUBLISHED)) {
+    for (const base of noritetsuBases(document.baseURI, PUBLISHED).map(fileUrl)) {
       try {
         const r = await patientFetch(base + "regions.json"); // T-3314: a held request gives up, and the next base is tried
         const j = r.ok ? await r.json() : null;

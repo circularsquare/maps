@@ -245,7 +245,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `realms.ts`, `realms.json`, `continents.ts`, `continents.json`, `countryNear.ts`: realms, continents, nearby countries
 - `placeList.ts`, `placeSearch.ts` and `nameMatch.ts` cover place lists and matching. See `app/src/workers/placeSearch.worker.ts` for the sharded index.
 - `terrain.ts`, `terrainBlocks.ts`, `groundHeights.ts`: terrain grids, block index, ground heights
-- `dataBase.ts`: pack/terrain URL prefixes (`dataUrl`)
+- `dataBase.ts`: pack/terrain URL prefixes (`dataUrl`); the address of every file of another host (`fileUrl`)
 - `home.ts`: player's home city signal
 - `account.ts`, `accountGames.ts`: anita.garden account, leaderboards, cloud saves
 - `withFriends.ts`: sharing a game with friends, and the games they share with the player (`ui/WithFriends.tsx`). `turnCheck.ts`: the checks a page sends about the turn on a shared map

@@ -16,6 +16,7 @@
 
 import * as maplibregl from "maplibre-gl";
 import { signal } from "@preact/signals";
+import { fileUrl } from "../game/dataBase";
 import { M_PER_DEG } from "../game/frame";
 import { mixHex, rgb } from "../game/palette";
 import { SHADES, type ShadeColours } from "../game/shades";
@@ -72,7 +73,7 @@ const HIDDEN = new Set([
 const DEM = "terrain-dem";
 const HILLSHADE = "hillshade";
 const WATER_OVER_SHADE = "water_over_shade";
-const TERRAIN_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+const TERRAIN_TILES = fileUrl("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png");
 /** T-1552, T-2628: the style names the terrain tiles through this protocol, which holds each tile back
  * until the basemap's vector tiles over the same ground have loaded, so the shade never shows where the
  * water is still coming. */
@@ -119,13 +120,13 @@ function addSatProtocol() {
  * no picture. Each licence's credit is the source's attribution. The imagery's opacity is the Base map slider, over the
  * drawn map at its 0% look (T-3278). */
 const SAT_SOURCES: { id: string; tiles: string; maxzoom: number; bounds?: [number, number, number, number]; painted?: Rgb[]; attribution: string }[] = [
-  { id: "sat-eox", tiles: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg", maxzoom: 14,
+  { id: "sat-eox", tiles: fileUrl("https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg"), maxzoom: 14,
     attribution: '<a href="https://cloudless.eox.at" target="_blank">EOxCloudless</a> by <a href="https://eox.at" target="_blank">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024)' },
-  { id: "sat-gsi", tiles: "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", maxzoom: 18, bounds: [122.5, 20.3, 154.5, 46.3],
+  { id: "sat-gsi", tiles: fileUrl("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg"), maxzoom: 18, bounds: [122.5, 20.3, 154.5, 46.3],
     // land, the sea from shallow to deep, and black where there is no photo
     painted: [[254, 252, 255], [0, 37, 115], [7, 36, 104], [12, 32, 91], [14, 30, 82], [16, 29, 74], [16, 25, 64], [15, 24, 55], [16, 20, 47], [15, 17, 38], [15, 17, 32], [15, 15, 27], [8, 8, 10], [0, 0, 0]],
     attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">GSI Japan (地理院タイル)</a>' },
-  { id: "sat-usgs", tiles: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}", maxzoom: 16, bounds: [-125, 24.3, -66.9, 49.5],
+  { id: "sat-usgs", tiles: fileUrl("https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}"), maxzoom: 16, bounds: [-125, 24.3, -66.9, 49.5],
     painted: [[255, 255, 255]],
     attribution: '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank">USGS National Map</a>' },
 ]; // i18n-ignore: attributions, as the data owners word them

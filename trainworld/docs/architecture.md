@@ -952,7 +952,8 @@ matching JavaScript. A changed asset hash is reported and ambiguous matches are 
 - **Data pipeline**: [how packs are built and where they live](code-tour.md#1-the-pipeline-building-zone-packs-python).
   Locally they sit beside the page (`packs/<id>.json`, `.bin`); published, they are on R2 under
   a versioned prefix that `tools/deploy.py` writes into the page as a `tw-data` meta, never chosen by
-  hostname (`game/dataBase.ts`).
+  hostname (`game/dataBase.ts`). Every file of another host is asked for through `fileUrl` there: a page with a
+  `tw-files` meta (the downloadable game's window) asks for `<folder><host>/<path>`, the website's page for the web address.
   The page shares downloads and sends packs to their [holders](demand-runtime.md#which-packs-a-worker-holds). The real-rail layer's files are
   noritetsu's: beside the page (`../noritetsu/`) first, then R2 (`data.anita.garden/noritetsu/`); a page
   with the meta asks R2 first, since nothing is beside the published page (`game/rings.ts`).

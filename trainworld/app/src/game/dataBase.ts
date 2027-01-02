@@ -9,16 +9,24 @@
 // data version is fixed by the same file that names its scripts (DECISIONS.md, T-924).
 
 const doc = (globalThis as { document?: Document }).document;
-const meta = doc?.querySelector?.<HTMLMetaElement>('meta[name="tw-data"]')?.content;
+const setting = (name: string) => doc?.querySelector?.<HTMLMetaElement>(`meta[name="${name}"]`)?.content;
+const meta = setting("tw-data");
+
+/** With a folder, an `https://host/path` address becomes `<folder>host/path`; any other address stays as it is. Text is
+ * joined, since a URL object would escape a tile address's `{z}`. */
+export const filesAt = (folder: string | undefined) => (address: string) =>
+  folder && address.startsWith("https://") ? folder + address.slice("https://".length) : address;
+/** Every file the game loads from another host is asked for through this. The downloadable game's window names its
+ * own folder in `tw-files` and answers from disk or the web; the website's page has no such setting. */
+export const fileUrl = filesAt(setting("tw-files"));
 
 /** Absolute URL of the folder holding the build's `packs/` files, ending in a slash. Node checks stub a document
  * with no baseURI. */
-export const DATA_BASE = new URL(meta || "packs/", doc?.baseURI || "http://localhost/").href;
+export const DATA_BASE = new URL(fileUrl(meta || "packs/"), doc?.baseURI || "http://localhost/").href;
 
 /** T-2901: the terrain blocks' folder: `terrain-world/` beside the packs, published the fixed prefix on R2 that
  * tools/deploy.py names in the `tw-terrain` meta (one upload shared by every release). */
-const terrainMeta = doc?.querySelector?.<HTMLMetaElement>('meta[name="tw-terrain"]')?.content;
-export const TERRAIN_BASE = new URL(terrainMeta || "terrain-world/", DATA_BASE).href;
+export const TERRAIN_BASE = new URL(fileUrl(setting("tw-terrain") || "terrain-world/"), DATA_BASE).href;
 
 /** Whether this is the published page (its index.html has the tw-data meta): data from other maps, such as
  * noritetsu's real rail, is then on R2 rather than beside the page (T-941). */
