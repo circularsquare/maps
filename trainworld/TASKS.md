@@ -54,7 +54,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8743 [P3] {L:releases} Each release keeps what its error lines need
   - Context: Error lines from players name minified functions (Manila 12-19: RangeError in StartLogo), and the old build is gone. Keep each release's source maps here, never on the site, and count uncaught page errors like the other crash counts.
   - Goal: An error line from a live version leads to the line of code
-- T-8758 [P1] {L:releases} Repair 0.6.0.1 is ready to go out
+- T-8758 [P1] {L:releases} {waits:T-8752's game run, then Anita's yes to publish} Repair 0.6.0.1 is ready to go out
   - Context: Only T-8752's straight line repair on the released commit 4728fa1f8, in tree rel0601 (branch tw/rel0601), with its changelog entry in 16 languages. Built on freeze 20261231-152131, no data upload. Publishing waits for Anita's yes.
   - Goal: Players on the live game get the straight line repair
 
@@ -503,8 +503,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: ttcm's save (artifacts/trainworld/scratch/stray-lines/saves/rateast.save) opens on 0.6's code with I8, 2 places, worst node 1112: a platform's pushed rail has a 3 m kink on piece 938. Dev builds show the banner, players only see the kink. Earlier case T-8365, an old platform that fills its piece.
   - Goal: The save opens without the banner, or the kink is straightened when it loads
 - T-8760 [P1] {L:track-rework} Maglev and monorail track snaps to built track
-  - Context: Discord bug report 01-01 19:02 by Max Xiong on 0.6: maglev and monorail cannot snap to built tracks. No picture or save. Being diagnosed by reading on 4728fa1f8 (notes/maglev-snap-2027-01-01.md). If real and small it rides with the 0.6.0.1 repair, T-8758.
-  - Goal: A player can join and lay maglev and monorail track on built track of that type as with ordinary rail
+  - Context: Discord 01-01 19:02, 0.6. No fault by reading: own type snaps like rail, other types are passed over by rule R109 without a word. First one game run: join a double monorail's and maglev's end and middle with the same type; if it fails it's a real bug. Else a tag over track that can't be joined. notes/maglev-snap-2027-01-01.md.
+  - Goal: The track tool says why it doesn't snap to track of another type, and joins its own type at ends and middles
+- T-8761 [P4] {L:track-rework} Pasted track gets bundle ids of its own
+  - Context: Read by T-8731's builder, not reproduced: copy.rs ops_for copies EdgeData's bundle unchanged, so pasted track may count as parallel track of the source's bundle. First say from the code what reads a bundle id across distance, and what a player would see.
+  - Goal: A change to pasted track never moves or changes the track it was copied from, or the task is closed as harmless
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
