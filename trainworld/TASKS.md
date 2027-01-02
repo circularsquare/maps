@@ -121,7 +121,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8532 [P3] {L:steam} {waits:world data's runs after 0.6, which rebuild the same files} Replace data a paid download may not ship
   - Context: Plan notes/T-8532-plan.md. Any download, free too: landings 3a, 3b, 4 and 5b (outline pieces in Nepal, Kyrgyzstan and Oman; Paris timetable), after the world run. Only once selling is decided: the EU regions table, satellite, New York bullets. The snap sound stays: its original is CC0 (plan, landing 1); only its credit lines change, with T-8531.
   - Goal: Nothing in a paid download has a licence that forbids it
-- T-8735 [P3] {L:steam} {waits:the plan in T-8736, which says what a place's download holds} Places window of the downloadable game in pictures
+- T-8735 [P3] {L:steam} Places window of the downloadable game in pictures
   - Context: Anita 01-01: 'we can also continue working on standalone game version maybe'. Landing 1 of notes/T-3853-plan.md: the window to choose places and their sizes, and what the edge of a downloaded place looks like. Needs her yes before it is built.
   - Goal: Anita has seen both in pictures and said yes or what to change
 - T-8736 [P3] {L:steam} The downloadable game's own window opens the game (taking, 2027-01-01, agent desktop)
@@ -502,7 +502,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8680 [P2] {L:timetables} Riders who board don't pay a stop's extra time (taking, 2027-01-01, agent boardstop)
+- T-8680 [P2] {L:timetables} Riders who board don't pay a stop's extra time
   - Context: T-8676, played 01-01: a stop's whole length is added to the ride (app/src/workers/demandPack.ts:173), for people boarding there too, on top of half the gap, so they wait twice; a player reported 'Wait counted twice at timed transfers'. Express stop 31 s to 11:10: 63,250 transit trips to 58,057.
   - Goal: A longer stop costs the riders staying aboard, and those who board wait once.
 - T-8684 [P2] {L:timetables} {waits:T-8680 on master} A well-timed change shortens riders' wait
@@ -520,7 +520,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8763 [P2] {L:timetables} {waits:T-8680 and T-8607 on master (boardstop holds clockDemand.ts, sometracks holds wasm.rs)} Demand can be told each line's weekend trains
   - Context: Second of T-4242's four landings. The network sent to demand carries weekend trains and hours, also for lines whose way back has other stops. A parameter, off everywhere, decides whether they are read. Plan: notes/T-8763-plan.md.
   - Goal: Weekend trains an hour and hours of service reach the demand workers' message, and with the parameter off nothing sent changes
-- T-8764 [P2] {L:timetables} City and outing populations solve on a second train set (taking, 2027-01-01, agent twinpops)
+- T-8764 [P2] {L:timetables} City and outing populations solve on a second train set
   - Context: First of T-4242's four landings, Rust only, no figure moves. What an opened zone reads from its pack moves into one shared struct, so a second set costs 37 MB on the typical save, not 95. Plan: notes/T-8764-plan.md.
   - Goal: A second set of a zone's populations gives the same riders as a freshly opened one and leaves the first untouched
 
@@ -529,9 +529,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Deployed 12-25 18:16: the server counts automatic backups over 30 days old once a day and deletes nothing (TRAINWORLD_EXPIRE). Deadline: 23.1 GB on 12-25 (+767 MB/day), 32 GiB alert about Jan 6, players refused at 40 GiB about Jan 17. Her yes 12-28; deleting is on since 12-28 19:52 (setting before it: /root/shonei.env.before-expire). The count: 35,573 backups of 17,505 games, 2.65 GB, about three days of growth, so the bigger disk is needed too (T-3821-plan.md): bring Anita the exact price and steps before about January 5.
   - Goal: Automatic backups over 30 days old in a player's account are deleted, never a 0.4 original or a damaged save's last good copy.
   - Other: Backups indented under their copy, no trash button; delete questions count versions and backups; her words 12-23; backups over 30 days old are deleted (her yes 12-23), but never a 0.4 original or a damaged save's last good copy. notes/T-7596-plan.md, notes/T-3821-plan.md section 2 (if deleting frees too little, packing is designed there); the account's backups are a server landing of their own. After T-7593
-- T-8765 [P1] {L:accounts-server} A game opened from the menu reaches the account (taking, 2027-01-01, agent earlyaccount)
-  - Context: 01-01: t988-cloud fails on master and on takingturns: a game opened from the start menu while signed in isn't claimed by that device, and uploads nothing for over two minutes until a reload. Live uploads per hour are as before 0.6. Cause unknown, maybe only the scene. Notes: notes/t988-menu-open-2027-01-01.md.
-  - Goal: A signed-in player's game is claimed and uploaded however it was opened, and t988-cloud passes on master
 - T-7697 [P3] {L:cleanup} {waits:T-8438 and T-8651 on master, same docs} The reference docs are a third shorter, easier to search
   - Context: The split into seven files, after 0.6 is cut.
   - Goal: An agent finds the rules for its part of the game in one short file
