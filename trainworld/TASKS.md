@@ -358,16 +358,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A table and plot of modelled against real riders for Britain's stations, and a plain answer on whether the intercity ones come out right.
 
 ## Held features
-- T-8317 [P3] {L:buses} {waits:T-8318 on master, its table of bus types} A clearer rule for how fast buses run
+- T-8317 [P3] {L:buses} A clearer rule for how fast buses run
   - Context: Anita 12-29, for a bus update after 0.6: 'look at making a better / more transparent system for bus speed'. Today: 85% of a car's speed on that road, never under 25 km/h, 28 s a stop, local streets near stops and line ends (wiki/buses.md, sim/src/track/streets.rs).
   - Goal: A player can see why a bus line is as fast as it is and what would make it faster
-- T-8318 [P3] {L:buses} Double decker buses
-  - Context: Anita 12-29, for a bus update after 0.6: 'also add double decker (longer dwell time?)'. More riders per bus, longer at each stop. Stop time is one figure for every bus today (28 s). Real figures, articulated too: research/bus-types.md; her reference is Mexico City. All bus types at one speed is fine (hers, 12-31). She sees prices and sizes first.
-  - Goal: A bus line can run double deckers, better on busy lines with few stops
 - T-8319 [P3] {L:buses} {waits:T-8317 and T-8779 on master} Coaches for long bus lines
   - Context: Anita 12-29, for a bus update after 0.6: 'coach buses (longer dwell time, faster?)'. Earlier: T-2894 closed 2026-11-16, motorway speed put off by her; buses already route on motorways. Needs the bus speed rule first.
   - Goal: A long line with few stops is faster with coaches than with city buses
-- T-8320 [P3] {L:buses} {waits:T-8318 on master, same files} Laying bus stops and routes feels natural
+- T-8320 [P3] {L:buses} Laying bus stops and routes feels natural
   - Context: Anita 12-29, for a bus update after 0.6: 'maybe improve ui for laying stops and stuff cuz its a bit weird.' First list what is odd, step by step, in the game; then a design for her. On 12-28 she couldn't tell how to place a stop across a wide road.
   - Goal: Drawing a bus line with stops on both sides of a road works the way a player tries it first
   - Plan: notes/T-8320-plan.md
@@ -390,7 +387,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8778 [P2] {L:buses} {after:T-8776} Hills slow cars by the map's ground classes
   - Context: Landing 8 of notes/bus-update-plan.md, Anita's 1.5 and 2.5 from T-7723: in the demand model, so transit gets more riders there. Goes out in the same update as the speed rule and the buses. Plan: notes/T-8778-plan.md
   - Goal: A drive in hilly country takes about as long as it really does
-- T-8779 [P2] {L:buses} {after:T-8318 and T-8778} Each vehicle type has its own number of seats
+- T-8779 [P2] {L:buses} {after:T-8778} Each vehicle type has its own number of seats
   - Context: Landing 9a of notes/bus-update-plan.md: seats per vehicle in the table, the 100% load follows from it, the cable car's exception by name goes; the coach (T-8319) and the double decker's real seats need it. Plan: notes/T-8779-plan.md
   - Goal: A double decker has its 86 seats, and no other type's riders change
 - T-8333 [P2] {L:edit-speed} {waits:package F waits for T-8203 and T-8370 on master} Small changes no longer go through the whole network
@@ -511,7 +508,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8684 [P2] {L:timetables} {waits:T-8318 and T-8776 on master (doubledeck and drivefn hold its files)} A well-timed change shortens riders' wait
+- T-8684 [P2] {L:timetables} {waits:T-8776 on master (drivefn holds trip.rs)} A well-timed change shortens riders' wait
   - Context: Anita, 01-01: 'we should try to aim for a well timed change really shortening riders wait if theres a way to do that without tanking performance. people do want it.' Today a change always waits half the gap (sim/src/demand/kernel/search.rs:222); T-4514 reads real gaps only on shared track. Measured in notes/T-8676.md; a sketch in notes/T-7838-plan.md. T-8680, the double count, comes first.
   - Goal: Two lines timed to meet lose riders less waiting than two that just miss, and trip calculation takes at most 5 percent longer on the big save.
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
@@ -611,6 +608,10 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
   - Context: As T-7722 did for Nepal and Bhutan. People of Bangladesh in Indian zones outside batch 5: zik 119,000, dit 78,000, blu 44,000, gig 42,000, jlp 26,000, nka 18,000, dhu 14,000 (rough lines). clr would fail its gate if rebuilt. Table: scratch/bgdparked/.
   - Goal: Bangladesh's border towns are in Bangladesh's zones, with the small India update (Bhachau, the islands)
   - Other: country_rules.py LINES, notes/T-7722-plan.md
+- T-8787 [P2] {L:borders} Zones end at their country's border everywhere
+  - Context: Found one border at a time: Nepal (T-7722), Bangladesh (T-8756, 2.1M people in India's zones), now Paraguay: Formosa's zone holds Pilar and takes more when rebuilt. Each fix adds a line to country_rules.LINES by hand. Task text for Paraguay: scratch/batchready/ready.md, fifth pass. foo is out of batch 8 until then.
+  - Goal: A table of every border with the people on the wrong side, and one rule that fixes them all where the line is good, before batch 8 builds
+  - Other: country_rules.py, osm_units.py line_cut, zone_borders.py own_side
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
