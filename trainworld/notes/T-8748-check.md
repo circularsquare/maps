@@ -38,7 +38,7 @@ VERDICT: simplest
 - No goal tag on `T-8748` ([TASKS.md](file:///C:/Users/anita/projects/maps/trainworld/TASKS.md#L520-L522)).
 - `goals: none further away`.
 
-## Production files
+Production files (as in the plan):
 trainworld/sim/src/track/timing.rs#stations_of#lead_in#following#tail_follow
 trainworld/sim/src/track/nudge.rs#nudge_op
 trainworld/sim/src/track/timing/tests.rs
