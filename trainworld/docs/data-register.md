@@ -495,7 +495,7 @@ unconfirmed), not fetched; Italy has no all-mode set beyond Milan - Rome.
 
 Everywhere: places and parks from OSM, water from OSM (StatCan for Toronto only),
 world market from the packs. Airports (T-2896): U OurAirports sites; U published counts in
-`pipeline/airport_passengers.csv` and U Wikidata patronage (P3872, CC0), combined under
+`pipeline/airport_passengers.csv` and U Wikidata patronage (P3872, CC0; asked through QLever, as are universities' student counts), combined under
 the [airport rule](country-data.md#airports). G ACI World's
 airport traffic (paid; its free releases list only the top 20); N Eurostat `avia_paoa` (passengers by
 reporting airport, EU, EFTA and candidate countries, yearly), T-3270; skip Flightradar24 for

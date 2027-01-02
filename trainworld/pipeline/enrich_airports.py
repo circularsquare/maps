@@ -31,7 +31,6 @@ import zipfile
 import h3
 import numpy as np
 import pandas as pd
-import requests
 import shapely
 import shapely.ops
 from shapely.geometry import Point
@@ -67,7 +66,6 @@ FAA = "https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/p
 OURAIRPORTS = "https://davidmegginson.github.io/ourairports-data/airports.csv"
 DB1B = "https://transtats.bts.gov/PREZIP/Origin_and_Destination_Survey_DB1BMarket_2024_2.zip"
 CENPOP = "https://www2.census.gov/geo/docs/reference/cenpop2020/county/CenPop2020_Mean_CO.txt"
-WIKIDATA = "https://query.wikidata.org/sparql"
 SUB = "t142b/"
 NOT_PASSENGER = re.compile(r"cargo|freight|fbo|general aviation|private|executive|maintenance|hangar|signature|"
                            r"atlantic aviation|jet aviation|million air|sheltair|ross aviation|heliport|fire|"
@@ -135,25 +133,18 @@ def wikidata_rows(codes):
     if not codes:
         return []
     assert len(codes) <= WIKIDATA_BATCH, len(codes)
-    netget.require_download(WIKIDATA, _cache_path(), f"enrich_airports.fill_wikidata_boardings({codes!r})")
-    q = f"""SELECT ?iata ?v ?t ?prec ?start ?end ?part WHERE {{
+    q =f"""SELECT ?iata ?v ?t ?prec ?start ?end ?part WHERE {{
       VALUES ?iata {{ {" ".join(f'"{c}"' for c in codes)} }}
       ?a wdt:P238 ?iata; p:P3872 ?s. ?s ps:P3872 ?v; wikibase:rank ?rank.
       FILTER(?rank != wikibase:DeprecatedRank)
       OPTIONAL {{ ?s pqv:P585 ?tv. ?tv wikibase:timeValue ?t; wikibase:timePrecision ?prec }}
       OPTIONAL {{ ?s pq:P580 ?start }} OPTIONAL {{ ?s pq:P582 ?end }}
       OPTIONAL {{ ?s pq:P518|pq:P642 ?part }} }}"""
-    for attempt in range(6):
-        r = requests.post(WIKIDATA, data={"query": q, "format": "json"}, headers=b.UA, timeout=120)
-        if r.status_code in (429, 502, 503, 504) and attempt < 5:
-            import time
-            time.sleep(float(r.headers.get("Retry-After") or 0) or 5 * 2 ** attempt)
-            continue
-        r.raise_for_status()
-        break
-    val = lambda row, k: row[k]["value"] if k in row else None  # noqa: E731
+    rows = netget.wikidata(q, cache_path=_cache_path(),
+                           prepare=f"enrich_airports.fill_wikidata_boardings({codes!r})")
+    val =lambda row, k: row[k]["value"] if k in row else None  # noqa: E731
     return [dict(iata=val(x, "iata"), v=float(val(x, "v")), t=val(x, "t"), prec=int(val(x, "prec")) if "prec" in x else None,
-                 start=val(x, "start"), end=val(x, "end"), part=val(x, "part")) for x in r.json()["results"]["bindings"]]
+                 start=val(x, "start"), end=val(x, "end"), part=val(x, "part")) for x in rows]
 
 
 def statement_year(row):
@@ -698,7 +689,8 @@ def main(city="nyc"):
         origin_mix="half residents, half visitors (jobs and leisure/hotel jobs, a quarter each)",
         formula="daily outings = boardings x O&D share (DB1B 2024 Q2) x pack share (county population x exp(-d/20 km)) / 366; legs = 2 x outings",
         limitations="Domestic DB1B connecting shares applied to all boardings; no airport staff (already commuters); no trips from outside the pack; terminals by OSM footprint area",
-        sources=[FAA, OURAIRPORTS, DB1B, CENPOP, "OpenStreetMap aeroway=terminal (ODbL)", WIKIDATA + " (fallback only)"],
+        sources=[FAA, OURAIRPORTS, DB1B, CENPOP, "OpenStreetMap aeroway=terminal (ODbL)",
+                 netget.WIKIDATA_SOURCE + " (fallback only)"],
         source_sha256={n: hashlib.sha256(open(os.path.join(b.RAW, SUB + n), "rb").read()).hexdigest()
                        for n in ["arp-cy2024-commercial-service-enplanements.xlsx", "ourairports-airports.csv", "CenPop2020_Mean_CO.txt"]})
     if canadian:
@@ -708,7 +700,7 @@ def main(city="nyc"):
             limitations="No national connecting-share source for Canadian airports (no DB1B): Pearson's 0.75 is judgement; "
                         "no airport staff (already commuters); no trips from outside the pack; terminals by OSM footprint area",
             sources=[canada.STATCAN_CSV.format(t=canada.AIR_TABLE), OURAIRPORTS, canada.CSD_LAYER, CENPOP,
-                     "OpenStreetMap aeroway=terminal (ODbL)", WIKIDATA + " (fallback only)"],
+                     "OpenStreetMap aeroway=terminal (ODbL)", netget.WIKIDATA_SOURCE + " (fallback only)"],
             source_sha256={n: hashlib.sha256(open(os.path.join(b.RAW, SUB + n), "rb").read()).hexdigest()
                            for n in ["ourairports-airports.csv", "CenPop2020_Mean_CO.txt"]})
     packio.write(stem, header, buf)

@@ -21,6 +21,20 @@ import requests
 UA = {"User-Agent": "python-requests (open data download)"}
 WAITS = (5, 20, 60, 120, 240)  # seconds before each further try: about 7.5 minutes in all
 RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504}
+# QLever's public copy: query.wikidata.org refuses our scripts (403)
+WIKIDATA = "https://qlever.dev/api/wikidata"
+WIKIDATA_SOURCE = "https://www.wikidata.org"  # what a source list names, whichever server answered
+# Wikidata's own server knows these by itself; QLever must be told
+WIKIDATA_PREFIXES = "".join(f"PREFIX {name}: <{iri}>\n" for name, iri in (
+    ("wd", "http://www.wikidata.org/entity/"),
+    ("wdt", "http://www.wikidata.org/prop/direct/"),
+    ("p", "http://www.wikidata.org/prop/"),
+    ("ps", "http://www.wikidata.org/prop/statement/"),
+    ("pq", "http://www.wikidata.org/prop/qualifier/"),
+    ("pqv", "http://www.wikidata.org/prop/qualifier/value/"),
+    ("rdfs", "http://www.w3.org/2000/01/rdf-schema#"),
+    ("wikibase", "http://wikiba.se/ontology#"),
+    ("xsd", "http://www.w3.org/2001/XMLSchema#")))
 
 
 _offline_zone = ContextVar("offline_zone", default=None)
@@ -70,6 +84,13 @@ def request(url, method="get", waits=None, ok=(), *, cache_path=None, prepare=No
             why = f"{type(x).__name__}"
         print(f"  {url[:120]}: {why}; try {n + 2} in {wait} s", flush=True)
         time.sleep(wait)
+
+
+def wikidata(query, **kw):
+    """The rows (results.bindings) of a SPARQL query about Wikidata; `kw` as `request`'s."""
+    headers = {**UA, "Accept": "application/sparql-results+json"}
+    r = request(WIKIDATA, method="post", data={"query": WIKIDATA_PREFIXES + query}, headers=headers, **kw)
+    return r.json()["results"]["bindings"]
 
 
 def settle(tmp, path, url):

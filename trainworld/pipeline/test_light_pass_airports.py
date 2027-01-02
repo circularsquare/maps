@@ -185,10 +185,10 @@ class PackUpdateTests(unittest.TestCase):
                 tier0.update_pack("dub", education=education, air=not education)
             self.check_missing(error.exception, name, source)
         for call, name, source in [
-            (lambda: tier0.wikidata_students(["Q1"]), "wikidata_students.json", tier0.WIKIDATA),
-            (lambda: tier0.wikidata_parents(["Q1"]), "wikidata_parents.json", tier0.WIKIDATA),
+            (lambda: tier0.wikidata_students(["Q1"]), "wikidata_students.json", netget.WIKIDATA),
+            (lambda: tier0.wikidata_parents(["Q1"]), "wikidata_parents.json", netget.WIKIDATA),
             (lambda: tier0._tile_path("pop", 2020, 8, 17), "R8_C17.zip", "jeodpp"),
-            (lambda: air.fill_wikidata_boardings(["AAA"]), air.BOARDINGS_CACHE, air.WIKIDATA),
+            (lambda: air.fill_wikidata_boardings(["AAA"]), air.BOARDINGS_CACHE, netget.WIKIDATA),
             (lambda: routes.download("europe/test"), "europe_test.osm.pbf", "download.geofabrik.de"),
             (lambda: england._get(url, england.raw("gias.csv")), "gias.csv", url),
             (lambda: japan._get(url, japan.raw("p29.zip")), "p29.zip", url),

@@ -112,7 +112,6 @@ MOLL_X0, MOLL_Y0, TILE_M, PIX_M = -18041000.0, 9000000.0, 1_000_000.0, 100.0
 WORLDBANK = "https://api.worldbank.org/v2/country/{iso2}/indicator/SL.EMP.TOTL.SP.ZS;SP.POP.0014.TO.ZS?source=2&format=json&date=2015:2025&per_page=100"
 WB_COUNTRIES = "https://api.worldbank.org/v2/country?format=json&per_page=400"
 WORLDBANK_NE = "https://api.worldbank.org/v2/country/{iso2}/indicator/SL.EMP.TOTL.SP.NE.ZS?format=json&date=2015:2025&per_page=100"
-WIKIDATA = "https://query.wikidata.org/sparql"
 
 # The jobs proxy's blend (shares of the job total): GHSL non-residential volume weighted by height,
 # OSM job places, population. The best joint fit on Toronto's census and London's BRES at 2 km zones
@@ -1355,11 +1354,10 @@ def wikidata_students(qids):
         q = ("SELECT ?item ?v ?t WHERE { VALUES ?item { " + " ".join(f"wd:{x}" for x in part) + " } "
              "?item p:P2196 ?s. ?s ps:P2196 ?v. OPTIONAL { ?s pq:P585 ?t } }")
         # 429 when several builds query at once (T-420 stage 3), and for minutes at a time (T-788)
-        r = netget.request(WIKIDATA, method="post", data={"query": q, "format": "json"}, timeout=120,
-                           cache_path=path, prepare=f"tier0.wikidata_students({part!r})",
-                           waits=(10, 30, 60, 120, 300, 600))
+        rows = netget.wikidata(q, cache_path=path, prepare=f"tier0.wikidata_students({part!r})",
+                               waits=(10, 30, 60, 120, 300, 600))
         best = {}
-        for row in r.json()["results"]["bindings"]:
+        for row in rows:
             qid = row["item"]["value"].rsplit("/", 1)[1]
             t = row.get("t", {}).get("value", "")
             if row["v"].get("type") != "literal":  # "unknown value": a blank node, no number (T-613, Toulouse)
@@ -1398,11 +1396,10 @@ def wikidata_parents(qids):
         part = need[i:i + 200]
         q = ("SELECT ?item ?p ?v WHERE { VALUES ?item { " + " ".join(f"wd:{x}" for x in part) + " } "
              "?item wdt:P361|wdt:P749|wdt:P466|wdt:P137 ?p. ?p wdt:P2196 ?v. }")
-        r = netget.request(WIKIDATA, method="post", data={"query": q, "format": "json"}, timeout=120,
-                           cache_path=path, prepare=f"tier0.wikidata_parents({part!r})",
-                           waits=(10, 30, 60, 120, 300, 600))
+        rows = netget.wikidata(q, cache_path=path, prepare=f"tier0.wikidata_parents({part!r})",
+                               waits=(10, 30, 60, 120, 300, 600))
         got = {}
-        for row in r.json()["results"]["bindings"]:
+        for row in rows:
             if row["v"].get("type") != "literal":
                 continue
             qid, p = row["item"]["value"].rsplit("/", 1)[1], row["p"]["value"].rsplit("/", 1)[1]
@@ -1425,11 +1422,10 @@ def wikidata_labels(qids):
     for i in range(0, len(need), 200):
         part = need[i:i + 200]
         q = "SELECT ?item ?l WHERE { VALUES ?item { " + " ".join(f"wd:{x}" for x in part) + " } ?item rdfs:label ?l. }"
-        r = netget.request(WIKIDATA, method="post", data={"query": q, "format": "json"}, timeout=120,
-                           cache_path=path, prepare=f"tier0.wikidata_labels({part!r})",
-                           waits=(10, 30, 60, 120, 300, 600))
+        rows = netget.wikidata(q, cache_path=path, prepare=f"tier0.wikidata_labels({part!r})",
+                               waits=(10, 30, 60, 120, 300, 600))
         got = {}
-        for row in r.json()["results"]["bindings"]:
+        for row in rows:
             got.setdefault(row["item"]["value"].rsplit("/", 1)[1], set()).add(row["l"]["value"])
         for qid in part:
             have[qid] = sorted(got.get(qid, ()))
@@ -1726,7 +1722,7 @@ def estimated_universities(cfg, boundary, uni, pop, adults, index, nres_of, cell
                    world_share=n_world, left_out=int(len(left_out)), at_cap=n_capped), near_home=float(uni_home),
         location_match_share=1.0,
         attendance_factor=0.6, decay_m=6000, limitations="Wikidata counts are of mixed years and definitions; sites without a count sized by area",
-        sources=["https://www.openstreetmap.org/copyright", WIKIDATA, tertiary_source(cfg["iso2"])[1]])
+        sources=["https://www.openstreetmap.org/copyright", netget.WIKIDATA_SOURCE, tertiary_source(cfg["iso2"])[1]])
     audit = [dict(name=r.name, wikidata=r.wikidata, m2=r.m2, students=s, weight=r.weight, cap=r.cap,
                   sized_by=r.sized_by, institution=r.inst, cells=n)
              for r, s, n in zip(rows.itertuples(), site_students, site_cells)]
@@ -1934,7 +1930,7 @@ def airports(city, boundary):
         formula="daily outings = passengers / 2 (a national authority's count, else Wikidata patronage; the newer year, "
                 "the lower within one) x O&D share (1, or judgement for hubs) x pack share (GHSL population x exp(-d/20 km); "
                 "over 10M O&D passengers a year the decay and the 80 km reach grow with them, T-3502) / 366",
-        limitations="no connecting-share source", sources=[air.OURAIRPORTS, WIKIDATA, "pipeline/airport_passengers.csv"],
+        limitations="no connecting-share source", sources=[air.OURAIRPORTS, netget.WIKIDATA_SOURCE, "pipeline/airport_passengers.csv"],
         # cross_everyday needs the outside population weight to distribute the remaining
         # outings across neighbouring packs (docs/country-data.md "Airports").
         sites=sites_out)

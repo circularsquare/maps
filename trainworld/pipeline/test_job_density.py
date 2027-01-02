@@ -115,7 +115,7 @@ class Rewrite(unittest.TestCase):
     def test_uncached_airport_stops_before_download_or_write(self):
         ap = dict(ident="IN-0276", iata="NMI", lat=0, lon=0)
         with mock.patch.object(air, "airports_in", return_value=[ap]), \
-                mock.patch.object(tier0.netget, "request") as request, mock.patch.object(packio, "put_arrays") as write:
+                mock.patch("requests.request") as request, mock.patch.object(packio, "put_arrays") as write:
             with self.assertRaisesRegex(SystemExit, "abc: missing .*wikidata_boardings.*NMI"):
                 tier0.update_jobs("abc")
         request.assert_not_called()
