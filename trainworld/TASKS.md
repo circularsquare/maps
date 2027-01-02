@@ -54,7 +54,7 @@ Sources: docs/country-data.md, docs/data-register.md, notes/demand-checks.md. Th
 - T-8743 [P3] {L:releases} Each release keeps what its error lines need
   - Context: Error lines from players name minified functions (Manila 12-19: RangeError in StartLogo), and the old build is gone. Keep each release's source maps here, never on the site, and count uncaught page errors like the other crash counts.
   - Goal: An error line from a live version leads to the line of code
-- T-8758 [P1] {L:releases} Repair 0.6.0.1 is ready to go out (taking, 2027-01-01, agent rel0601)
+- T-8758 [P1] {L:releases} Repair 0.6.0.1 is ready to go out
   - Context: Only T-8752's straight line repair on the released commit 4728fa1f8, in tree rel0601 (branch tw/rel0601), with its changelog entry in 16 languages. Built on freeze 20261231-152131, no data upload. Publishing waits for Anita's yes.
   - Goal: Players on the live game get the straight line repair
 
