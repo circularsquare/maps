@@ -28,7 +28,8 @@ constants in pipeline/longhaul.json), its `near_open` (T-7797), its holiday fiel
 gravity group's, from data/built/pairs/<group>.joint_commutes.json, T-463), the everyday outings from it
 across zone lines (T-1175, from data/built/pairs/<unit>.cross_everyday.json), and (T-378) the airports its
 people fly from with the zones each flies to directly. A pack with land parts (T-2213) gives its file
-`site_part`, `zone_parts` (each 6 km zone's [part, share]) and its `parts` table.
+`site_part`, `zone_parts` (each 6 km zone's [part, share]) and its `parts` table. Where its ground is hilly it has
+`zone_high` and `zone_mountain` per 6 km zone (T-7723, `hill_fields`).
 """
 import contextlib
 import csv
@@ -59,6 +60,7 @@ import twpaths  # (on the path through shared_lock) the main checkout: an agent 
 import simbin
 import borders
 import holiday_places
+import zone_terrain
 
 ROOT = Path(__file__).resolve().parents[1]
 REG = ROOT / "app/src/game/registry.json"
@@ -347,6 +349,14 @@ def own_sites(cid, frame, with_parts=False):
     if with_parts:
         return sites, parks, ([r[6] for r in groups.values()] if "part" in a else None), h, list(groups)
     return sites, parks
+
+
+def hill_fields(sites, frame, nz):
+    """T-7723: a zone file's `zone_high` and `zone_mountain`, each 6 km zone's the people-weighted mean over its
+    sites ([x, y, people, jobs, zone] in `frame`) of the ground round them; both left out where all are flat."""
+    s = np.array(sites, np.float64)
+    lon, lat = equirect(frame["lon"], frame["lat"])[1](s[:, 0], s[:, 1])
+    return {k: v.tolist() for k, v in zone_terrain.hills(lon, lat, s[:, 4].astype(np.int64), s[:, 2], nz).items()}
 
 
 def part_fields(site_parts, zi, nz, header):
@@ -827,6 +837,7 @@ def build(cid, reg, F, air, H, Fh):
            "sources": ["the zone pack's cells (600 m squares)", "the world field (T-375: Kontur 2023, Natural Earth, World Bank GDP per head)",
                        "pipeline/longhaul.json (T-376, T-6732)", HOTEL_SOURCE]}
     out.update(holiday_fields(cid, H, out, zi, cinfo["iso2"]))
+    out.update(hill_fields(out["sites"], frame, len(keys)))
     out.update(zc.parts)
     out.update(air.get(cid, {}))
     out["sources"].append(AIR_SOURCE)

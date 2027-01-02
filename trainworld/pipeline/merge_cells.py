@@ -509,6 +509,9 @@ def written(city, res9=None):
 def write_stamp(city, packs=PACKS, res9=None):
     res9 = built_dirs.res9() if res9 is None else res9
     shared_lock.write_atomic(os.path.join(res9, f"{city}.merged.json"), json.dumps(stamp(packs, city)))
+    # a new stamp settles a write routes.hills left half done, so its mark must not excuse a later change
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(os.path.join(res9, f"{city}.hills"))
 
 
 def run(city, stats=False, child=None, floor=None, unsolved=False):

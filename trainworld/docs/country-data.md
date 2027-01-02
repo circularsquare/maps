@@ -286,6 +286,10 @@ either the square's or the place centre's straight line. Keep a correction when 
 time or length ratio relative to the centres has absolute rounded `64 ln(ratio)` at least
 3 by default (`zone_q`, clipped to ±127).
 
+For drives inside a pack, each gravity zone holds `zone_high` and `zone_mountain`: the shares of high hills and of
+mountains (the map's classes, `data/terrain-world-v2`) in the 2 km square round its people-weighted middle, u8, share
+x 255, both left out where all are flat. A market zone holds the people-weighted mean over its sites.
+
 For OSM `route=ferry` take the first set of `motorcar`, `motor_vehicle`, `vehicle`.
 Accept yes, designated, permissive, destination or customers. Without those tags require
 at least 50 km and absent or accepted `access`. Price M195 against going around and slow

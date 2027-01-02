@@ -7,7 +7,11 @@
     python pipeline/routes.py <city> --stage parts   (only the land parts, for a finished pack, merged
                                                   or not; parts_run.py does every pack, extract by extract)
 
-Adds four things to data/packs/<city>.json/.bin in place (nothing else in the pack changes):
+    python pipeline/routes.py --stage hills [<city> ...]   (only `zone_high` and `zone_mountain`, into
+                                                  finished packs and their market files; all when none
+                                                  is named; stop it any time and run it again)
+
+Adds these to data/packs/<city>.json/.bin in place (nothing else in the pack changes):
 
 - `walk`: the walking barrier raster, `walk_row`/`walk_x` (row runs like the water mask, at
   `WALK_CELL_M`): water from the pack's own water mask, with every OSM way a person may walk
@@ -23,6 +27,8 @@ Adds four things to data/packs/<city>.json/.bin in place (nothing else in the pa
 - `part`: each cell's land part (u16, T-2213), land a car can reach from any point of it, and the
   header block `parts` (per part its people, jobs, cells, whether it reaches the grid's edge, its
   world landmass). See "land parts" below.
+- `zone_high`, `zone_mountain`: per gravity zone, the share of high hills and of mountains round its middle
+  (u8, share x 255; both left out where all are flat; zone_terrain.hills, T-7723).
 
 Roads and bridges come from Geofabrik's OpenStreetMap extracts, one per first-level region of the
 pack (`EXTRACTS`; any country's region ids can be added there, or `--extracts` names them), read
@@ -727,10 +733,10 @@ class ZoneSet:
         self.coff = np.zeros(self.n + 1, np.int64)
         self.coff[1:] = np.cumsum(np.bincount(self.zone, minlength=self.n))
         # each zone's representative cell: the one nearest its weighted centre
-        wx = np.bincount(self.zone, weights=self.w * self.cx, minlength=self.n)
-        wy = np.bincount(self.zone, weights=self.w * self.cy, minlength=self.n)
         ws = np.bincount(self.zone, weights=self.w, minlength=self.n)
-        mx, my = wx / ws, wy / ws
+        mx = np.bincount(self.zone, weights=self.w * self.cx, minlength=self.n) / ws
+        my = np.bincount(self.zone, weights=self.w * self.cy, minlength=self.n) / ws
+        self.mx, self.my = mx, my
         d = np.hypot(self.cx - mx[self.zone], self.cy - my[self.zone])
         rep = np.zeros(self.n, np.int64)
         best = np.full(self.n, np.inf)
@@ -762,6 +768,193 @@ class ZoneSet:
                     if j >= 0:
                         out.append(j)
         return np.array(out, np.int64)
+
+
+# ---------------------------------------------------------------- hills
+
+def pack_hills(header, a):
+    """{name: values} of `zone_high` and `zone_mountain` for a pack's zones, round each one's people-weighted
+    middle; {} where all are flat."""
+    import zone_terrain
+    zs = ZoneSet(header, a)
+    lon0, lat0 = header["origin"]["lon"], header["origin"]["lat"]
+    return zone_terrain.hills(lon0 + np.degrees(zs.mx / (R_EARTH * np.cos(np.radians(lat0)))), lat0 + np.degrees(zs.my / R_EARTH))
+
+
+def file_stamps(*paths):
+    return tuple((p, s.st_size, s.st_mtime_ns) for p in paths for s in [os.stat(p)])
+
+
+def hill_source(city):
+    """(the res-9 copy of a merged pack that has one, else None; the stamps of the files a pack's figures come
+    from, that copy's or the pack's own, as its build made them)."""
+    import packio
+    import shared_lock
+    stem = os.path.join(PACKS, city)
+    copy = packio.res9_copy(stem, shared_lock.read_json(stem + ".json"))
+    return copy, file_stamps((copy or stem) + ".json", (copy or stem) + ".bin")
+
+
+def figure_pack(city):
+    """(the stamps of what was read, pack_hills of it; None for a pack without zones). Only reads, so it runs
+    outside the lock and `hills` takes its figures while the files are still those."""
+    from read_pack import load_pack
+    copy, stamps = hill_source(city)
+    header, a = load_pack(city, os.path.dirname(copy) if copy else PACKS)
+    return stamps, pack_hills(header, a) if "zone_gx" in a else None
+
+
+def hills(city, ready=None):
+    """pack_hills into data/packs/<city>, and into its res-9 copy when merged, so a later --undo keeps them.
+    `ready` is an earlier figure_pack. Returns what it did."""
+    import shutil
+    import merge_cells as mc
+    import packio
+    import shared_lock
+    import zone_terrain
+    from read_pack import load_pack
+    names = zone_terrain.HILL_ARRAYS
+    stem = os.path.join(PACKS, city)
+    copy, stamps = hill_source(city)
+    new = ready[1] if ready and ready[0] == stamps else figure_pack(city)[1]
+    if new is None:
+        return "no zones"
+    header, a = load_pack(city, PACKS)
+    h9, a9 = load_pack(city, os.path.dirname(copy)) if copy else (header, a)
+
+    def right(have):
+        return all(n in have and np.array_equal(have[n], new[n]) if n in new else n not in have for n in names)
+
+    def put(at, head):
+        packio.put_arrays(at, head, {n: (v, "u8", "zone") for n, v in new.items()}, drop=[n for n in names if n not in new])
+
+    if not copy:
+        if right(a):
+            return "right"
+        put(stem, header)
+        return "written"
+    folder = os.path.dirname(copy)
+    # there while the live pack is written, before the merge's stamp: what that file pair was and will be
+    mark = os.path.join(folder, f"{city}.hills")
+    marked = shared_lock.read_json(mark) if os.path.exists(mark) else None
+    if right(a) and right(a9) and not marked:
+        return "right"
+    if marked:
+        live = mc.stamp(PACKS, city)
+        changed = any(live[k] not in (marked["from"][k], marked["to"][k]) for k in live)
+    else:
+        changed = mc.stale(city, PACKS, folder)
+    if changed:
+        raise SystemExit(f"{city}: the merged pack changed after merging; merge it again first")
+    put(copy, h9)
+    header["merged"]["source"] = mc.stamp(folder, city)
+    staged = os.path.join(folder, "staged", city)
+    os.makedirs(os.path.dirname(staged), exist_ok=True)
+    shutil.copyfile(stem + ".bin", staged + ".bin")
+    put(staged, header)
+    shared_lock.write_atomic(mark, json.dumps({"from": mc.stamp(PACKS, city), "to": mc.stamp(os.path.dirname(staged), city)}))
+    for ext in (".bin", ".json"):
+        shared_lock.replace_atomic(staged + ext, stem + ext)
+    mc.write_stamp(city, PACKS, folder)  # takes the mark away
+    return "written"
+
+
+def figure_market(city):
+    """(the market file's stamps, its hill fields), or None where there is none. Only reads, as figure_pack."""
+    import market_zones
+    import shared_lock
+    path = os.path.join(PACKS, f"{city}.market.json")
+    if not os.path.exists(path):
+        return None
+    stamps = file_stamps(path)
+    out = shared_lock.read_json(path)
+    return stamps, market_zones.hill_fields(out["sites"], out["frame"], len(out["zones"]))
+
+
+def market_hills(city, ready=None):
+    """The same two figures into data/packs/<city>.market.json, per market zone. Returns what it did."""
+    import pathlib
+    import market_zones
+    import shared_lock
+    import zone_terrain
+    path = pathlib.Path(PACKS) / f"{city}.market.json"
+    if not path.exists():
+        return "no market file"
+    if not ready or ready[0] != file_stamps(str(path)):
+        ready = figure_market(city)
+    out, new = shared_lock.read_json(path), ready[1]
+    if all(out.get(n) == new.get(n) for n in zone_terrain.HILL_ARRAYS):
+        return "right"
+    for n in zone_terrain.HILL_ARRAYS:
+        out.pop(n, None)
+    market_zones.write(path, dict(out, **new))
+    return "written"
+
+
+def hills_stage(cities):
+    """T-7723: `hills` and `market_hills` over finished packs, every pack in data/packs when none is named. It does
+    not start while a world run is live. A plan row not yet shipped is left: a run may be building or gating it,
+    and a pack changed after its verdict is gated again. Each file is written under the lock its other writers
+    hold, and the figures are worked out before it, so several of these with their own ids run side by side."""
+    import collections
+    import glob
+    import freeze
+    import shared_lock
+    sys.path.append(os.path.join(ROOT, "tools"))
+    from progress import Progress
+    tree = os.path.dirname(os.path.dirname(os.path.abspath(PACKS)))
+    live = freeze.live_runs(tree)
+    if live:
+        raise SystemExit(f"hills: not started, {', '.join(live)} live")
+    plan = os.path.join(tree, "pipeline", "world_plan.json")
+    read = [None, set()]
+
+    def unshipped():
+        if os.path.exists(plan) and read[0] != (now := file_stamps(plan)):
+            rows = shared_lock.read_json(plan)["metros"]
+            read[:] = now, {r.get("id") for r in rows if r.get("status") not in (None, "shipped")}
+        return read[1]
+
+    def early(figure, city):
+        try:
+            return figure(city)
+        except Exception:  # a writer halfway through its two files: worked out again under the lock
+            return None
+
+    def one(city):
+        """Whether the row was shipped when each of its files was written."""
+        for lock, figure, write, kind in (("packs", figure_pack, hills, "pack "), ("registry", figure_market, market_hills, "market ")):
+            if city in unshipped():
+                return False
+            ready = early(figure, city)
+            # never one lock inside the other: other tools take the two in either order
+            with shared_lock.held(lock, f"routes.py hills {city}", root=tree):
+                if city in unshipped():
+                    return False
+                done[kind + write(city, ready)] += 1
+        return True
+
+    def pack_ids(ext):
+        return {os.path.basename(p)[:-len(ext)] for p in glob.glob(os.path.join(PACKS, "*" + ext))}
+
+    # both files: the folder's other .json and .bin files are not packs
+    names = cities or sorted(c for c in pack_ids(".json") & pack_ids(".bin") if "." not in c and "intercity" not in c)
+    done, failed, waiting = collections.Counter(), [], []
+    with Progress("hills", len(names)) as status:
+        for city in names:
+            try:
+                if not one(city):
+                    waiting.append(city)
+            except (Exception, SystemExit) as e:
+                failed.append(city)
+                print(f"{city}: {type(e).__name__}: {e}", flush=True)
+            status.count += 1
+            status.label = f"{city}, {len(failed)} failed"
+    print("hills: " + ", ".join(f"{k} {v}" for k, v in sorted(done.items())), flush=True)
+    if waiting:
+        print(f"hills: not shipped, left for a later run ({len(waiting)}): {' '.join(waiting)}", flush=True)
+    if failed:
+        raise SystemExit(f"hills: {len(failed)} failed: {' '.join(failed)}")
 
 
 # ---------------------------------------------------------------- drive factors
@@ -1036,6 +1229,7 @@ def build(city, ex_arg=None, keep=False, workers=2, stage="all"):
                         "drive_super": (sup, "u16", "zone"),
                         "drive_far": (far_q, "u8", "routes")}, "routes", block, drop=("walk_zone", "walk_part"))
     write_arrays(city, {"part": (part, "u16", "cell")}, "parts", pblock)
+    hills(city)
     if stage == "all":
         walk_stage(city, t_all)
 
@@ -1122,6 +1316,8 @@ def main(argv):
         skip.add(str(workers))
     skip.add(stage)
     cities = [a for a in argv if not a.startswith("--") and a not in skip]
+    if stage == "hills":
+        return hills_stage(cities)
     os.makedirs(OSM, exist_ok=True)
     from read_pack import load_pack
     if "--check" in argv:

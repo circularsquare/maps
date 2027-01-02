@@ -601,6 +601,7 @@ def figures(city, reg, logs):
         out["top_school_cell_pupils"] = float(a["school_enrollment"].max())
     out["university_enrollment"] = float(a["university_enrollment"].astype(np.float64).sum()) if "university_enrollment" in a else 0.0
     out["sites"] = purpose_sites(a)
+    out["hills"] = hill_check(header, a)
     if "drive_near" in a:
         q = a["drive_near"].astype(np.float64)
         q = q[q < 255]
@@ -726,6 +727,23 @@ def joint_borders(city, header, pairs=None):
             "detail": "; ".join(dict.fromkeys(bad))[:300] or "+".join(group) + ": " + ", ".join(sorted(known))}
 
 
+def hill_check(header, a):
+    """T-7723: `zone_high` and `zone_mountain` (u8, share x 255): both or neither (a flat pack), one a zone."""
+    have = [n for n in ("zone_high", "zone_mountain") if n in a]
+    status, value, why = "PASS", None, "neither: flat"
+    if len(have) == 1:
+        status, why = "FAIL", f"only {have[0]}"
+    elif have:
+        high, mountain = (a[n].astype(np.int64) for n in have)
+        if not len(high) == len(mountain) == header["zones"]:
+            status, why = "FAIL", f"{len(high)} and {len(mountain)} values for {header['zones']} zones"
+        else:
+            value = int((high + mountain).max())
+            status = "PASS" if value <= 256 else "FAIL"  # 1 over 255 is two shares both rounded up
+            why = f"at most {value} of 255 together"
+    return {"name": "hill_shares", "status": status, "value": value, "detail": why}
+
+
 def purpose_sites(a):
     """{purpose: the pack's sites of it} for the purposes REACH_ARRAYS names."""
     return {p: float(a[k].astype(np.float64).sum()) if k in a else 0.0 for p, k in REACH_ARRAYS.items()}
@@ -827,6 +845,8 @@ def checks_of(city, f, rates, browser, joint=None):
     else:
         c.append(skip("drive_factor_median", "no routes"))
         c.append(skip("road_snap_median_m", "no routes"))
+    if "hills" in f:
+        c.append(f["hills"])
     o = f["osm"]
     if "skip" in o:
         c.append(skip("osm_land_share", o["skip"]))

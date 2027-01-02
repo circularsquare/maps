@@ -17,12 +17,14 @@ length LEB128) runs over the grid row-major from the south. The clock worker unz
     zone_terrain.py mix [dir]             the class shares over every `.terrain` file in dir (the world's blocks)
     zone_terrain.py probe lon lat [km]    mean slope and class shares round a point
 
+`hills` gives packs their shares of high hills and mountains per zone (T-7723; routes.py, market_zones.py).
 `Dem` reads GEDTM30 at 240 m (data/raw/gedtm30/, see T-1270.md) for market_drives.py.
 """
 import os
 
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
+import functools
 import gzip
 import logging
 import math
@@ -278,6 +280,68 @@ def decode(b: bytes) -> tuple[np.ndarray, int, int, int]:
         out[k:k + run] = c
         k += run
     return out.reshape(h, w), c0, r0, per
+
+
+HIGH_HILLS, MOUNTAINS = 2, 3
+SQUARE_M = 2000.0  # T-7723: the ground round a drive's end
+HILL_ARRAYS = ("zone_high", "zone_mountain")
+
+
+@functools.lru_cache(maxsize=48)
+def _sums(root: Path, la: int, lo: int):
+    """A block's high hills and mountain cells as summed-area tables, [class][rows below][columns left of];
+    None where there is no block."""
+    path = root / f"{la}_{lo}.terrain"
+    if not path.exists():
+        return None
+    cls, c0, r0, per = decode(path.read_bytes())
+    assert (c0, r0, cls.shape, per) == ((lo + 180) * PER_DEG, (la + 90) * PER_DEG, (PER_DEG, PER_DEG), PER_DEG), path
+    out = np.zeros((2, PER_DEG + 1, PER_DEG + 1), np.int32)
+    for k, c in enumerate((HIGH_HILLS, MOUNTAINS)):
+        out[k, 1:, 1:] = (cls == c).cumsum(0, dtype=np.int32).cumsum(1, dtype=np.int32)
+    return out
+
+
+def shares(lon, lat, root: Path = BLOCKS) -> np.ndarray:
+    """The shares of high hills and of mountains, [2][points], among the terrain cells whose middle is in the
+    SQUARE_M square round each point. No data counts as flat."""
+    if not root.is_dir():
+        raise SystemExit(f"no terrain blocks in {root} (world_terrain.py)")
+    lon, lat = np.atleast_1d(np.asarray(lon, float)), np.atleast_1d(np.asarray(lat, float))
+
+    def span(mid, half):
+        lo = np.ceil((mid - half) * PER_DEG - 0.5).astype(np.int64)
+        return lo, np.floor((mid + half) * PER_DEG - 0.5).astype(np.int64) + 1
+
+    c0, c1 = span(lon + 180.0, SQUARE_M / 2 / (M_PER_DEG_LON * np.cos(np.radians(lat))))
+    r0, r1 = span(lat + 90.0, SQUARE_M / 2 / M_PER_DEG_LAT)
+    n = np.zeros((2, len(lon)))
+    west, south = c0 // PER_DEG, r0 // PER_DEG
+    # a square over a block's edge reads every block it touches
+    for i in range(int(((c1 - 1) // PER_DEG - west).max()) + 1):
+        for j in range(int(((r1 - 1) // PER_DEG - south).max()) + 1):
+            bx, by = west + i, south + j
+            has = (bx <= (c1 - 1) // PER_DEG) & (by <= (r1 - 1) // PER_DEG)
+            for x, y in set(zip(bx[has].tolist(), by[has].tolist())):
+                s = _sums(root, y - 90, x % 360 - 180)
+                if s is None:
+                    continue
+                at = np.flatnonzero(has & (bx == x) & (by == y))
+                a0, a1 = (np.clip(v[at] - x * PER_DEG, 0, PER_DEG) for v in (c0, c1))
+                b0, b1 = (np.clip(v[at] - y * PER_DEG, 0, PER_DEG) for v in (r0, r1))
+                n[:, at] += s[:, b1, a1] - s[:, b0, a1] - s[:, b1, a0] + s[:, b0, a0]
+    return n / ((c1 - c0) * (r1 - r0))
+
+
+def hills(lon, lat, of=None, people=None, zones=None) -> dict:
+    """The HILL_ARRAYS a pack holds (u8, share x 255) for points: one a point, or with `of` the people-weighted
+    mean of each zone's points. {} where all are flat, which a pack says by leaving both out."""
+    sh = shares(lon, lat)
+    if of is not None:
+        w = np.asarray(people, float) + 1e-3  # a zone of jobs alone still has ground
+        sh = np.stack([np.bincount(of, w * s, zones) for s in sh]) / np.bincount(of, w, zones)
+    q = np.rint(sh * 255).astype(np.uint8)
+    return dict(zip(HILL_ARRAYS, q)) if q.any() else {}
 
 
 _FINE = None

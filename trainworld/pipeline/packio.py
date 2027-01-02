@@ -37,13 +37,15 @@ def write_header(path, header):
     shared_lock.replace_atomic(path + ".part", path)
 
 
-def put_arrays(stem, header, arrays, block_key=None, block=None):
+def put_arrays(stem, header, arrays, block_key=None, block=None, drop=()):
     """Write `arrays` {name: (values, dtype, per)} into the pack at `stem`, .bin first: over an
     array of that name and byte size in place, else appended (a replaced array's old bytes stay
-    until the next rewrite); with `block_key`, header[block_key] = block. `header` is not changed."""
+    until the next rewrite); with `block_key`, header[block_key] = block. Arrays named in `drop` go.
+    `header` is not changed."""
     with open(stem + ".bin", "rb") as f:
         buf = bytearray(f.read())
     header = json.loads(json.dumps(header))
+    header["arrays"] = [e for e in header["arrays"] if e["name"] not in drop]
     np_dt = {"f32": "<f4", "f64": "<f8", "u8": "u1", "u16": "<u2", "u32": "<u4", "u64": "<u8", "i32": "<i4"}
     for name, (values, dtype, per) in arrays.items():
         v = np.ascontiguousarray(values, dtype=np_dt[dtype]).tobytes()

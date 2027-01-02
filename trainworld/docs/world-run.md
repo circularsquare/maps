@@ -378,7 +378,10 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   `join.inter.log`, about 20 s) reads it and every registered zone's market file for the registry's `interTrips` (zones.md 6), under the `registry`
   lock. It covers the whole world each time, since a rebuilt zone moves its neighbours' figures. A failure of either step
   is a report problem and the old figures stay; a zone with none is shown as the market's result has it. A new zone needs no terrain step: track is priced from the world's terrain blocks
-  (`data/terrain-world-v2/`, T-2901), which hold all land. Then a check that every file `vite.config.ts` copies into a
+  (`data/terrain-world-v2/`, T-2901), which hold all land, and its build takes the drives' hill shares from them. Once those
+  blocks are made anew, run `routes.py --stage hills` (shipped packs and their market files; it does not start while a run is
+  live). It leaves rows not shipped yet and names them: run it again once they ship, until it names none, before the freeze
+  of the bus update. Then a check that every file `vite.config.ts` copies into a
   production build exists for each shipped pack (it copies the registry's packs, so nothing more
   needs listing). Then `realms.py` assigns each zone's realm and writes `data/packs/realms.geojson` (T-975).
   It reuses land in `data/work/shape_cache/realm_land.pkl` until the realm list, land sources or code change
