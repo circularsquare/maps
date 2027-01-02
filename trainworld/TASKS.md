@@ -102,7 +102,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-8775 [P2] {L:small-fixes} Show the lost graphics box above open windows
   - Context: notes/T-7628-leaderboard.md point 4, certain from the code: with a window open (leaderboard, saves) the box sits behind it, Submit feedback can't be clicked and Esc is blocked. The box becomes a modal like every window, open windows stay under it with their text; the kept loss line names them. No player text. Plan: notes/T-8775-plan.md
   - Goal: When the box comes it is on top and its button and keys work; reports name the open window
-- T-4242 [P2] {L:timetables} {waits:T-8763 and T-8764 on master} Weekend riders follow weekend trains
+- T-4242 [P2] {L:timetables} {waits:T-8763 on master} Weekend riders follow weekend trains
   - Context: Her yes 01-01 19:33. A setting, off by default, not on phones. Plan notes/T-4242-plan.md: landings 1 (T-8764) and 2 (T-8763) first; 3, weekend riders calculated on weekend trains (Opus, 280 min), and 4, the control in Settings, are this task.
   - Goal: With the setting on, weekend riders follow each line's weekend trains; off, every figure is today's
   - Other: also from T-3346: weekend rows with their own hours, weekend-only lines and the board's weekday/weekend tabs (half built, notes/T-3346.md and artifacts/trainworld/tt2-unported-2026-11-19.patch), reusing GabrielMoraez's PR 13, credited
@@ -218,7 +218,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-8203 [P2] {L:other-modes} {waits:T-8438, T-8694, T-8165 and T-8713 on master, same files (notes/T-8203-plan.md)} Each line stores its own mode
   - Context: Landing 2: notes/T-8203-plan.md (new 01-01, needs a short check), no change for players, 45 minutes. The stored mode is in, save level 138.
   - Goal: A line keeps its mode while it has a stop left, and everything reads that one stored mode
-- T-8205 [P3] {L:other-modes} {waits:T-8687, T-8680 and T-8684 on master, same files} Riders' side reads stored modes for stops and lines
+- T-8205 [P3] {L:other-modes} {waits:T-8687 and T-8684 on master, same files} Riders' side reads stored modes for stops and lines
   - Context: A stop counts as bus only when its bus road has two points, a line as a bus when it carries bus roads; ferries are listed twice. No player case known. Places 3 and 10, copies 1 and 6 in notes/mode-inferred-audit.md. After world data's Europe run.
   - Goal: The game sends one stored mode per stop and line, and nothing works it out again
 - T-8234 [P3] {L:passing-tracks} Trains trap each other on single track (taking, 2027-01-01, agent trapped)
@@ -529,7 +529,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8440 [P4] {L:timetables} {waits:a player who meets it} A Terminal platform fits in every click order
   - Context: Review of T-8420: at the six platform test layout, clicking platforms 1 and 6 first refuses the second for lack of room, though all six fit; clicking 2 and 5 and then it again works. turn_tries starts only from platforms that lack a way. A try on each refused click costs time.
   - Goal: A platform that fits in one click order fits in every order, or the message names what to click first
-- T-8684 [P2] {L:timetables} {waits:T-8680 on master} A well-timed change shortens riders' wait
+- T-8684 [P2] {L:timetables} {waits:T-8318 and T-8776 on master (doubledeck and drivefn hold its files)} A well-timed change shortens riders' wait
   - Context: Anita, 01-01: 'we should try to aim for a well timed change really shortening riders wait if theres a way to do that without tanking performance. people do want it.' Today a change always waits half the gap (sim/src/demand/kernel/search.rs:222); T-4514 reads real gaps only on shared track. Measured in notes/T-8676.md; a sketch in notes/T-7838-plan.md. T-8680, the double count, comes first.
   - Goal: Two lines timed to meet lose riders less waiting than two that just miss, and trip calculation takes at most 5 percent longer on the big save.
 - T-8695 [P2] {L:timetables} {waits:T-8684's steps 1 and 2 (plan done)} Move every train of one direction at once in Exact
@@ -541,7 +541,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8750 [P3] {L:timetables} {after:T-8665} Slower trains count their own later waits when giving way
   - Context: From T-8665 (notes/T-8665.md): train_waits uses the run time without the train's own later waits, so it thinks it can stay ahead. Explains about 83 of the 886 times a faster train still gets stuck in the test saves (Korea 55, 2zx44bbq 17).
   - Goal: The local lets the middle train by in the 15/15/10 test, and trips stay within 1%
-- T-8763 [P2] {L:timetables} {waits:T-8680 and T-8607 on master (boardstop holds clockDemand.ts, sometracks holds wasm.rs)} Demand can be told each line's weekend trains
+- T-8763 [P2] {L:timetables} {waits:T-8607 on master (sometracks holds wasm.rs)} Demand can be told each line's weekend trains
   - Context: Second of T-4242's four landings. The network sent to demand carries weekend trains and hours, also for lines whose way back has other stops. A parameter, off everywhere, decides whether they are read. Plan: notes/T-8763-plan.md.
   - Goal: Weekend trains an hour and hours of service reach the demand workers' message, and with the parameter off nothing sent changes
 
@@ -570,7 +570,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8655 [P4] {L:edit-speed} Hovering a line with many stops counts less (taking, 2027-01-01, agent hoverkeep)
   - Context: A hover on line 193 cost 48.3 G instructions before T-8463 and 15.4 after, line 15 237 G. Of the 48.3, 21.0 went to Network::anchors_by_record. Count what is left of it after T-8463, then see whether it can be kept between hovers of one drag.
   - Goal: A hover on line 15 of the big save takes under half of today's 237 G instructions
-- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts
+- T-8757 [P3] {L:edit-speed} Line paths sent early match the full state after bursts (taking, 2027-01-01, agent linetail)
   - Context: Seen 01-01 on ttcm's save in a dev run (T-8733): after bursts of stop edits the T-4214 check logs that the patched rows differ from the state's, line N's paths, with and without the straight-line repair. Not looked into. Start from the code; earlier case T-5155.
   - Goal: The check stays silent after a burst of edits, so a line never draws on an old path until the next full state
 
