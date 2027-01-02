@@ -55,7 +55,7 @@ At today's stop, a country's packs are all too high or too low together against 
 - `trainworld/docs/demand-runtime.md`
 - `trainworld/docs/world-run.md`
 
-Docs text:
+## Docs text
 - `zones.md`, "The balance" (T-297), from "Each group runs Furness steps" to "(notes/T-297.md).": "Each group runs Furness steps with Anderson mixing of the last 12 steps. Each step ends with one factor per pack (T-8726), so that as many commuters come into a pack as leave it; without it, commuters between packs were 4 to 6% off at the stop.
   It stops when no column changes by 0.5% (`intercity.SETTLED`; 20 to 22 steps for Romania). After 20 steps without a smaller change it gives up, and `intercity.py` refuses the result." (The 1e-8 written there is out of date.)
 - `demand-runtime.md`, "Balance", after "Anderson mixing to column tolerance.": "Each step also sets one factor per pack so that its commuters in and out agree."

@@ -687,8 +687,8 @@ Also T-1344's Toronto (T-282, T-357) and Seoul (T-504) items, T-1345's Toronto a
   - Other: Anita 01-01: "doesn't matter that much. ideally yeah but is it hard to do this?" So yes if it is small.
   - Context: From T-3077: a click opens a city, and London's figure goes from 4.14M (stored) to 3.45M on the typical save, since outings from unopened neighbours aren't counted. With T-3077's stored figures, before their data run.
   - Goal: An opened city shows the same total as before, and its result gives only the train and walking parts
-- T-8726 [P2] {L:world-rebuild} {waits:world data tries the correction inside the solve after 21:30, then one plan for T-8726 and T-5848} Country solves stop before commutes between zones have settled
-  - Context: Romania, 01-01 (scratch/romania/result2.md): two solves that stop at 0.005 lie 3.8 to 6.5% apart, single pairs up to 44%. Cause: each member's overall factor is 1.2 to 2.3 times too high against its fixed neighbors. One correction per member brings that to 1.1 to 1.9% on paper. Same file as T-5848.
+- T-8726 [P2] {L:world-rebuild} Country solves settle commutes between zones
+  - Context: Cause: each pack's overall factor was off against its fixed neighbors. The correction finds one factor per pack in every step; full solves of Romania come to 0.15 to 0.18 percent off in place of 3.8 to 6.5, in half the steps. Closes T-5848 too. Plan: notes/T-8726-plan.md, patch in scratch/romania/plan.
   - Goal: Solving a country twice gives nearly the same commuters, in no more time
   - Other: notes/T-5848-plan.md
 Also T-1114's pipeline G (the nocar layer), in Code health.
