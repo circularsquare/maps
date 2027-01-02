@@ -44,9 +44,9 @@ In the trip explorer, also when opened from "Random rider", the dashed line of a
 Nothing.
 
 ## Production files
-- `trainworld/app/src/map/stationWalks.ts#walksOf` (new function)
+- `trainworld/app/src/map/stationWalks.ts#*`
 - `trainworld/app/src/map/stationWalks.test.ts#*`
-- `trainworld/app/src/map/transferBubbles.ts#sync`
+- `trainworld/app/src/map/transferBubbles.ts#TransferBubbles`
 - `trainworld/app/src/map/tripView.ts#build#legPart`
 - `trainworld/docs/ui-trip-explorer.md`
 - `trainworld/changelog/next.json`
