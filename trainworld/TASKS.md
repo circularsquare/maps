@@ -141,7 +141,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Landing 7 of notes/T-3853-plan.md; pictures and strings in notes/T-8735-design.md, Anita's yes 01-01 ('yes offline play'). Satellite is one tick. Downloads carry on closed and by themselves after a lost connection; one Update for all. Needs a plan, and the land between zones for whole countries.
   - Goal: A player picks cities or a country, sees the size, downloads and plays them offline
 - T-8773 [P3] {L:steam} Offline, Construct leaves out what isn't downloaded
-  - Context: Landing 8 of notes/T-3853-plan.md. Anita 01-01: drawing anywhere is fine if nothing refuses it after the download; build the rest, leave out what has a part in a zone that isn't downloaded. Rule and refusal table in notes/T-8735-design.md: water refuses track only when drawn or changed, never at Construct (R120, reroute.rs same_fault).
+  - Context: Landings in notes/T-8773-plan.md: 1 Construct never asks about water (for everyone, can start now), 2a and 2b leave pieces out by zone, 3 no waiting for missing water, 4 shade and messages. Anita 01-01: build the rest, leave out what has a part in a zone that isn't downloaded. Plan: notes/T-8773-plan.md
   - Goal: Blueprint past the edge stays until its place is downloaded, and then it can be constructed
 Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese first, Spanish and German second; no human reviewer, Claude translates and reviews for meaning; plan in research/localization.md):
 - T-2714 [P3] {L:census-totals} {waits:the world data orchestrator} Census check for the countries still on GHSL
@@ -393,7 +393,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita 01-01, in her words file: draw a depot like a station box, its size is its capacity. Lines ending nearby keep buses there overnight by themselves and cost slightly less. While placing you see which lines could use it, then how full it is. The line isn't drawn to it. Part of the bus update.
   - Goal: A player places one depot, sees which lines use it and how full it is, and those buses cost less
   - Plan: notes/bus-depots-plan.md
-- T-8776 [P2] {L:buses} One function gives a drive's minutes everywhere
+- T-8776 [P2] {L:buses} One function gives a drive's minutes everywhere (taking, 2027-01-01, agent drivefn)
   - Context: First step of the bus update that can start before the double decker (notes/bus-update-plan.md landing 5, for T-7723's hills): a car's speed at each end of a trip comes from one place, no figure changes. Plan: notes/T-8776-plan.md
   - Goal: Hills can be added to driving in one place; every trip figure stays equal to the bit
 - T-8333 [P2] {L:edit-speed} {waits:package F waits for T-8203 and T-8370 on master} Small changes no longer go through the whole network
