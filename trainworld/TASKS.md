@@ -327,7 +327,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Landing 3 of mods, plan notes/T-8725-plan.md. After landing 2.
   - Goal: The list starts with three examples, switched off, and a button copies the instructions an AI needs.
 - T-8796 [P3] {L:open-source} {after:T-8724} Mods draw on the map, keep data, hear clicks
-  - Context: Landing B of notes/T-3377-mods-plan-2.md, checked; cut it into its own plan file before the launch. Astra, an Opus review of the box.
+  - Context: Landing B of the mods plan, checked. Plan: notes/T-8796-plan.md. Astra, an Opus review of the box.
   - Goal: A mod draws dots, lines and labels, keeps 100 KB of its own, and hears a click on a station or line
 - T-5456 [P4] {L:track-simplify} {waits:Anita: a someday idea (her 12-25)} Line variants for branches and short trips
   - Context: Her 12-14 wish; 12-25: 'line variants is like a p4 some day thing to think about again'. Its 0.5 half, end loops both ways and terminals with several platforms, came without variants. Design and her words: notes/T-5456.md.
