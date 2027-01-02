@@ -523,7 +523,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8750 [P3] {L:timetables} {waits:T-8704 landings 1 and 2; its first step then counts again (notes/T-8750-plan.md, covers T-8671)} Slower trains count their own later waits when giving way
   - Context: From T-8665 (notes/T-8665.md): train_waits uses the run time without the train's own later waits, so it thinks it can stay ahead. Explains about 83 of the 886 times a faster train still gets stuck in the test saves (Korea 55, 2zx44bbq 17).
   - Goal: The local lets the middle train by in the 15/15/10 test, and trips stay within 1%
-- T-8763 [P2] {L:timetables} Demand can be told each line's weekend trains
+- T-8763 [P2] {L:timetables} Demand can be told each line's weekend trains (taking, 2027-01-02, agent restsnap)
   - Context: Second of T-4242's four landings. The network sent to demand carries weekend trains and hours, also for lines whose way back has other stops. A parameter, off everywhere, decides whether they are read. Plan: notes/T-8763-plan.md.
   - Goal: Weekend trains an hour and hours of service reach the demand workers' message, and with the parameter off nothing sent changes
 
