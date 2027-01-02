@@ -465,6 +465,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8744 [P2] {L:real-networks} {waits:T-8653, T-8715 and T-8661 on master first, same file} Real networks miss stations outside the city's region
   - Context: Diagnosed 01-01 (notes/T-8744-plan.md, check passed): stations past 1 km of the region were left out by design, in 47 of 61 networks. Anita 01-01 said yes to lines running on. Also: lines that leave and come back miss about 35 stations, and Toronto's replacement buses became trams. Chicago's extra track belongs to T-8638.
   - Goal: A real line with half its stations inside runs to its real end, with every station it passes
+- T-8774 [P3] {L:real-networks} {after:T-8770} Real monorail tunnels are laid underground
+  - Context: From T-8770's plan: the ready-made real city networks lay every real monorail at +1. Once monorail may go below ground, tunnels in the source data get their real level, with the next time those networks are made again.
+  - Goal: A real monorail tunnel, as in Tokyo or Chongqing, is underground in the real network start
 - T-8598 [P3] {L:track-rework} {waits:a player who meets it} A waypoint past a ring line's end goes past it
   - Context: Found in tests, no player has met it. By hand it works today: with a crossover drawn past the end, both clicks turn trains there. The plan (notes/T-8598-plan.md) fails its check: its steps could also add crossovers to ordinary lines and change R53 and R95. A next try must leave every plain line as it is.
   - Goal: Shift+click just past a ring line's end sends trains past that end and back
@@ -499,8 +502,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-8760 [P1] {L:track-rework} {waits:T-8607 on master (issues and text files)} Tell players why track or stations can't go there
   - Context: Max Xiong, 01-01: maglev and monorail cannot snap to built track. Run on 0.6: both join their own type at ends and middles, so only the silent pass over another type is left. Anita's yes 19:33 for a tag, and the same for stations. Plan and two checks in notes/T-8760-plan.md.
   - Goal: Resting a tool on track it can't use says why, and never where a click would work
-- T-8770 [P2] {L:track-rework} Monorail can go underground
-  - Context: Anita 01-01 ~22:00: 'we should probably let monorail go underground oops. turns out they do that a lot irl', then 'actually maybe same cost as normal trains would be fine'. A player asked too (Discord 21:16). Today monorail is only on the ground and above. Plan: levels, ramps, stations below ground, real-world track, older games, wiki and Modes window.
+- T-8770 [P2] {L:track-rework} {waits:T-8607 on master, same lines of rebuild_tests.rs} Monorail can go underground
+  - Context: Anita 01-01 ~22:00: 'we should probably let monorail go underground oops. turns out they do that a lot irl', then 'actually maybe same cost as normal trains would be fine'. A player asked too (Discord 21:16). Levels as trains, full train price and hill surcharge below ground. Plan: notes/T-8770-plan.md
   - Goal: Monorail track and stations can be built below ground at the price of normal train track there
 - T-8771 [P2] {L:track-rework} {after:T-8607} A platform waiting on planned track is always charged
   - Context: T-8607's second review (artifacts/trainworld/review/sometracks-T-8607-final-20270101215159837824-opus.md, finding 1, with its fix): a built station's plain platform on a planned track is never charged once that track is taken out as another type. Also Tram's greyed-out hover says only regular and high speed can be set for some tracks; rubber-tired, monorail and maglev can now too.
