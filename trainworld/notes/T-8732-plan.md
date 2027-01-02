@@ -4,6 +4,8 @@
 
 **Call made mid-build, 01-02 04:05 (orchestrator, to whystop):** T-8743 is on master now (faff9a943), which your change waited for. Rebase your tree (node trainworld/checks/agent-tree.mjs rebase whystop; you keep both sides where they clash), then the one line left: thrownLine in modelLine, as your report and notes/T-8732-plan.md say. Then the checks of your brief, and report. An Opus review follows.
 
+**Call made mid-build, 01-02 04:19 (orchestrator, to whystop):** Opus clears all of it but one thing, and the plan change is approved (artifacts/trainworld/review/whystop-T-8732-final-20270102041732397579-opus.md): a stack goes only with its own error. In modelLine, attach it while text is still the cause; when text is the rebuild's reason, the error has an empty stack. Add the case it names (a Rust first panic, a script frame, a rebuild reason without Rust text: no 'in ...' part), seen to fail first, and correct the sentence in notes/T-8732-plan.md. Then typecheck, the three tests, gates, report. No t988 again.
+
 Planned 2027-01-01 from reading only, on `.tw-trees/round179` (clockClient.ts as it lands tonight) and `.tw-trees/relmaps` (T-8743 as built so far). No game run.
 Its check ([T-8732-check.md](T-8732-check.md)) passed with two fixes, both worked in.
 **[tried]** = today's strip rules plus the one added here, run over made-up errors in Node. **[R]** read.
