@@ -89,11 +89,21 @@ def usable(p, coastal, lat):
     return not shapely.set_precision(p, 1e-12).is_empty
 
 
-def reclaimed(geoms, sea, lat0, foreign=None, focus=None):
-    """Find whole gaps before testing reach. A search window must never cut a long strip into pieces."""
+def search_box(g, land=None):
+    """Where a zone's gaps are looked for: its outline and its plan land. Packs are read by this box too, since land
+    of a pack left unread would pass as a gap."""
+    return shapely.box(*shapely.total_bounds([g, land]))
+
+
+def reclaimed(geoms, sea, lat0, foreign=None, focus=None, planned=(), reach=None):
+    """Find whole gaps before testing reach. A search window must never cut a long strip into pieces.
+
+    `planned` is the plan units' land of each of geoms; `reach` is how far to look, when farther than focus."""
     if not geoms:
         return []
-    bounds = around(focus if focus is not None else unite(geoms))
+    if reach is None:
+        reach = unite(geoms) if focus is None else focus
+    bounds = around(reach)
     window = shapely.box(*bounds)
     gap = overlay(window, "difference", sea)
     for g in geoms:
@@ -104,12 +114,21 @@ def reclaimed(geoms, sea, lat0, foreign=None, focus=None):
         # Use the same scale from either neighbour, including when two edge lengths nearly tie.
         lat = p.centroid.y
         area = ou.km2(p, lat)
-        if area > PIECE_MAX_KM2 or holds(p, "intersects", window.boundary):
+        if holds(p, "intersects", window.boundary):
             continue
         coastal = holds(sea, "intersects", p.exterior)
         if not usable(p, coastal, lat):
             continue
         if not coastal and focus is not None and not shapely.dwithin(focus, p, SHARED):
+            continue
+        near = around(p, 0.001)
+        held = {i: overlay(clip(h, *near), "intersection", p) for i, h in enumerate(planned)
+                if not h.is_empty and shapely.dwithin(geoms[i], p, SHARED)}
+        given = {i: ou.km2(h, lat) for i, h in held.items()}
+        # Land no touching zone's units hold may be land the plan leaves out, so only a small piece of it is taken.
+        # Units of two sources can overlap, so their union is what is held.
+        nobodys = area - ou.km2(unite(list(held.values())), lat)
+        if nobodys > PIECE_MAX_KM2:
             continue
         b = around(p, 0.03)
         local = ou._local(p, lat)
@@ -121,6 +140,8 @@ def reclaimed(geoms, sea, lat0, foreign=None, focus=None):
         if not result:
             continue
         j, _, coast = result
+        if given and max(given.values()) >= nobodys:
+            j = max(given, key=given.get)
         if j is None:
             j = min(land, key=lambda i: local.distance(land[i]))
             if local.distance(land[j]) * 111 > ou.STRAIT_KM:
@@ -140,9 +161,14 @@ def domestic(piece, kept):
     return kept if kept.area > piece.area / 2 else shapely.Polygon()
 
 
-def settle(outlines, countries, active=None, *, sea=None, reserved=(), loose=True, side=own_side):
+def settle(outlines, countries, active=None, *, sea=None, reserved=(), loose=True, side=own_side, planned=None,
+           reach=None):
     """In plan order. Fixed neighbours constrain both passes but can neither give nor receive land."""
     active = set(outlines if active is None else active)
+    planned = planned or {}
+    reach = reach or {i: search_box(outlines[i], planned.get(i)) for i in active
+                      if i in outlines and not outlines[i].is_empty}
+    waiting_gaps = {}
     zones = dict(outlines)
     keys = list(zones)
     order = {i: k for k, i in enumerate(keys)}
@@ -219,14 +245,24 @@ def settle(outlines, countries, active=None, *, sea=None, reserved=(), loose=Tru
                 continue
             g = zones[i]
             lat = g.centroid.y
-            water = sea if sea is not None else ou.sea_union(g.bounds, lat)
-            ids = neighbours(g)
-            for j, p in reclaimed([zones[h] for h in ids], water, lat, focus=g):
-                if ids[j] != i or any(overlay(p, "intersection", q).area > 0 for q in reserved if holds(q, "intersects", p)):
+            water = sea if sea is not None else ou.sea_union(reach[i].bounds, lat)
+            ids = neighbours(reach[i])
+            for j, p in reclaimed([zones[h] for h in ids], water, lat, focus=g, reach=reach[i],
+                                  planned=[planned.get(h, shapely.Polygon()) for h in ids]):
+                owner = ids[j]
+                # Another zone of the run takes its own gaps on its turn.
+                if owner != i and (owner in active or not shapely.dwithin(g, p, SHARED)):
                     continue
-                kept = domestic(p, max((side(c, p) for c in countries[i]), key=lambda q: q.area))
+                if any(overlay(p, "intersection", q).area > 0 for q in reserved if holds(q, "intersects", p)):
+                    continue
+                kept = domestic(p, max((side(c, p) for c in countries[owner]), key=lambda q: q.area))
                 for q in poly_parts(kept):
                     if not usable(q, holds(water, "intersects", p.exterior), p.centroid.y):
+                        continue
+                    if owner != i:
+                        at = q.representative_point()
+                        if (area := ou.km2(q, at.y)) >= RECLAIM_MIN_KM2:
+                            waiting_gaps[owner, round(at.x, 3), round(at.y, 3)] = area
                         continue
                     changed.add(i)
                     changes.append((None, i, q))
@@ -236,6 +272,8 @@ def settle(outlines, countries, active=None, *, sea=None, reserved=(), loose=Tru
         for i in keys:
             if i in revisit and not zones[i].is_empty:
                 cut(i)
+    for (owner, x, y), area in sorted(waiting_gaps.items()):
+        print(f"Gap waits for {owner}, not in this run: {x}, {y}, {area:.1f} km2", flush=True)
     return zones, changes
 
 
@@ -258,7 +296,9 @@ def borders(ids, drawn=None, fixed=(), *, loose=True, root=ROOT, fallback=None, 
         return read(packs / f"{i}.boundary.geojson")
 
     zones = dict(drawn) if drawn is not None else {i: pack(i) for i in cities if i in active}
-    area = shapely.STRtree([shapely.box(*around(g)) for g in zones.values() if not g.is_empty])
+    planned = ou.row_extents([by[i] for i in zones if i in by], sources, raw=True) if loose else {}
+    reach = {i: search_box(g, planned.get(i)) for i, g in zones.items() if not g.is_empty}
+    area = shapely.STRtree([shapely.box(*around(g)) for g in reach.values()])
 
     def nearby(box):
         return box and len(area.query(shapely.box(*box)))
@@ -277,7 +317,10 @@ def borders(ids, drawn=None, fixed=(), *, loose=True, root=ROOT, fallback=None, 
         code = (fallback or {}).get(i) or r.get("iso2") or cities.get(i, {}).get("country", "")
         countries[i] = set(r.get("units") or ()) or {iso3s().get(code.split("-")[0], code)}
     pending = [r for i, r in by.items() if i not in cities and i not in zones and r.get("units") and nearby(r.get("bbox"))]
-    reserved = ou.row_extents(pending, sources, skip=active, raw=True) if loose else {}
+    if loose:
+        unread = [by[i] for i in zones if i in by and i not in planned]
+        planned |= ou.row_extents(pending + unread, sources, raw=True)
+    reserved = [planned[r["id"]] for r in pending if r["id"] in planned]
     # Guest units are more precise than Natural Earth for small countries on a coast.
     import guests
     guest_land = [(iso, g) for i in zones if len(countries[i]) > 1
@@ -290,7 +333,8 @@ def borders(ids, drawn=None, fixed=(), *, loose=True, root=ROOT, fallback=None, 
                 kept = overlay(kept, "difference", g)
         return kept
 
-    return settle(ordered, countries, active, reserved=reserved.values(), loose=loose, side=country)
+    return settle(ordered, countries, active, reserved=reserved, loose=loose, side=country, planned=planned,
+                  reach=reach)
 
 
 def write(cid, g):

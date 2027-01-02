@@ -177,6 +177,48 @@ class Settlement(unittest.TestCase):
             zones, _ = ou.settle({"a": a}, {"a": {"AAA"}}, sea=Polygon(), reserved=reserved, side=lambda c,p:p)
             self.assertEqual(zones["a"].covers(hole), not reserved)
 
+    def test_big_gap_goes_to_the_zone_whose_units_hold_it(self):
+        gap = box(0, 0, .1, .1)     # about 123 km2
+        a = box(-.1, -.1, 0, .2)
+        b = box(0, -.1, .2, .2).difference(gap)
+
+        def run(planned):
+            return ou.settle({"a": a, "b": b}, {"a": {"X"}, "b": {"X"}}, sea=Polygon(), side=lambda c, p: p,
+                             planned=planned)
+
+        self.assertTrue(run({"a": a.union(gap), "b": b})[0]["a"].covers(gap))
+        self.assertFalse(run({"a": a, "b": b})[1])
+        zones, _ = run({"a": a.union(box(0, 0, .1, .04)), "b": b.union(box(0, .04, .1, .1))})
+        self.assertTrue(zones["b"].covers(gap))
+        half = box(0, 0, .1, .05)     # both zones' units hold the same half: about 61 km2 is nobody's
+        self.assertFalse(run({"a": a.union(half), "b": b.union(half)})[1])
+
+    def test_neighbour_across_a_wide_gap_is_read(self):
+        """The zone ends 22 km short of the pack across the gap; its plan land reaches that far."""
+        a = box(0, 0, .1, .1)
+        gap = box(.1, .02, .3, .08)
+        land = {"a": a.union(gap), "wide": box(.3, -.1, .4, .2), "top": box(.1, .08, .3, .2),
+                "low": box(.1, -.1, .3, .02)}
+        # A stored bbox is measured after packs are cut out, so it can stop where the outline does.
+        rows = [dict(id=i, units={"MYS": [i]}, bbox=list((a if i == "a" else g).bounds), iso2="MY")
+                for i, g in land.items()]
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for folder in ("pipeline", "app/src/game", "data/packs"):
+                (root / folder).mkdir(parents=True)
+            (root / "pipeline/world_plan.json").write_text(json.dumps({"metros": rows, "unit_sources": {}}))
+            cities = [dict(id=i, box=g.bounds, country="MY") for i, g in land.items()]
+            (root / "app/src/game/registry.json").write_text(json.dumps({"cities": cities}))
+            for i, g in land.items():
+                pack = a if i == "a" else g
+                (root / f"data/packs/{i}.boundary.geojson").write_text(json.dumps({"geometry": pack.__geo_interface__}))
+            with patch.object(osm_units, "row_extents",
+                              side_effect=lambda rows, *_, **k: {r["id"]: land[r["id"]] for r in rows}), \
+                    patch.object(osm_units, "sea_union", return_value=Polygon()), \
+                    patch.object(ou, "own_side", side_effect=lambda c, p: p):
+                zones, _ = ou.borders(["a"], root=root)
+            self.assertTrue(zones["a"].buffer(1e-9).covers(gap))
+
     def test_plan_order(self):
         a, b = box(0,0,.2,.2), box(.1,.1,.3,.3)
         zones, _ = ou.settle({"a": a, "b": b}, {"a": {"A"}, "b": {"A"}}, sea=Polygon())

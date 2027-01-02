@@ -46,8 +46,9 @@ must border zones of that country or sea, and at least 5% must border those zone
 100 m of the rest of their zone stay, or within 500 m on the coast. A transfer waits until both
 zones build together. International borders and guest countries stay intact.
 
-Land outside every zone up to 50 km2 joins the zone along its longest edge if zones and
-sea surround at least 90% of it. Enclosed holes have no minimum size or distance limit.
+Land outside every zone, with zones and sea around at least 90% of it, joins the zone whose plan
+units hold most of it, whatever its size. Land in the units of none of the zones around it joins
+the one along its longest edge, up to 50 km2. Enclosed holes have no minimum size or distance limit.
 Land open to the sea must measure at least 0.1 km2. Coastal land must lie within
 2.5 km of the zones, and an island joins the nearest zone across at most 500 m of sea. The
 OpenStreetMap coastline decides what counts as sea. Each rebuild checks again for new land.
